@@ -16,7 +16,7 @@ import {
   FolderMinus,
   CheckCircle2
 } from 'lucide-react';
-import { Category } from '../types';
+import type { Category } from '@/types';
 
 interface CategoriesProps {
   categories: Category[];

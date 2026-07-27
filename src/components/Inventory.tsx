@@ -20,7 +20,7 @@ import {
   PlusCircle,
   FolderPlus
 } from 'lucide-react';
-import { Asset, Category } from '../types';
+import type { Asset, Category } from '@/types';
 
 interface InventoryProps {
   assets: Asset[];

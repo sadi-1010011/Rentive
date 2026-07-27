@@ -23,7 +23,7 @@ import {
   CalendarDays,
   Plus
 } from 'lucide-react';
-import { Booking, Customer, Asset } from '../types';
+import type { Booking, Customer, Asset } from '@/types';
 
 interface BookingsProps {
   bookings: Booking[];
@@ -240,7 +240,7 @@ export default function Bookings({
                     <span className="text-xs font-bold text-[#1a1c1a]">Est. Total: ${booking.total}</span>
                     <button 
                       onClick={() => {
-                        setSelectedCustomer(customers.find(c => b => b.name === booking.customerName) || customers[0]);
+                        setSelectedCustomer(customers.find(c => c.name === booking.customerName) || customers[0]);
                         setSelectedAsset(assets.find(a => a.name === booking.assetName) || assets[0]);
                         setWizardStep(4);
                         setShowWizard(true);

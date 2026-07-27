@@ -17,7 +17,7 @@ import {
   Percent,
   CheckCircle2
 } from 'lucide-react';
-import { Asset } from '../types';
+import type { Asset } from '@/types';
 
 interface AnalyticsProps {
   assets: Asset[];

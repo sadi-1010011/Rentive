@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 // Domain collections
-import { Category, Asset, Booking, Customer } from './types';
+import type { Category, Asset, Booking, Customer } from '@/types';
 import { 
   INITIAL_CATEGORIES, 
   INITIAL_ASSETS, 

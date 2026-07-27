@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   CheckCircle2
 } from 'lucide-react';
-import { Asset, Booking } from '../types';
+import type { Asset, Booking } from '@/types';
 
 interface DashboardProps {
   onNavigate: (tab: string, subView?: any) => void;

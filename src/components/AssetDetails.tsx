@@ -17,7 +17,7 @@ import {
   TrendingUp,
   Heart
 } from 'lucide-react';
-import { Asset, MaintenanceLog } from '../types';
+import type { Asset, MaintenanceLog } from '@/types';
 import { INITIAL_LOGS } from '../data';
 
 interface AssetDetailsProps {
