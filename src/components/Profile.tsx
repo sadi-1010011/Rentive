@@ -16,12 +16,13 @@ import {
   Globe,
   Coins
 } from 'lucide-react';
+import aigamingLogo from '../images/aigaming.png';
 
 export default function Profile() {
-  const [name, setName] = useState('Alex Rivera');
-  const [email, setEmail] = useState('alex.rivera@rentive.com');
-  const [phone, setPhone] = useState('+1 (555) 302-1849');
-  const [company, setCompany] = useState('Rentive Luxury Rentals');
+  const [name, setName] = useState('AI Gaming');
+  const [email, setEmail] = useState('info@aiminfinitegaming.com');
+  const [phone, setPhone] = useState('+91 623 899 8062');
+  const [company, setCompany] = useState('AIM Infinite Gaming');
   const [notifications, setNotifications] = useState({
     smsAlerts: true,
     emailAlerts: true,
@@ -39,7 +40,7 @@ export default function Profile() {
   return (
     <div className="max-w-2xl mx-auto space-y-8 pb-24 md:pb-6 animate-fadeIn">
       {/* Header */}
-      <div>
+      <div className='hidden md:block'>
         <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Settings & Profile</h1>
         <p className="text-sm text-[#5f5e5e] mt-1">Configure your personal operator profile and store defaults.</p>
       </div>
@@ -47,13 +48,17 @@ export default function Profile() {
       <form onSubmit={handleSave} className="space-y-6">
         {/* Profile Card Summary */}
         <section className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm flex flex-col md:flex-row items-center gap-6">
-          <div className="w-20 h-20 rounded-full bg-[#735c00] text-white flex items-center justify-center font-bold text-2xl border-4 border-[#fff8e7] shadow-sm">
-            AR
+          <div className="w-20 h-20 rounded-full  text-white flex items-center justify-center font-bold text-2xl border-4 border-[#fff8e7] shadow-sm">
+            <img
+                src={aigamingLogo}
+                alt="Profile"
+                className="w-18 h-18 rounded-full object-cover shadow-sm border border-[#efeeeb] p-1"
+              />
           </div>
           <div className="text-center md:text-left space-y-1">
             <h2 className="text-xl font-bold text-[#1a1c1a]">{name}</h2>
             <p className="text-sm text-[#735c00] font-semibold flex items-center justify-center md:justify-start gap-1">
-              <ShieldCheck className="w-4 h-4" /> Operations Director (Owner)
+              <ShieldCheck className="w-4 h-4" /> Operations Director (Saahil)
             </p>
             <p className="text-xs text-gray-400">Merchant Account ID: RNT-902-11A</p>
           </div>
@@ -115,7 +120,7 @@ export default function Profile() {
                 <Coins className="w-4 h-4 text-[#735c00]" /> Currency Module
               </label>
               <select className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white">
-                <option value="USD">USD ($) - US Dollar</option>
+                <option value="INR">INR (₹) - Indian Rupee</option>
                 <option value="EUR">EUR (€) - Euro</option>
                 <option value="GBP">GBP (£) - British Pound</option>
               </select>

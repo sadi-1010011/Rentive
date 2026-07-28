@@ -49,11 +49,11 @@ export default function Analytics({ assets }: AnalyticsProps) {
   const maxRevenue = Math.max(...revenueData.map(d => d.value));
 
   const categoryUtilization = [
-    { name: 'Cinema Cameras', percentage: 84, color: 'bg-[#735c00]' },
-    { name: 'Lighting Kits', percentage: 78, color: 'bg-[#d4af37]' },
-    { name: 'Grip & Support', percentage: 55, color: 'bg-[#e4e2e1]' },
-    { name: 'Audio Gear', percentage: 65, color: 'bg-stone-400' },
-    { name: 'Furniture', percentage: 72, color: 'bg-[#111111]' },
+    { name: 'Gaming Consoles', percentage: 84, color: 'bg-[#735c00]' },
+    { name: 'Controllers & Accessories', percentage: 78, color: 'bg-[#d4af37]' },
+    { name: 'Gaming Monitors', percentage: 55, color: 'bg-[#e4e2e1]' },
+    { name: 'Chairs & Simulators', percentage: 65, color: 'bg-stone-400' },
+    { name: 'VR Headsets', percentage: 72, color: 'bg-[#111111]' },
   ];
 
   return (
@@ -97,18 +97,18 @@ export default function Analytics({ assets }: AnalyticsProps) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Profit</span>
+            <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Total Profit</span>
             <span className="text-green-600 text-[10px] font-bold flex items-center bg-green-50 px-2 py-0.5 rounded">
               <ArrowUpRight className="w-3 h-3 mr-0.5" /> +14%
             </span>
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">$34,810</p>
+          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">₹34,810</p>
           <span className="text-[10px] text-gray-400 block font-semibold uppercase">Net revenue margin</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Avg. Utilization</span>
+            <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Avg. Util</span>
             <span className="text-green-600 text-[10px] font-bold flex items-center bg-green-50 px-2 py-0.5 rounded">
               <ArrowUpRight className="w-3 h-3 mr-0.5" /> +4.2%
             </span>
@@ -119,7 +119,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
 
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Service Tickets</span>
+            <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Service Tickets</span>
             <span className="text-[#ba1a1a] text-[10px] font-bold flex items-center bg-red-50 px-2 py-0.5 rounded">
               <ArrowDownRight className="w-3 h-3 mr-0.5" /> -12%
             </span>
@@ -130,7 +130,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
 
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Avg. Rental Term</span>
+            <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Avg. Rental Term</span>
             <span className="text-blue-600 text-[10px] font-bold flex items-center bg-blue-50 px-2 py-0.5 rounded">
               Stable
             </span>
@@ -149,7 +149,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
               <p className="text-xs text-[#5f5e5e] mt-0.5">Gross collections monthly timeline</p>
             </div>
             <span className="bg-[#fff8e7] text-[#735c00] border border-[#735c00]/10 text-xs font-bold px-3 py-1 rounded-full">
-              YTD $78,850
+              YTD ₹78,850
             </span>
           </div>
 
@@ -209,7 +209,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
               <circle cx="450" cy={200 - (revenueData[9].value / maxRevenue) * 160} r="5" fill="#735c00" stroke="white" strokeWidth="2" />
             </svg>
             <div className="absolute top-2 left-2 text-[10px] font-bold text-gray-400 bg-white px-2 py-0.5 rounded shadow-sm">
-              Peak: ${maxRevenue}
+              Peak: ₹{maxRevenue}
             </div>
           </div>
 
@@ -246,9 +246,9 @@ export default function Analytics({ assets }: AnalyticsProps) {
           </div>
 
           <div className="p-4 bg-[#fff8e7] rounded-xl border border-[#735c00]/10 flex items-start gap-3 text-xs">
-            <Percent className="w-5 h-5 text-[#735c00] mt-0.5 flex-shrink-0" />
+            <Percent className="w-5 h-5 text-[#735c00] mt-0.5 shrink-0" />
             <p className="text-[#5c4300] leading-relaxed">
-              <strong>Optimization Insight:</strong> Cameras remain highly booked with 84% active cycles. Consider purchasing 2 more camera bodies to maximize upcoming seasonal rental volumes.
+              <strong>Optimization Insight:</strong> Gaming Consoles remain highly booked with 84% active cycles. Consider purchasing 2 more PlayStation 5 units to maximize upcoming seasonal rental volumes.
             </p>
           </div>
         </div>
@@ -260,8 +260,8 @@ export default function Analytics({ assets }: AnalyticsProps) {
           <h3 className="font-bold text-lg text-[#1a1c1a]">Top Yielding Asset Fleet</h3>
           <p className="text-xs text-[#5f5e5e] mt-0.5">Highest financial earning equipment</p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="overflow-x-auto pb-2">
+          <table className="w-full text-left border-collapse text-xs whitespace-nowrap min-w-[600px]">
             <thead>
               <tr className="bg-[#faf9f6] text-[#5f5e5e] font-bold uppercase tracking-wider border-b border-[#efeeeb]">
                 <th className="p-4 pl-6">Equipment</th>
@@ -274,44 +274,44 @@ export default function Analytics({ assets }: AnalyticsProps) {
               <tr>
                 <td className="p-4 pl-6 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
-                    <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCWUO4Swk1nmsAWkYXbfRJPo-EKdu7z3ZmyC4FRbD2ywMahLWD-ys2Q0Vg7Anc8RbhgISppfjDZ9u4qZJey_aBioHFNe7S7Yd19c1S6mtzKgXDykICoybQrcAwctm9kTamhW6zaQu1VHMX_ipgxZZpssU4hjwQnPrpr0629NSFnfZcLCUlT-oCQcCmwxrK3aEwq9Y5hZrZyZdTJmSL0S8Y5WBT1WSP5quXmlFs1iyynWJmnoj_vX6fk" alt="Sony FX3" className="w-full h-full object-cover" />
+                    <img src="/ps5_console_1785199669985.png" alt="PS5 Console" className="w-full h-full object-cover" />
                   </div>
                   <div>
-                    <strong className="font-bold">Sony FX3 Cinema</strong>
-                    <span className="block text-[10px] text-gray-400">CAM-7829</span>
+                    <strong className="font-bold">PlayStation 5 Console</strong>
+                    <span className="block text-[10px] text-gray-400">PS5-001</span>
                   </div>
                 </td>
                 <td className="p-4 font-semibold">92.4%</td>
-                <td className="p-4 text-green-700 font-semibold">Verified ($3,900)</td>
-                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">$8,450</td>
+                <td className="p-4 text-green-700 font-semibold">Verified (₹45,000)</td>
+                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">₹84,500</td>
               </tr>
               <tr>
                 <td className="p-4 pl-6 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
-                    <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUJwQcmAicavqzbHpj69C0Qxp5xi9iy7A-5TFCAmzGEeuRzsG81FqAxi043gH19qS9P9fjNeDgLCkZiyAglZrGX7TsPGsupfLjP3K3tUssBl3NJHwUArCvyFOn9ZWGs0QQ5GcVnS54zAzwD1JLz0diQaWZp3o9rfDIGO22oCjfZHx6nIHGJag3fcqBv0dFtjrKmXJVtoCnTZ1eSpgfVh4P4y2FlUlTe2MjEtoX5hM4un3slCs2I2qM" alt="Aputure Light" className="w-full h-full object-cover" />
+                    <img src="/gaming_monitor_1785199706553.png" alt="Gaming Monitor" className="w-full h-full object-cover" />
                   </div>
                   <div>
-                    <strong className="font-bold">Aputure 300d Kit</strong>
-                    <span className="block text-[10px] text-gray-400">CAM-7840</span>
+                    <strong className="font-bold">Curved Gaming Monitor</strong>
+                    <span className="block text-[10px] text-gray-400">MON-840</span>
                   </div>
                 </td>
                 <td className="p-4 font-semibold">88.1%</td>
-                <td className="p-4 text-green-700 font-semibold">Verified ($1,800)</td>
-                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">$4,850</td>
+                <td className="p-4 text-green-700 font-semibold">Verified (₹18,000)</td>
+                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">₹48,500</td>
               </tr>
               <tr>
                 <td className="p-4 pl-6 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
-                    <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuC09OMt7Skb7OH-S2aAYY1M2Jd86L66mKzjohrbKxykohnviraR79b1sz0VEoQn9qftQmX-RSolOWQu6JBhwqFpBl9oUYwkNNDWLgQyo17QOOhjU6HrNcsB3vYdsWRVOnFhaTSlMM8UspNzo3dYdiIDi-1qBSKOPFTNxIhoEJuTZe9L5c38ewLR7xbccKAgQAdxSJrDS6feONoAsahQw-enI7tEYg4gLntr4VB4Cz5D5jom1oE39cEp" alt="Eames" className="w-full h-full object-cover" />
+                    <img src="/gaming_chair_1785199692217.png" alt="Gaming Chair" className="w-full h-full object-cover" />
                   </div>
                   <div>
-                    <strong className="font-bold">Eames Lounge Chair</strong>
-                    <span className="block text-[10px] text-gray-400">FUR-1044</span>
+                    <strong className="font-bold">Premium Gaming Chair</strong>
+                    <span className="block text-[10px] text-gray-400">CHR-044</span>
                   </div>
                 </td>
                 <td className="p-4 font-semibold">78.5%</td>
-                <td className="p-4 text-green-700 font-semibold">Verified ($1,200)</td>
-                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">$2,900</td>
+                <td className="p-4 text-green-700 font-semibold">Verified (₹12,000)</td>
+                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">₹29,000</td>
               </tr>
             </tbody>
           </table>

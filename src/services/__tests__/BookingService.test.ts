@@ -46,25 +46,25 @@ describe('BookingService', () => {
 
   describe('calculateTotal', () => {
     it('calculates base cost for pickup with no insurance', () => {
-      // 7 days * $100/day = $700
+      // 7 days * ₹100/day = ₹700
       const total = service.calculateTotal(100, '2024-10-15', '2024-10-22', 'Pickup', 'None');
       expect(total).toBe(700);
     });
 
     it('adds delivery fee for delivery type', () => {
-      // 7 days * $100/day = $700 + $50 delivery = $750
+      // 7 days * ₹100/day = ₹700 + ₹50 delivery = ₹750
       const total = service.calculateTotal(100, '2024-10-15', '2024-10-22', 'Delivery', 'None');
       expect(total).toBe(750);
     });
 
     it('adds insurance cost per day', () => {
-      // 7 days * $100/day = $700 + 7 days * $25/day premium = $875
+      // 7 days * ₹100/day = ₹700 + 7 days * ₹25/day premium = ₹875
       const total = service.calculateTotal(100, '2024-10-15', '2024-10-22', 'Pickup', 'Premium');
       expect(total).toBe(875);
     });
 
     it('adds both delivery and insurance', () => {
-      // 7 days * $100/day = $700 + $50 delivery + 7 * $10 basic = $820
+      // 7 days * ₹100/day = ₹700 + ₹50 delivery + 7 * ₹10 basic = ₹820
       const total = service.calculateTotal(100, '2024-10-15', '2024-10-22', 'Delivery', 'Basic');
       expect(total).toBe(820);
     });

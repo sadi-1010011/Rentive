@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Search, 
   SlidersHorizontal, 
@@ -18,12 +18,17 @@ import {
   Image as ImageIcon,
   DollarSign,
   PlusCircle,
-  FolderPlus
+  FolderPlus,
+  Calendar,
+  X,
+  ArrowRight,
+  Layers
 } from 'lucide-react';
-import type { Asset, Category } from '@/types';
+import type { Asset, Category, Booking } from '@/types';
 
 interface InventoryProps {
   assets: Asset[];
+  bookings: Booking[];
   categories: Category[];
   onAddAsset: (asset: Omit<Asset, 'id'> & { id?: string }) => void;
   onDeleteAsset: (id: string) => void;
@@ -35,6 +40,7 @@ interface InventoryProps {
 
 export default function Inventory({ 
   assets, 
+  bookings,
   categories, 
   onAddAsset, 
   onDeleteAsset, 
@@ -44,9 +50,43 @@ export default function Inventory({
   onManageCategories
 }: InventoryProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All Items');
+  const [selectedCategory, setSelectedCategory] = useState(initialSubView?.selectedCategory || 'All Items');
   const [showAddForm, setShowAddForm] = useState(initialSubView?.openAddForm || false);
   const [swipedAssetId, setSwipedAssetId] = useState<string | null>(null);
+  const [showFilterPopup, setShowFilterPopup] = useState(false);
+  const [statusFilter, setStatusFilter] = useState(initialSubView?.statusFilter || 'All');
+
+  const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(initialSubView?.checkAvailability || false);
+  const [availabilityFrom, setAvailabilityFrom] = useState('');
+  const [availabilityTo, setAvailabilityTo] = useState('');
+
+  const availabilityRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (showAvailabilityCheck && availabilityRef.current) {
+      setTimeout(() => {
+        availabilityRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [showAvailabilityCheck]);
+
+  const conflictingAssetIds = React.useMemo(() => {
+    if (!availabilityFrom || !availabilityTo) return new Set();
+    const start = new Date(availabilityFrom).getTime();
+    const end = new Date(availabilityTo).getTime();
+    
+    if (start > end) return new Set();
+
+    return new Set(bookings
+      .filter(b => b.status !== 'Completed' && b.status !== 'Cancelled')
+      .filter(b => {
+         const bStart = new Date(b.startDate).getTime();
+         const bEnd = new Date(b.endDate).getTime();
+         return bStart <= end && bEnd >= start;
+      })
+      .map(b => b.assetId)
+    );
+  }, [availabilityFrom, availabilityTo, bookings]);
 
   // Form states for creating new asset
   const [newName, setNewName] = useState('');
@@ -89,20 +129,11 @@ export default function Inventory({
                           asset.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           asset.id.toLowerCase().includes(searchQuery.toLowerCase());
     
-    if (selectedCategory === 'All Items') {
-      return matchesSearch;
-    }
-    
-    // Approximate mapping for category matches
-    const mapCategory = selectedCategory.toLowerCase();
-    const assetCat = asset.category.toLowerCase();
-    
-    if (mapCategory === 'camera') return assetCat.includes('camera') || assetCat.includes('lens');
-    if (mapCategory === 'furniture') return assetCat.includes('furniture') || assetCat.includes('chair');
-    if (mapCategory === 'construction') return assetCat.includes('construction') || assetCat.includes('gen');
-    if (mapCategory === 'luxury') return assetCat.includes('villa') || assetCat.includes('suite');
-    
-    return assetCat.includes(mapCategory) && matchesSearch;
+    const matchesStatus = statusFilter === 'All' ? true : asset.status === statusFilter;
+    const matchesCategory = selectedCategory === 'All Items' ? true : asset.category === selectedCategory;
+    const isAvailableByDate = conflictingAssetIds.size === 0 || !conflictingAssetIds.has(asset.id);
+
+    return matchesSearch && matchesStatus && matchesCategory && isAvailableByDate;
   });
 
   return (
@@ -116,7 +147,9 @@ export default function Inventory({
               <h2 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Inventory</h2>
               <p className="text-sm text-[#5f5e5e] mt-1">Manage and track your full rental equipment.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+
+
+            {/* <div className="flex flex-wrap items-center gap-2">
               <button 
                 onClick={onManageCategories}
                 className="bg-white hover:bg-gray-50 text-[#735c00] border border-[#d0c5af] px-4 py-2 md:px-5 md:py-2.5 rounded-full text-xs md:text-sm font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95 duration-100 cursor-pointer"
@@ -131,8 +164,68 @@ export default function Inventory({
                 <Plus className="w-4 h-4" />
                 Add Asset
               </button>
-            </div>
+            </div> */}
           </div>
+
+          {/* Availability Check Bar */}
+          {showAvailabilityCheck && (
+            <div ref={availabilityRef} className="bg-white border border-[#efeeeb] rounded-2xl p-5 shadow-sm mb-6 animate-fadeIn relative overflow-hidden mt-4">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-bl from-[#d4af37]/10 to-transparent rounded-full blur-2xl pointer-events-none transform translate-x-1/3 -translate-y-1/3" />
+              
+              <button 
+                onClick={() => {
+                  setShowAvailabilityCheck(false);
+                  setAvailabilityFrom('');
+                  setAvailabilityTo('');
+                }}
+                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors z-10"
+                title="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+              
+              <div className="flex items-center gap-3 mb-5">
+                <div className="w-10 h-10 rounded-full bg-[#fff8e7] text-[#735c00] flex items-center justify-center shadow-inner">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-[#1a1c1a] text-sm">Check Asset Availability</h3>
+                  <p className="text-[11px] text-gray-500 font-semibold mt-0.5">Filter out assets that are booked during this period</p>
+                </div>
+              </div>
+              
+              <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#efeeeb] hover:border-[#735c00] transition-colors flex gap-4 relative z-10">
+                <div className="flex-1 flex flex-col gap-1 relative">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[#5f5e5e]">Start Date</label>
+                  <div className="flex items-center gap-2 text-[#1a1c1a] font-semibold text-sm">
+                    <Calendar className="w-4 h-4 text-[#735c00]" />
+                    <span className={availabilityFrom ? "" : "text-gray-400 font-normal"}>{availabilityFrom ? new Date(availabilityFrom).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "Select Date"}</span>
+                  </div>
+                  <input 
+                    type="date"
+                    value={availabilityFrom}
+                    onChange={(e) => setAvailabilityFrom(e.target.value)}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
+                <div className="w-px bg-[#efeeeb]" />
+                <div className="flex-1 flex flex-col gap-1 relative">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-[#5f5e5e]">End Date</label>
+                  <div className="flex items-center gap-2 text-[#1a1c1a] font-semibold text-sm">
+                    <Calendar className="w-4 h-4 text-[#735c00]" />
+                    <span className={availabilityTo ? "" : "text-gray-400 font-normal"}>{availabilityTo ? new Date(availabilityTo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "Select Date"}</span>
+                  </div>
+                  <input 
+                    type="date"
+                    value={availabilityTo}
+                    min={availabilityFrom}
+                    onChange={(e) => setAvailabilityTo(e.target.value)}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Search & Filter Controls */}
           <div className="flex gap-3 w-full">
@@ -146,19 +239,58 @@ export default function Inventory({
                 className="w-full h-12 pl-11 pr-4 rounded-xl border border-[#d0c5af] bg-white focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00] outline-none transition-all text-sm shadow-sm"
               />
             </div>
-            <button 
-              onClick={() => setSelectedCategory('All Items')}
-              className="h-12 px-4 rounded-xl border border-[#d0c5af] bg-white text-[#1a1c1a] flex items-center justify-center gap-1 hover:bg-[#f4f3f1] transition-colors shadow-sm cursor-pointer"
-              title="Reset Filters"
-            >
-              <SlidersHorizontal className="w-5 h-5" />
-            </button>
+            <div className="relative">
+              <button 
+                onClick={() => setShowFilterPopup(!showFilterPopup)}
+                className={`h-12 px-4 rounded-xl border border-[#d0c5af] ${showFilterPopup || statusFilter !== 'All' ? 'bg-[#f4f3f1]' : 'bg-white'} text-[#1a1c1a] flex items-center justify-center gap-1 hover:bg-[#f4f3f1] transition-colors shadow-sm cursor-pointer relative`}
+                title="Filters"
+              >
+                <SlidersHorizontal className="w-5 h-5" />
+                {statusFilter !== 'All' && (
+                  <span className="absolute -top-1.5 -right-1.5 bg-[#735c00] text-white w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shadow-sm">
+                    1
+                  </span>
+                )}
+              </button>
+              
+              {showFilterPopup && (
+                <div className="absolute right-0 top-14 w-48 bg-white border border-[#efeeeb] rounded-xl shadow-xl z-20 p-4 animate-slideUp">
+                  <h3 className="text-sm font-bold text-[#1a1c1a] mb-3">Filter by Status</h3>
+                  <div className="space-y-3">
+                    {['All', 'Available', 'Rented', 'Maintenance'].map(status => (
+                      <label key={status} className="flex items-center gap-2 cursor-pointer">
+                        <input 
+                          type="radio" 
+                          name="statusFilter"
+                          value={status}
+                          checked={statusFilter === status}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                          className="w-4 h-4 text-[#735c00] focus:ring-[#735c00]"
+                        />
+                        <span className="text-sm text-[#4d4635]">{status}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#efeeeb] flex justify-end">
+                    <button 
+                      onClick={() => {
+                        setStatusFilter('All');
+                        setShowFilterPopup(false);
+                      }}
+                      className="text-xs text-[#735c00] hover:underline font-semibold"
+                    >
+                      Clear Filter
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Categories Horizontal Scroll */}
           <div className="overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0">
             <div className="flex gap-2 w-max items-center">
-              {['All Items', 'Camera', 'Furniture', 'Construction', 'Luxury'].map(cat => (
+              {['All Items', ...categories.map(c => c.title)].map(cat => (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
@@ -176,7 +308,7 @@ export default function Inventory({
                 className="h-10 px-4 rounded-full text-xs font-semibold bg-[#efeeeb] text-[#4d4635] hover:bg-[#e3e2e0] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <FolderPlus className="w-3.5 h-3.5" />
-                Edit Categories
+                Manage Categories
               </button>
             </div>
           </div>
@@ -195,7 +327,11 @@ export default function Inventory({
                 </button>
               </div>
             ) : (
-              filteredAssets.map(asset => (
+              filteredAssets.map(asset => {
+                const totalUnits = assets.filter(a => a.name === asset.name).length;
+                const availableUnits = assets.filter(a => a.name === asset.name && a.status === 'Available').length;
+                
+                return (
                 <div 
                   key={asset.id}
                   className="relative overflow-hidden rounded-[20px] bg-white shadow-sm border border-[#efeeeb] group"
@@ -279,19 +415,16 @@ export default function Inventory({
                           </span>
                         )}
 
-                        <div className={`flex items-center gap-1 ${asset.healthScore < 80 ? 'text-red-600' : 'text-[#735c00]'}`}>
-                          {asset.healthScore < 80 ? (
-                            <AlertTriangle className="w-4 h-4" />
-                          ) : (
-                            <HeartHandshake className="w-4 h-4" />
-                          )}
-                          <span className="text-xs font-bold">{asset.healthScore}%</span>
+                        <div className={`flex items-center gap-1 ${availableUnits === 0 ? 'text-red-600' : 'text-[#735c00]'}`}>
+                          <Layers className="w-4 h-4" />
+                          <span className="text-xs font-bold">{availableUnits}/{totalUnits}</span>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -345,12 +478,11 @@ export default function Inventory({
                     className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-white text-sm transition-all"
                   >
                     <option value="">Select Category</option>
-                    <option value="Cinema Cameras">Cinema Cameras</option>
-                    <option value="Lighting Kits">Lighting Kits</option>
-                    <option value="Grip & Support">Grip & Support</option>
-                    <option value="Audio Gear">Audio Gear</option>
-                    <option value="Furniture">Furniture</option>
-                    <option value="Construction">Construction</option>
+                    {categories.map(cat => (
+                      <option key={cat.id} value={cat.title}>
+                        {cat.title}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="space-y-1">

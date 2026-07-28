@@ -14,8 +14,8 @@ export function cn(...classes: (string | false | null | undefined)[]): string {
 /**
  * Format a number as currency.
  */
-export function formatCurrency(amount: number, symbol: string = CURRENCY_SYMBOL): string {
-  return `${symbol}${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+export function formatCurrency(amount: number, symbol = '₹'): string {
+  return `${symbol}${amount.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
 /**

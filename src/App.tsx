@@ -4,24 +4,26 @@
  */
 
 import React, { useState } from 'react';
-import { 
-  LayoutDashboard, 
-  Package, 
-  FolderTree, 
-  CalendarCheck2, 
-  BarChart3, 
-  UserCircle2,
+import aigamingLogo from './images/aigaming.png';
+import {
+  LayoutDashboard,
+  Package,
+  FolderTree,
+  CalendarCheck2,
+  BarChart3,
   KeyRound,
-  Compass
+  Compass,
+  Bell,
+  LayoutGridIcon
 } from 'lucide-react';
 
 // Domain collections
 import type { Category, Asset, Booking, Customer } from '@/types';
-import { 
-  INITIAL_CATEGORIES, 
-  INITIAL_ASSETS, 
-  INITIAL_BOOKINGS, 
-  INITIAL_CUSTOMERS 
+import {
+  INITIAL_CATEGORIES,
+  INITIAL_ASSETS,
+  INITIAL_BOOKINGS,
+  INITIAL_CUSTOMERS
 } from './data';
 
 // Modular Component imports
@@ -33,11 +35,12 @@ import Categories from './components/Categories';
 import Bookings from './components/Bookings';
 import Analytics from './components/Analytics';
 import Profile from './components/Profile';
+import Notifications from './components/Notifications';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
-  
+
   // Navigation contextual parameters (sub-routing)
   const [subViewParams, setSubViewParams] = useState<any>(null);
 
@@ -97,6 +100,14 @@ export default function App() {
     setCategories(prev => [...prev, { ...newCat, id }]);
   };
 
+  const handleEditCategory = (updatedCat: Category) => {
+    setCategories(prev => prev.map(c => c.id === updatedCat.id ? updatedCat : c));
+  };
+
+  const handleDeleteCategory = (id: string) => {
+    setCategories(prev => prev.filter(c => c.id !== id));
+  };
+
   const handleAddCustomer = (newCust: Customer) => {
     setCustomers(prev => [newCust, ...prev]);
   };
@@ -106,7 +117,7 @@ export default function App() {
     // If we have a view parameter for asset details, override tab view
     if (activeTab === 'inventory' && subViewParams?.viewAssetId) {
       return (
-        <AssetDetails 
+        <AssetDetails
           assetId={subViewParams.viewAssetId}
           assets={assets}
           onBack={() => navigateToTab('inventory')}
@@ -118,7 +129,7 @@ export default function App() {
     switch (activeTab) {
       case 'dashboard':
         return (
-          <Dashboard 
+          <Dashboard
             onNavigate={navigateToTab}
             assets={assets}
             bookings={bookings}
@@ -127,8 +138,9 @@ export default function App() {
         );
       case 'inventory':
         return (
-          <Inventory 
+          <Inventory
             assets={assets}
+            bookings={bookings}
             categories={categories}
             onAddAsset={handleAddAsset}
             onDeleteAsset={handleDeleteAsset}
@@ -140,15 +152,18 @@ export default function App() {
         );
       case 'categories':
         return (
-          <Categories 
+          <Categories
             categories={categories}
             onAddCategory={handleAddCategory}
+            onEditCategory={handleEditCategory}
+            onDeleteCategory={handleDeleteCategory}
+            onSelectCategory={(title) => navigateToTab('inventory', { selectedCategory: title })}
             onBack={() => navigateToTab('inventory')}
           />
         );
       case 'bookings':
         return (
-          <Bookings 
+          <Bookings
             bookings={bookings}
             customers={customers}
             assets={assets}
@@ -161,9 +176,11 @@ export default function App() {
         return <Analytics assets={assets} />;
       case 'profile':
         return <Profile />;
+      case 'notifications':
+        return <Notifications onBack={() => navigateToTab('dashboard')} />;
       default:
         return (
-          <Dashboard 
+          <Dashboard
             onNavigate={navigateToTab}
             assets={assets}
             bookings={bookings}
@@ -178,7 +195,7 @@ export default function App() {
   }
 
   const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutGridIcon},
     { id: 'inventory', label: 'Inventory', icon: Package },
     { id: 'bookings', label: 'Bookings', icon: CalendarCheck2 },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
@@ -186,18 +203,20 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#faf9f6] text-[#1a1c1a] font-sans flex flex-col md:flex-row">
-      
+
       {/* Premium Desktop Sidebar Navigation */}
       <aside className="w-64 bg-[#faf9f6] border-r border-[#efeeeb] flex-col justify-between hidden md:flex h-screen sticky top-0 p-6">
         <div className="space-y-8">
           {/* Logo Frame */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm border border-[#e3e2e0]">
-              <KeyRound className="text-[#d4af37] w-5 h-5 stroke-[1.5]" />
-            </div>
-            <div>
-              <h2 className="font-sans text-xl font-bold tracking-tight text-[#1a1c1a]">Rentive</h2>
-              <span className="text-[9px] text-[#7f7663] uppercase tracking-wider font-bold">Workspace Hub</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm border border-[#e3e2e0]">
+                <KeyRound className="text-[#d4af37] w-5 h-5 stroke-[1.5]" />
+              </div>
+              <div>
+                <h2 className="font-sans text-xl font-bold tracking-tight text-[#1a1c1a]">Rentive</h2>
+                <span className="text-[9px] text-[#7f7663] uppercase tracking-wider font-bold">Workspace Hub</span>
+              </div>
             </div>
           </div>
 
@@ -210,11 +229,10 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => navigateToTab(item.id)}
-                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-sm font-semibold tracking-wide transition-all duration-150 cursor-pointer ${
-                    isActive 
-                      ? 'bg-white text-[#735c00] shadow-sm border border-[#efeeeb]' 
+                  className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-sm font-semibold tracking-wide transition-all duration-150 cursor-pointer ${isActive
+                      ? 'bg-white text-[#735c00] shadow-sm border border-[#efeeeb]'
                       : 'text-[#4d4635] hover:bg-white/50 hover:text-[#1a1c1a]'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3.5">
                     <Icon className={`w-5 h-5 ${isActive ? 'text-[#d4af37]' : 'text-[#7f7663]'}`} />
@@ -228,15 +246,19 @@ export default function App() {
         </div>
 
         {/* Desktop Footer Card */}
-        <button 
+        <button
           onClick={() => navigateToTab('profile')}
           className="p-4 rounded-xl bg-white hover:bg-[#f4f3f1] border border-[#efeeeb] flex items-center gap-3 shadow-sm cursor-pointer text-left transition-colors w-full"
         >
           <div className="w-9 h-9 rounded-full bg-[#efeeeb] text-[#1a1c1a] font-bold text-xs flex items-center justify-center shadow-inner">
-            AR
+            <img
+              src={aigamingLogo}
+              alt="Profile"
+              className="w-10 h-10 rounded-full object-cover shadow-sm border border-[#efeeeb] p-1"
+            />
           </div>
           <div>
-            <h4 className="font-bold text-xs text-[#1a1c1a]">Alex Rivera</h4>
+            <h4 className="font-bold text-xs text-[#1a1c1a]">AI Gaming</h4>
             <span className="text-[10px] text-gray-400">Account Active</span>
           </div>
         </button>
@@ -244,19 +266,28 @@ export default function App() {
 
       {/* Main Content Area Container */}
       <main className="flex-1 min-h-screen px-4 py-6 md:p-8 max-w-6xl mx-auto w-full">
-        
+
         {/* Mobile Header Title */}
         <div className="md:hidden flex justify-between items-center pb-4 mb-6 border-b border-[#efeeeb]">
           <div className="flex items-center gap-2">
-            <KeyRound className="text-[#d4af37] w-5 h-5" />
-            <h1 className="font-sans text-lg font-bold text-[#1a1c1a]">Rentive</h1>
+            <button
+              onClick={() => navigateToTab('profile')}
+              className="text-[10px] text-[#7f7663] font-bold tracking-widest uppercase bg-white border border-[#efeeeb] rounded-full cursor-pointer hover:bg-gray-50 flex items-center gap-1.5"
+            >
+              <img
+                src={aigamingLogo}
+                alt="Profile"
+                className="w-10 h-10 rounded-full object-cover shadow-sm border border-[#efeeeb] p-1"
+              />
+            </button>
+            <h1 className="font-sans text-lg font-bold text-[#1a1c1a]">AI Gaming</h1>
           </div>
           <button 
-            onClick={() => navigateToTab('profile')}
-            className="text-[10px] text-[#7f7663] font-bold tracking-widest uppercase bg-white border border-[#efeeeb] px-3 py-1 rounded-full cursor-pointer hover:bg-gray-50 flex items-center gap-1.5"
+            onClick={() => navigateToTab('notifications')}
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-[#efeeeb] hover:bg-[#e9e8e5] text-[#735c00] transition-all relative"
           >
-            <UserCircle2 className="w-3.5 h-3.5 text-[#7f7663]" />
-            Profile
+            <Bell className="w-5 h-5" />
+            <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-red-600 rounded-full border-2 border-white" />
           </button>
         </div>
 

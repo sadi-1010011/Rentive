@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   ArrowLeft, 
   Share2, 
@@ -14,11 +15,17 @@ import {
   Calendar as CalendarIcon, 
   QrCode, 
   ChevronRight,
+  ChevronLeft,
   TrendingUp,
   Heart
 } from 'lucide-react';
 import type { Asset, MaintenanceLog } from '@/types';
-import { INITIAL_LOGS } from '../data';
+
+// Dummy Maintenance Logs
+const INITIAL_LOGS: MaintenanceLog[] = [
+  { id: 'ML-001', title: 'Routine Servicing', date: 'Oct 1, 2024', technician: 'Alex T.', status: 'Completed', cost: 1500, description: 'Standard checkup and cleaning.' },
+  { id: 'ML-002', title: 'Firmware Update', date: 'Sep 15, 2024', technician: 'System', status: 'Completed', cost: 0, description: 'Updated system firmware to latest stable version.' },
+];
 
 interface AssetDetailsProps {
   assetId: string;
@@ -32,8 +39,15 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
   const [logs, setLogs] = useState<MaintenanceLog[]>(INITIAL_LOGS);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [nextServiceDate, setNextServiceDate] = useState('Oct 28, 2024');
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const asset = assets.find(a => a.id === assetId) || assets[0];
+
+  const mockImages = asset ? [
+    asset.image, 
+    'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop', 
+    'https://images.unsplash.com/photo-1605901309584-818e25960b8f?q=80&w=2838&auto=format&fit=crop'
+  ] : [];
 
   if (!asset) {
     return (
@@ -73,9 +87,9 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-24 animate-fadeIn">
+    <div className="max-w-4xl mx-auto space-y-6 md:pb-24 pb-20 mb-10 md:mb-0 animate-fadeIn">
       {/* Top Navigation */}
-      <header className="flex items-center justify-between py-4 border-b border-[#efeeeb]">
+      {/* <header className="flex items-center justify-between -mt-1  md:border-b border-[#efeeeb]">
         <button 
           onClick={onBack} 
           className="p-2 -ml-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center text-[#735c00] cursor-pointer"
@@ -91,23 +105,56 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
             <MoreVertical className="w-5 h-5" />
           </button>
         </div>
-      </header>
+      </header> */}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
         {/* Left column: Hero Image Section */}
         <div className="space-y-4">
-          <section className="relative w-full aspect-square bg-gray-100 rounded-2xl overflow-hidden shadow-sm border border-[#efeeeb]">
-            <img 
-              alt={asset.name} 
-              className="w-full h-full object-cover" 
-              src={asset.image} 
-              referrerPolicy="no-referrer"
-            />
+          <section className="relative w-full aspect-square bg-gray-100 rounded-2xl overflow-hidden shadow-sm border border-[#efeeeb] group">
+            <div 
+              className="flex w-full h-full transition-transform duration-500 ease-in-out" 
+              style={{ transform: `translateX(-${currentImageIndex * 100}%)` }}
+            >
+              {mockImages.map((img, idx) => (
+                <div key={idx} className="w-full h-full shrink-0">
+                  <img 
+                    alt={`${asset.name} - view ${idx + 1}`} 
+                    className="w-full h-full object-cover" 
+                    src={img} 
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Navigation Arrows */}
+            <button 
+              onClick={() => setCurrentImageIndex(prev => Math.max(0, prev - 1))}
+              className={`absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur flex items-center justify-center shadow-md transition-all duration-300 ${currentImageIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover:opacity-100 hover:bg-white text-[#1a1c1a]'}`}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button 
+              onClick={() => setCurrentImageIndex(prev => Math.min(mockImages.length - 1, prev + 1))}
+              className={`absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur flex items-center justify-center shadow-md transition-all duration-300 ${currentImageIndex === mockImages.length - 1 ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover:opacity-100 hover:bg-white text-[#1a1c1a]'}`}
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
             {/* Pagination Dots */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
-              <span className="w-2 h-2 rounded-full bg-white opacity-100"></span>
-              <span className="w-2 h-2 rounded-full bg-white opacity-50"></span>
-              <span className="w-2 h-2 rounded-full bg-white opacity-50"></span>
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-10">
+              {mockImages.map((_, idx) => (
+                <button 
+                  key={idx}
+                  onClick={() => setCurrentImageIndex(idx)}
+                  className={`transition-all duration-300 rounded-full ${
+                    currentImageIndex === idx 
+                      ? 'w-6 h-2 bg-white shadow-sm' 
+                      : 'w-2 h-2 bg-white/50 hover:bg-white/80'
+                  }`}
+                  aria-label={`Go to slide ${idx + 1}`}
+                />
+              ))}
             </div>
           </section>
 
@@ -122,7 +169,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                 {asset.status === 'Available' ? (
                   <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-100">
                     <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-2"></span>
-                    Available
+                    3 Units Available
                   </span>
                 ) : asset.status === 'Rented' ? (
                   <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#ffdfa0] text-[#5c4300] border border-[#ffe088]">
@@ -142,7 +189,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
           {/* Stats Cards */}
           <section className="grid grid-cols-3 gap-3" data-purpose="stats-summary">
             <div className="bg-white p-4 rounded-xl border border-[#efeeeb] shadow-sm flex flex-col items-center justify-center text-center">
-              <span className="text-2xl font-bold text-[#735c00]">${asset.rate}</span>
+              <span className="text-2xl font-bold text-[#735c00]">₹{asset.rate}</span>
               <span className="text-[10px] uppercase tracking-wider text-[#7f7663] font-bold mt-1">Daily Rate</span>
             </div>
             <div className="bg-white p-4 rounded-xl border border-[#efeeeb] shadow-sm flex flex-col items-center justify-center text-center">
@@ -236,7 +283,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                           <p className="text-xs text-[#5f5e5e] leading-relaxed">{log.description}</p>
                           <p className="text-xs text-[#4d4635] pt-1">
                             Technician: <strong className="text-[#1a1c1a] font-semibold">{log.technician}</strong> • Cost:{' '}
-                            <strong className="text-[#1a1c1a] font-semibold">${log.cost.toFixed(2)}</strong>
+                            <strong className="text-[#1a1c1a] font-semibold">₹{log.cost.toFixed(2)}</strong>
                           </p>
                         </div>
                       </div>
@@ -253,7 +300,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                 <div className="grid grid-cols-2 gap-4 pt-2">
                   <div className="p-3 bg-[#f4f3f1] rounded-lg">
                     <span className="block text-xs text-[#5f5e5e]">Replacement Value</span>
-                    <strong className="text-sm text-[#1a1c1a]">${asset.replacementValue} USD</strong>
+                    <strong className="text-sm text-[#1a1c1a]">₹{asset.replacementValue} INR</strong>
                   </div>
                   <div className="p-3 bg-[#f4f3f1] rounded-lg">
                     <span className="block text-xs text-[#5f5e5e]">Primary Category</span>
@@ -311,8 +358,8 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
       </footer>
 
       {/* Interactive Schedule Maintenance Modal */}
-      {showScheduleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+      {showScheduleModal && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slideUp">
             <div className="p-6 border-b border-[#efeeeb] bg-[#faf9f6]">
               <h3 className="text-lg font-bold text-[#735c00] flex items-center gap-2">
@@ -363,7 +410,8 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -67,6 +67,11 @@ export interface Booking {
   total: number;
   deliveryType: DeliveryType;
   insuranceType: InsuranceType;
+  subtotal?: number;
+  discount?: number;
+  advancePaid?: number;
+  securityDeposit?: number;
+  rentedAssets?: { name: string; id?: string; rate: number }[];
 }
 
 export interface MaintenanceLog {

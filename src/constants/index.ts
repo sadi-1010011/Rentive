@@ -26,7 +26,7 @@ export const ROUTES = {
 export const TAX_RATE = 0.085;
 export const DELIVERY_FEE = 50;
 export const SECURITY_DEPOSIT = 500;
-export const CURRENCY_SYMBOL = '$';
+export const CURRENCY_SYMBOL = '₹';
 
 export const INSURANCE_RATES: Record<string, number> = {
   Premium: 25,

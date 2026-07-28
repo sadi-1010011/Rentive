@@ -3,25 +3,30 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
-import { 
-  Search, 
-  Calendar as CalendarIcon, 
-  ArrowLeft, 
-  X, 
-  UserPlus, 
-  CheckCircle, 
-  AlertCircle, 
-  Truck, 
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  Search,
+  Calendar as CalendarIcon,
+  ArrowLeft,
+  X,
+  UserPlus,
+  CheckCircle,
+  AlertCircle,
+  Truck,
   Store,
-  Shield, 
-  ArrowRight, 
-  Mail, 
-  Phone, 
-  Check, 
+  Shield,
+  ArrowRight,
+  Mail,
+  Phone,
+  Check,
   Info,
   CalendarDays,
-  Plus
+  Plus,
+  MessageCircle,
+  FileText,
+  CheckCircle2,
+  Filter
 } from 'lucide-react';
 import type { Booking, Customer, Asset } from '@/types';
 
@@ -34,18 +39,18 @@ interface BookingsProps {
   initialSubView?: any;
 }
 
-export default function Bookings({ 
-  bookings, 
-  customers, 
-  assets, 
-  onAddBooking, 
+export default function Bookings({
+  bookings,
+  customers,
+  assets,
+  onAddBooking,
   onAddCustomer,
-  initialSubView 
+  initialSubView
 }: BookingsProps) {
   // Navigation states
   const [activeTab, setActiveTab] = useState<'Upcoming' | 'Active' | 'Completed'>('Upcoming');
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   // Wizard States
   const [showWizard, setShowWizard] = useState(initialSubView?.openWizard || false);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
@@ -54,13 +59,53 @@ export default function Bookings({
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [showCustomerForm, setShowCustomerForm] = useState(initialSubView?.openCustomerForm || false);
 
+  const customerFormRef = useRef<HTMLDivElement>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (showCustomerForm && customerFormRef.current) {
+      setTimeout(() => {
+        customerFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [showCustomerForm]);
+
+  useEffect(() => {
+    if (showCalendarPicker && calendarRef.current) {
+      setTimeout(() => {
+        calendarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [showCalendarPicker]);
+
+  const wizardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (showWizard && wizardRef.current) {
+      setTimeout(() => {
+        wizardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  }, [showWizard]);
+
   // Wizard selections
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(customers[0]);
-  const [selectedAsset, setSelectedAsset] = useState<Asset | null>(assets[0]);
+  const [selectedAssets, setSelectedAssets] = useState<Asset[]>(assets.length > 0 ? [assets[0]] : []);
   const [startDate, setStartDate] = useState('Oct 12, 2024');
   const [endDate, setEndDate] = useState('Oct 15, 2024');
+  const [isSelectingEndDate, setIsSelectingEndDate] = useState(false);
   const [deliveryType, setDeliveryType] = useState<'Delivery' | 'Pickup'>('Delivery');
-  const [insuranceType, setInsuranceType] = useState<'Premium' | 'Basic' | 'None'>('Premium');
+  const [insuranceType, setInsuranceType] = useState<'Premium' | 'Basic' | 'None'>('None');
+  const [assetSearchQuery, setAssetSearchQuery] = useState('');
+  const [advanceCollected, setAdvanceCollected] = useState('');
+  const [depositCollected, setDepositCollected] = useState('500');
+  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'UPI' | 'Card' | 'Bank'>('UPI');
+  const [discountType, setDiscountType] = useState<'Percentage' | 'Rupees'>('Rupees');
+  const [discountValue, setDiscountValue] = useState('');
+  const [specialInstructions, setSpecialInstructions] = useState('');
+  const [showSuccessScreen, setShowSuccessScreen] = useState(false);
+  const [lastCreatedBookingIds, setLastCreatedBookingIds] = useState<string[]>([]);
+  const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
 
   // New Customer Form states
   const [newCustName, setNewCustName] = useState('');
@@ -69,18 +114,29 @@ export default function Bookings({
   const [newCustDob, setNewCustDob] = useState('');
   const [newCustTier, setNewCustTier] = useState<'Standard' | 'Premium' | 'VIP Gold'>('Standard');
 
+  const [filterMode, setFilterMode] = useState<'All' | 'Delivery' | 'Pickup'>('All');
+
   // Filter regular bookings list
   const filteredBookings = bookings.filter(b => {
-    const matchesSearch = b.customerName.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          b.assetName.toLowerCase().includes(searchQuery.toLowerCase());
-    
+    const query = searchQuery.toLowerCase();
+    const matchesSearch =
+      b.id.toLowerCase().includes(query) ||
+      b.customerName.toLowerCase().includes(query) ||
+      b.customerEmail.toLowerCase().includes(query) ||
+      b.assetName.toLowerCase().includes(query) ||
+      (b.rentedAssets?.some(asset => asset.name.toLowerCase().includes(query)));
+
+    const matchesFilter = filterMode === 'All' || b.deliveryType === filterMode;
+
+    if (!matchesSearch || !matchesFilter) return false;
+
     if (activeTab === 'Upcoming') {
-      return matchesSearch && (b.status === 'Ready for Pickup' || b.status === 'Overdue Payment');
+      return (b.status === 'Ready for Pickup' || b.status === 'Overdue Payment');
     }
     if (activeTab === 'Active') {
-      return matchesSearch && (b.status === 'Out for Delivery' || b.status === 'Active');
+      return (b.status === 'Out for Delivery' || b.status === 'Active');
     }
-    return matchesSearch && b.status === 'Completed';
+    return b.status === 'Completed';
   });
 
   // Handle adding customer
@@ -101,7 +157,7 @@ export default function Bookings({
     onAddCustomer(newCust);
     setSelectedCustomer(newCust); // Pre-select
     setShowCustomerForm(false);
-    
+
     // Clear forms
     setNewCustName('');
     setNewCustEmail('');
@@ -111,7 +167,30 @@ export default function Bookings({
 
   // Handle creating booking
   const handleConfirmBooking = () => {
-    if (!selectedCustomer || !selectedAsset) return;
+    if (!selectedCustomer || selectedAssets.length === 0) return;
+
+    const days = getDuration();
+    let totalSubtotal = 0;
+    let totalInsurance = 0;
+
+    const rentedAssets = selectedAssets.map(asset => {
+      const itemSub = asset.rate * days;
+      totalSubtotal += itemSub;
+      totalInsurance += insuranceType === 'Premium' ? 25 * days : insuranceType === 'Basic' ? 10 * days : 0;
+      return { name: asset.name, id: asset.id, rate: asset.rate };
+    });
+
+    const deliveryFee = deliveryType === 'Delivery' ? 50 : 0;
+    const itemDiscount = getDiscountAmount(totalSubtotal);
+
+    const itemTotal = totalSubtotal + deliveryFee + totalInsurance - itemDiscount;
+
+    const totalAdvance = parseFloat(advanceCollected) || 0;
+    const totalDeposit = parseFloat(depositCollected) || 0;
+
+    const assetNameStr = selectedAssets.length === 1
+      ? selectedAssets[0].name
+      : `${selectedAssets[0].name} + ${selectedAssets.length - 1} item${selectedAssets.length > 2 ? 's' : ''}`;
 
     const newBooking: Booking = {
       id: `B-${Date.now()}`,
@@ -119,43 +198,59 @@ export default function Bookings({
       customerEmail: selectedCustomer.email,
       customerAvatar: selectedCustomer.avatar,
       customerTier: selectedCustomer.tier,
-      assetName: selectedAsset.name,
-      assetId: selectedAsset.id,
+      assetName: assetNameStr,
+      rentedAssets: rentedAssets,
       startDate: startDate,
       endDate: endDate,
       status: 'Ready for Pickup',
-      details: 'Self-checkout pending. Completed booking details compiled successfully.',
-      total: calculateTotal(),
+      details: specialInstructions || 'Self-checkout pending. Completed booking details compiled successfully.',
+      total: Math.max(0, itemTotal),
       deliveryType: deliveryType,
-      insuranceType: insuranceType
+      insuranceType: insuranceType,
+      subtotal: totalSubtotal,
+      discount: itemDiscount,
+      advancePaid: totalAdvance,
+      securityDeposit: totalDeposit
     };
 
     onAddBooking(newBooking);
-    
-    // Reset and exit
+
+    setLastCreatedBookingIds([newBooking.id]);
     setShowWizard(false);
-    setWizardStep(1);
-    setActiveTab('Upcoming');
+    setShowSuccessScreen(true);
   };
 
   // Helper pricing
-  const calculateTotal = () => {
-    const dailyRate = selectedAsset ? selectedAsset.rate : 85;
-    const days = 4; // Simulated 4 days from Oct 12 to Oct 15
-    const subtotal = dailyRate * days;
-    const deliveryFee = deliveryType === 'Delivery' ? 50 : 0;
-    const insuranceFee = insuranceType === 'Premium' ? 25 * days : insuranceType === 'Basic' ? 10 * days : 0;
-    return subtotal + deliveryFee + insuranceFee;
+  const getDuration = () => {
+    const start = parseInt(startDate.split(' ')[1]) || 12;
+    const end = parseInt(endDate.split(' ')[1]) || 15;
+    return Math.max(1, end - start + 1);
   };
 
-  const calculateTaxes = () => {
-    return Math.round(calculateTotal() * 0.085);
+  const getDiscountAmount = (subtotal: number) => {
+    const val = parseFloat(discountValue) || 0;
+    if (discountType === 'Percentage') {
+      return (subtotal * val) / 100;
+    }
+    return val;
+  };
+
+  const calculateTotal = () => {
+    const dailyRate = selectedAssets.reduce((sum, a) => sum + a.rate, 0);
+    const days = getDuration();
+    const subtotal = dailyRate * days;
+    const deliveryFee = deliveryType === 'Delivery' ? 50 : 0;
+    const insuranceFee = insuranceType === 'Premium' ? 25 * days * selectedAssets.length : insuranceType === 'Basic' ? 10 * days * selectedAssets.length : 0;
+
+    let total = subtotal + deliveryFee + insuranceFee;
+    total -= getDiscountAmount(subtotal);
+    return Math.max(0, total);
   };
 
   return (
     <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
       {/* 1. Main Bookings Dashboard Grid */}
-      {!showWizard && !showCustomerForm && !showCalendarPicker && (
+      {!showWizard && !showCustomerForm && !showCalendarPicker && !showSuccessScreen && (
         <>
           {/* Header */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -163,15 +258,29 @@ export default function Bookings({
               <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Bookings</h1>
               <p className="text-sm text-[#5f5e5e] mt-1">Manage your property and asset reservations.</p>
             </div>
-            <div className="w-full md:w-96 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 w-5 h-5" />
-              <input 
-                type="text"
-                placeholder="Search bookings, tenants, assets..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-12 pl-10 pr-4 rounded-2xl border border-[#d0c5af] bg-white focus:border-[#735c00] focus:ring-2 focus:ring-[#735c00]/20 transition-all text-sm outline-none shadow-sm"
-              />
+            <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+              <div className="w-full sm:w-80 relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 w-5 h-5" />
+                <input
+                  type="text"
+                  placeholder="Search bookings, ID, assets..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-12 pl-10 pr-4 rounded-2xl border border-[#d0c5af] bg-white focus:border-[#735c00] focus:ring-2 focus:ring-[#735c00]/20 transition-all text-sm outline-none shadow-sm"
+                />
+              </div>
+              {/* <div className="relative w-full sm:w-auto">
+                <select
+                  value={filterMode}
+                  onChange={(e) => setFilterMode(e.target.value as any)}
+                  className="w-full sm:w-auto h-12 pl-4 pr-10 rounded-2xl border border-[#d0c5af] bg-white text-[#4d4635] text-sm font-semibold outline-none shadow-sm appearance-none cursor-pointer focus:border-[#735c00]"
+                >
+                  <option value="All">All Fulfillments</option>
+                  <option value="Delivery">Delivery Only</option>
+                  <option value="Pickup">Pickup Only</option>
+                </select>
+                <Filter className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
+              </div> */}
             </div>
           </div>
 
@@ -181,11 +290,10 @@ export default function Bookings({
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`flex-1 md:flex-none px-6 py-2.5 rounded-lg text-xs font-bold transition-all ${
-                  activeTab === tab 
-                    ? 'bg-white text-[#735c00] shadow-sm'
-                    : 'text-[#4d4635] hover:bg-[#e3e2e0]'
-                }`}
+                className={`flex-1 md:flex-none px-6 py-2.5 rounded-lg text-xs font-bold transition-all ${activeTab === tab
+                  ? 'bg-white text-[#735c00] shadow-sm'
+                  : 'text-[#4d4635] hover:bg-[#e3e2e0]'
+                  }`}
               >
                 {tab}
               </button>
@@ -201,30 +309,29 @@ export default function Bookings({
               </div>
             ) : (
               filteredBookings.map(booking => (
-                <div 
+                <div
                   key={booking.id}
                   className="bg-white rounded-[20px] shadow-sm overflow-hidden flex flex-col border border-[#e3e2e0] hover:border-[#d0c5af] transition-all"
                 >
                   <div className="p-4 border-b border-[#efeeeb] flex justify-between items-center bg-[#faf9f6]">
                     <div className="flex items-center gap-3">
                       {booking.customerAvatar ? (
-                        <img 
-                          src={booking.customerAvatar} 
-                          alt={booking.customerName} 
+                        <img
+                          src={booking.customerAvatar}
+                          alt={booking.customerName}
                           className="w-8 h-8 rounded-full object-cover shadow-sm"
                           referrerPolicy="no-referrer"
                         />
                       ) : (
                         <div className="w-8 h-8 rounded-full bg-[#e4e2e1] text-[#1a1c1a] flex items-center justify-center font-bold text-xs uppercase">
-                          {booking.customerName.split(' ').map(n=>n[0]).join('')}
+                          {booking.customerName.split(' ').map(n => n[0]).join('')}
                         </div>
                       )}
                       <span className="font-semibold text-sm text-[#1a1c1a]">{booking.customerName}</span>
                     </div>
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                      booking.status === 'Ready for Pickup' ? 'bg-[#fff8e7] text-[#735c00]' :
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${booking.status === 'Ready for Pickup' ? 'bg-[#fff8e7] text-[#735c00]' :
                       booking.status === 'Overdue Payment' ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e8eeff] text-[#1a43e5]'
-                    }`}>
+                      }`}>
                       {booking.status}
                     </span>
                   </div>
@@ -237,14 +344,9 @@ export default function Bookings({
                     <p className="text-xs text-[#5f5e5e] leading-relaxed line-clamp-2">{booking.details}</p>
                   </div>
                   <div className="p-4 bg-[#f4f3f1] flex justify-between items-center">
-                    <span className="text-xs font-bold text-[#1a1c1a]">Est. Total: ${booking.total}</span>
-                    <button 
-                      onClick={() => {
-                        setSelectedCustomer(customers.find(c => c.name === booking.customerName) || customers[0]);
-                        setSelectedAsset(assets.find(a => a.name === booking.assetName) || assets[0]);
-                        setWizardStep(4);
-                        setShowWizard(true);
-                      }}
+                    <span className="text-xs font-bold text-[#1a1c1a]">Est. Total: ₹{booking.total}</span>
+                    <button
+                      onClick={() => setViewingBooking(booking)}
                       className="px-4 py-1.5 rounded-lg bg-white hover:bg-[#e9e8e5] text-[#735c00] border border-[#d0c5af] font-semibold text-xs transition-all shadow-sm"
                     >
                       View Details
@@ -256,7 +358,7 @@ export default function Bookings({
           </div>
 
           {/* Quick Booking FAB */}
-          <button 
+          <button
             onClick={() => setShowWizard(true)}
             className="fixed right-6 bottom-24 md:right-10 md:bottom-10 w-14 h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-2xl shadow-lg flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 duration-100 cursor-pointer animate-bounce"
             title="Create Booking Wizard"
@@ -268,10 +370,10 @@ export default function Bookings({
 
       {/* 2. Create Booking Wizard Container */}
       {showWizard && (
-        <div className="max-w-2xl mx-auto space-y-6">
+        <div ref={wizardRef} className="max-w-2xl mx-auto space-y-6 pt-4">
           {/* Header */}
-          <header className="flex items-center justify-between py-4 border-b border-[#efeeeb]">
-            <button 
+          <header className="flex items-center justify-between md:py-4 md:border-b border-[#efeeeb]">
+            <button
               onClick={() => {
                 if (wizardStep > 1) setWizardStep((wizardStep - 1) as any);
                 else setShowWizard(false);
@@ -280,8 +382,8 @@ export default function Bookings({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-xl font-bold text-[#1a1c1a]">New Booking Wizard</h1>
-            <button 
+            <h1 className="text-xl font-bold text-[#1a1c1a]">New Booking</h1>
+            <button
               onClick={() => setShowWizard(false)}
               className="p-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center text-[#5f5e5e]"
             >
@@ -292,9 +394,10 @@ export default function Bookings({
           {/* Stepper progress indicator bar */}
           <div className="bg-[#f4f3f1] p-4 rounded-xl border border-[#efeeeb]">
             <div className="relative flex justify-between items-center text-center max-w-sm mx-auto">
-              <div className="absolute top-4 left-4 right-4 h-[2px] bg-[#d0c5af] -z-0"></div>
-              <div className="absolute top-4 left-4 right-4 h-[2px] bg-[#735c00] -z-0 transition-all duration-300" style={{ width: `${(wizardStep - 1) * 33.3}%` }}></div>
-              
+              <div className="absolute top-4 left-6 right-6 h-0.5 bg-[#d0c5af] z-0">
+                <div className="h-full bg-[#735c00] transition-all duration-300" style={{ width: `${(wizardStep - 1) * 33.33}%` }}></div>
+              </div>
+
               <div className="relative z-10 flex flex-col items-center gap-1.5 bg-[#f4f3f1] px-2">
                 <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${wizardStep >= 1 ? 'bg-[#735c00] text-white shadow-sm' : 'bg-[#e3e2e0] text-[#5f5e5e]'}`}>1</div>
                 <span className={`text-[10px] uppercase font-bold tracking-wider ${wizardStep >= 1 ? 'text-[#735c00]' : 'text-gray-400'}`}>Customer</span>
@@ -320,13 +423,13 @@ export default function Bookings({
               <div className="space-y-3">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 w-5 h-5" />
-                  <input 
+                  <input
                     type="text"
                     placeholder="Search recent customer roster..."
                     className="w-full h-12 pl-10 pr-4 bg-white rounded-xl border border-[#d0c5af] outline-none text-sm focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00]"
                   />
                 </div>
-                <button 
+                <button
                   onClick={() => setShowCustomerForm(true)}
                   className="w-full h-12 rounded-xl border border-dashed border-[#735c00] text-[#735c00] hover:bg-[#fff8e7] flex items-center justify-center gap-2 font-bold text-sm bg-white"
                 >
@@ -337,23 +440,22 @@ export default function Bookings({
 
               <div className="space-y-3">
                 <h3 className="text-xs uppercase tracking-widest text-[#5f5e5e] font-bold">Recent Customers</h3>
-                
+
                 {customers.map(cust => {
                   const isSelected = selectedCustomer?.id === cust.id;
                   return (
-                    <div 
+                    <div
                       key={cust.id}
                       onClick={() => setSelectedCustomer(cust)}
-                      className={`rounded-2xl p-4 shadow-sm border flex items-center justify-between cursor-pointer transition-all ${
-                        isSelected 
-                          ? 'border-[#735c00] bg-[#fff8e7]' 
-                          : 'border-[#efeeeb] bg-white hover:border-[#d0c5af]'
-                      }`}
+                      className={`rounded-2xl p-4 shadow-sm border flex items-center justify-between cursor-pointer transition-all ${isSelected
+                        ? 'border-[#735c00] bg-[#fff8e7]'
+                        : 'border-[#efeeeb] bg-white hover:border-[#d0c5af]'
+                        }`}
                     >
                       <div className="flex items-center gap-3">
-                        <img 
-                          src={cust.avatar} 
-                          alt={cust.name} 
+                        <img
+                          src={cust.avatar}
+                          alt={cust.name}
                           className="w-12 h-12 rounded-full object-cover shadow-sm border-2 border-white"
                           referrerPolicy="no-referrer"
                         />
@@ -363,10 +465,9 @@ export default function Bookings({
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
-                          cust.tier === 'VIP Gold' ? 'bg-[#ffe088] text-[#554300]' :
+                        <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${cust.tier === 'VIP Gold' ? 'bg-[#ffe088] text-[#554300]' :
                           cust.tier === 'Premium' ? 'bg-[#e4e2e1] text-[#1b1c1c]' : 'bg-[#f4f3f1] text-[#5f5e5e]'
-                        }`}>
+                          }`}>
                           {cust.tier}
                         </span>
                         {isSelected && <Check className="w-4 h-4 text-[#735c00] font-bold" />}
@@ -378,7 +479,7 @@ export default function Bookings({
 
               {/* Bottom Sticky Action Footer */}
               <div className="pt-6 border-t border-[#efeeeb]">
-                <button 
+                <button
                   onClick={() => setWizardStep(2)}
                   disabled={!selectedCustomer}
                   className="w-full h-12 bg-[#735c00] hover:bg-[#5a4500] disabled:bg-gray-200 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
@@ -395,8 +496,10 @@ export default function Bookings({
               <div className="space-y-3">
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 w-5 h-5" />
-                  <input 
+                  <input
                     type="text"
+                    value={assetSearchQuery}
+                    onChange={(e) => setAssetSearchQuery(e.target.value)}
                     placeholder="Search equipment category catalog..."
                     className="w-full h-12 pl-10 pr-4 bg-white rounded-xl border border-[#d0c5af] outline-none text-sm"
                   />
@@ -405,68 +508,111 @@ export default function Bookings({
 
               {/* Asset Grid Selection */}
               <div className="grid grid-cols-2 gap-4">
-                {assets.map(asset => {
-                  const isSelected = selectedAsset?.id === asset.id;
-                  return (
-                    <div 
-                      key={asset.id}
-                      onClick={() => {
-                        if (asset.status === 'Available') setSelectedAsset(asset);
-                      }}
-                      className={`bg-white rounded-2xl shadow-sm overflow-hidden relative border transition-all ${
-                        asset.status !== 'Available' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-                      } ${
-                        isSelected 
-                          ? 'border-2 border-[#735c00] scale-[1.01]' 
-                          : 'border-[#efeeeb] hover:border-[#d0c5af]'
-                      }`}
-                    >
-                      {/* Checkbox indicator */}
-                      <div className="absolute top-2 right-2 z-10">
-                        {isSelected ? (
-                          <div className="w-6 h-6 rounded-full bg-[#735c00] text-white flex items-center justify-center font-bold">
-                            <Check className="w-4 h-4" />
-                          </div>
-                        ) : (
-                          <div className="w-6 h-6 rounded-full border border-gray-300 bg-white/80" />
-                        )}
-                      </div>
+                {Object.values(assets.reduce((acc, asset) => {
+                  if (!acc[asset.name]) acc[asset.name] = { ...asset, quantity: 0, availableAssets: [] };
+                  if (asset.status === 'Available') {
+                    acc[asset.name].quantity += 1;
+                    acc[asset.name].availableAssets.push(asset);
+                  }
+                  return acc;
+                }, {} as Record<string, Asset & { quantity: number; availableAssets: Asset[] }>))
+                  .filter(group => {
+                    const isSelected = selectedAssets.some(a => a.name === group.name);
+                    const matchesSearch = group.name.toLowerCase().includes(assetSearchQuery.toLowerCase()) ||
+                      group.category.toLowerCase().includes(assetSearchQuery.toLowerCase());
+                    return matchesSearch || isSelected;
+                  })
+                  .map(group => {
+                    const selectedCount = selectedAssets.filter(a => a.name === group.name).length;
+                    const isSelected = selectedCount > 0;
+                    const isUnavailable = group.quantity === 0;
 
-                      <div className="h-32 bg-gray-50 w-full relative">
-                        <img 
-                          src={asset.image} 
-                          alt={asset.name} 
-                          className="w-full h-full object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                      </div>
-                      <div className="p-3 space-y-1">
-                        <span className="text-[10px] uppercase font-bold text-[#5f5e5e] tracking-wider">{asset.category}</span>
-                        <h3 className="font-bold text-sm text-[#1a1c1a] truncate">{asset.name}</h3>
-                        <div className="flex justify-between items-center pt-1">
-                          <span className="text-xs text-[#5f5e5e] font-semibold">${asset.rate}/day</span>
-                          <span className={`text-[10px] font-bold ${asset.status === 'Available' ? 'text-green-700' : 'text-red-700'}`}>
-                            {asset.status === 'Available' ? 'Available' : asset.status}
-                          </span>
+                    return (
+                      <div
+                        key={group.id}
+                        onClick={() => {
+                          if (isUnavailable) return;
+                          if (selectedCount < group.quantity) {
+                            const unselected = group.availableAssets.find(a => !selectedAssets.some(sa => sa.id === a.id));
+                            if (unselected) setSelectedAssets(prev => [...prev, unselected]);
+                          }
+                        }}
+                        className={`bg-white rounded-2xl shadow-sm overflow-hidden relative border transition-all ${isUnavailable ? 'opacity-50 grayscale cursor-not-allowed' :
+                            `cursor-pointer ${isSelected ? 'border-2 border-[#735c00] scale-[1.01]' : 'border-[#efeeeb] hover:border-[#d0c5af]'}`
+                          }`}
+                      >
+                        {/* Checkbox / Quantity indicator */}
+                        <div className="absolute top-2 right-2 z-20">
+                          {isSelected ? (
+                            <div className="flex items-center bg-white rounded-lg shadow-md border border-[#735c00] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                onClick={() => {
+                                  setSelectedAssets(prev => {
+                                    const index = prev.findIndex(a => a.name === group.name);
+                                    if (index !== -1) {
+                                      const next = [...prev];
+                                      next.splice(index, 1);
+                                      return next;
+                                    }
+                                    return prev;
+                                  });
+                                }}
+                                className="px-2.5 py-1.5 hover:bg-[#efeeeb] text-[#735c00] font-bold transition-colors"
+                              >-</button>
+                              <span className="px-2 font-bold text-sm text-[#1a1c1a]">{selectedCount}</span>
+                              <button
+                                onClick={() => {
+                                  if (selectedCount < group.quantity) {
+                                    const unselected = group.availableAssets.find(a => !selectedAssets.some(sa => sa.id === a.id));
+                                    if (unselected) setSelectedAssets(prev => [...prev, unselected]);
+                                  }
+                                }}
+                                disabled={selectedCount >= group.quantity}
+                                className="px-2.5 py-1.5 hover:bg-[#efeeeb] text-[#735c00] font-bold transition-colors disabled:opacity-50"
+                              >+</button>
+                            </div>
+                          ) : (
+                            <div className={`w-6 h-6 rounded-full border bg-white/80 flex items-center justify-center ${isUnavailable ? 'border-gray-200' : 'border-gray-300'}`}>
+                              {!isUnavailable && <Plus className="w-4 h-4 text-gray-400" />}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="h-32 bg-gray-50 w-full relative">
+                          <img
+                            src={group.image}
+                            alt={group.name}
+                            className="w-full h-full object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                        </div>
+                        <div className="p-3 space-y-1">
+                          <span className="text-[10px] uppercase font-bold text-[#5f5e5e] tracking-wider">{group.category}</span>
+                          <h3 className="font-bold text-sm text-[#1a1c1a] truncate">{group.name}</h3>
+                          <div className="flex justify-between items-center pt-1">
+                            <span className="text-xs text-[#5f5e5e] font-semibold">₹{group.rate}/day</span>
+                            <span className={`text-[10px] font-bold ${isUnavailable ? 'text-gray-500' : 'text-green-700'}`}>
+                              {isUnavailable ? 'Unavailable' : `${group.quantity} Available`}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
               </div>
 
               {/* Bottom Sticky Action Footer */}
               <div className="pt-6 border-t border-[#efeeeb] flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-gray-500">1 Item Selected</p>
-                  <p className="text-lg font-bold text-[#1a1c1a]">${selectedAsset ? selectedAsset.rate : 85} <span className="text-xs text-gray-400 font-normal">/day</span></p>
+                  <p className="text-xs text-gray-500">{selectedAssets.length} Item{selectedAssets.length !== 1 ? 's' : ''} Selected</p>
+                  <p className="text-lg font-bold text-[#1a1c1a]">₹{selectedAssets.reduce((sum, a) => sum + a.rate, 0)} <span className="text-xs text-gray-400 font-normal">/day</span></p>
                 </div>
-                <button 
+                <button
                   onClick={() => setWizardStep(3)}
-                  disabled={!selectedAsset}
-                  className="px-8 h-12 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
+                  disabled={selectedAssets.length === 0}
+                  className="px-8 h-12 bg-[#735c00] hover:bg-[#5a4500] disabled:bg-gray-200 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
-                  Next Step <ArrowRight className="w-4 h-4" />
+                  Continue <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
@@ -478,7 +624,7 @@ export default function Bookings({
               {/* Rental Period */}
               <section className="space-y-3">
                 <h2 className="text-lg font-bold text-[#1a1c1a]">Rental Period</h2>
-                <div 
+                <div
                   onClick={() => setShowCalendarPicker(true)}
                   className="bg-white rounded-2xl p-5 shadow-sm border border-[#efeeeb] hover:border-[#735c00] flex gap-4 cursor-pointer relative"
                 >
@@ -506,33 +652,31 @@ export default function Bookings({
                 <h2 className="text-lg font-bold text-[#1a1c1a]">Delivery Type</h2>
                 <div className="grid grid-cols-2 gap-4">
                   <label className="cursor-pointer">
-                    <input 
-                      type="radio" 
-                      name="delivery_type" 
+                    <input
+                      type="radio"
+                      name="delivery_type"
                       checked={deliveryType === 'Delivery'}
                       onChange={() => setDeliveryType('Delivery')}
                       className="sr-only"
                     />
-                    <div className={`rounded-2xl p-5 border-2 flex flex-col items-center justify-center gap-2 h-32 transition-all ${
-                      deliveryType === 'Delivery' ? 'border-[#735c00] bg-[#fff8e7] shadow-sm' : 'border-[#efeeeb] bg-white'
-                    }`}>
+                    <div className={`rounded-2xl p-5 border-2 flex flex-col items-center justify-center gap-2 h-32 transition-all ${deliveryType === 'Delivery' ? 'border-[#735c00] bg-[#fff8e7] shadow-sm' : 'border-[#efeeeb] bg-white'
+                      }`}>
                       <Truck className="w-8 h-8 text-[#735c00]" />
                       <span className="font-bold text-sm text-[#1a1c1a]">Delivery</span>
-                      <span className="text-xs text-[#5f5e5e]">+$50.00</span>
+                      <span className="text-xs text-[#5f5e5e]">+₹50.00</span>
                     </div>
                   </label>
 
                   <label className="cursor-pointer">
-                    <input 
-                      type="radio" 
-                      name="delivery_type" 
+                    <input
+                      type="radio"
+                      name="delivery_type"
                       checked={deliveryType === 'Pickup'}
                       onChange={() => setDeliveryType('Pickup')}
                       className="sr-only"
                     />
-                    <div className={`rounded-2xl p-5 border-2 flex flex-col items-center justify-center gap-2 h-32 transition-all ${
-                      deliveryType === 'Pickup' ? 'border-[#735c00] bg-[#fff8e7] shadow-sm' : 'border-[#efeeeb] bg-white'
-                    }`}>
+                    <div className={`rounded-2xl p-5 border-2 flex flex-col items-center justify-center gap-2 h-32 transition-all ${deliveryType === 'Pickup' ? 'border-[#735c00] bg-[#fff8e7] shadow-sm' : 'border-[#efeeeb] bg-white'
+                      }`}>
                       <Store className="w-8 h-8 text-[#5f5e5e]" />
                       <span className="font-bold text-sm text-[#1a1c1a]">Pickup</span>
                       <span className="text-xs text-[#735c00] font-semibold">Free</span>
@@ -541,28 +685,77 @@ export default function Bookings({
                 </div>
               </section>
 
+              {/* Payment Details */}
+              <section className="space-y-4">
+                <h2 className="text-lg font-bold text-[#1a1c1a]">Payment Details</h2>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold capitalize tracking-wider text-[#5f5e5e]">Advance Collected</label>
+                    <input type="number" value={advanceCollected} onChange={(e) => setAdvanceCollected(e.target.value)} placeholder="₹0.00" className="w-full h-12 px-4 rounded-xl border border-[#d0c5af] outline-none focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00]" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold capitalize tracking-wider text-[#5f5e5e]">Security Deposit</label>
+                    <input type="number" value={depositCollected} onChange={(e) => setDepositCollected(e.target.value)} placeholder="₹500" className="w-full h-12 px-4 rounded-xl border border-[#d0c5af] outline-none focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00]" />
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-2 border-t border-[#efeeeb]">
+                  <label className="text-xs font-bold capitalize tracking-wider text-[#5f5e5e]">Payment Method</label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {['Cash', 'UPI', 'Card', 'Bank'].map(method => (
+                      <button
+                        key={method}
+                        onClick={() => setPaymentMethod(method as any)}
+                        className={`h-10 rounded-lg border text-xs font-bold transition-all ${paymentMethod === method ? 'bg-[#735c00] text-white border-[#735c00] shadow-sm' : 'bg-white border-[#d0c5af] text-[#1a1c1a] hover:border-[#735c00]'}`}
+                      >
+                        {method}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1 pt-2 border-t border-[#efeeeb]">
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-xs font-bold capitalize tracking-wider text-[#5f5e5e]">Apply Discount</label>
+                    <div className="flex bg-[#f4f3f1] p-1 rounded-lg">
+                      <button onClick={() => setDiscountType('Rupees')} className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${discountType === 'Rupees' ? 'bg-white shadow-sm text-[#735c00]' : 'text-[#5f5e5e]'}`}>₹</button>
+                      <button onClick={() => setDiscountType('Percentage')} className={`px-3 py-1 rounded-md text-xs font-bold transition-all ${discountType === 'Percentage' ? 'bg-white shadow-sm text-[#735c00]' : 'text-[#5f5e5e]'}`}>%</button>
+                    </div>
+                  </div>
+                  <input type="number" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder={discountType === 'Percentage' ? '10%' : '₹50'} className="w-full h-12 px-4 rounded-xl border border-[#d0c5af] outline-none focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00]" />
+                </div>
+              </section>
+
               {/* Insurance */}
-              <section className="space-y-3">
-                <h2 className="text-lg font-bold text-[#1a1c1a]">Insurance Protection</h2>
-                <div className="space-y-3">
+              {/* <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold text-[#1a1c1a]">Insurance Protection</h2>
+                  <button
+                    onClick={() => setInsuranceType(insuranceType === 'None' ? 'Premium' : 'None')}
+                    className={`w-12 h-6 rounded-full transition-colors relative flex items-center ${insuranceType !== 'None' ? 'bg-[#735c00]' : 'bg-gray-200'}`}
+                  >
+                    <div className={`w-5 h-5 bg-white rounded-full shadow-sm absolute transition-transform duration-300 ${insuranceType !== 'None' ? 'translate-x-[22px]' : 'translate-x-[2px]'}`} />
+                  </button>
+                </div>
+                {insuranceType !== 'None' && (
+                  <div className="space-y-3 animate-fadeIn">
                   <label className="cursor-pointer block">
-                    <input 
-                      type="radio" 
+                    <input
+                      type="radio"
                       name="insurance_type"
                       checked={insuranceType === 'Premium'}
                       onChange={() => setInsuranceType('Premium')}
                       className="sr-only"
                     />
-                    <div className={`rounded-2xl p-4 border-2 flex items-start gap-4 transition-all ${
-                      insuranceType === 'Premium' ? 'border-[#735c00] bg-[#fff8e7]' : 'border-[#efeeeb] bg-white hover:bg-[#faf9f6]'
-                    }`}>
+                    <div className={`rounded-2xl p-4 border-2 flex items-start gap-4 transition-all ${insuranceType === 'Premium' ? 'border-[#735c00] bg-[#fff8e7]' : 'border-[#efeeeb] bg-white hover:bg-[#faf9f6]'
+                      }`}>
                       <div className="w-5 h-5 rounded-full border-2 border-[#735c00] flex items-center justify-center mt-1">
                         {insuranceType === 'Premium' && <div className="w-2.5 h-2.5 rounded-full bg-[#735c00]" />}
                       </div>
                       <div className="flex-1">
                         <div className="flex justify-between items-center mb-1">
                           <span className="font-bold text-sm text-[#1a1c1a]">Premium Coverage</span>
-                          <span className="text-xs font-bold text-[#735c00]">+$25/day</span>
+                          <span className="text-xs font-bold text-[#735c00]">+₹25/day</span>
                         </div>
                         <p className="text-xs text-[#5f5e5e] leading-relaxed">Full protection against damage, theft, and accidental loss. Zero deductible.</p>
                       </div>
@@ -570,38 +763,49 @@ export default function Bookings({
                   </label>
 
                   <label className="cursor-pointer block">
-                    <input 
-                      type="radio" 
+                    <input
+                      type="radio"
                       name="insurance_type"
                       checked={insuranceType === 'Basic'}
                       onChange={() => setInsuranceType('Basic')}
                       className="sr-only"
                     />
-                    <div className={`rounded-2xl p-4 border-2 flex items-start gap-4 transition-all ${
-                      insuranceType === 'Basic' ? 'border-[#735c00] bg-[#fff8e7]' : 'border-[#efeeeb] bg-white hover:bg-[#faf9f6]'
-                    }`}>
+                    <div className={`rounded-2xl p-4 border-2 flex items-start gap-4 transition-all ${insuranceType === 'Basic' ? 'border-[#735c00] bg-[#fff8e7]' : 'border-[#efeeeb] bg-white hover:bg-[#faf9f6]'
+                      }`}>
                       <div className="w-5 h-5 rounded-full border-2 border-gray-300 flex items-center justify-center mt-1">
                         {insuranceType === 'Basic' && <div className="w-2.5 h-2.5 rounded-full bg-[#735c00]" />}
                       </div>
                       <div className="flex-1">
                         <div className="flex justify-between items-center mb-1">
                           <span className="font-bold text-sm text-[#1a1c1a]">Basic Coverage</span>
-                          <span className="text-xs font-semibold text-[#5f5e5e]">+$10/day</span>
+                          <span className="text-xs font-semibold text-[#5f5e5e]">+₹10/day</span>
                         </div>
-                        <p className="text-xs text-[#5f5e5e] leading-relaxed">Protection against major damage. $500 deductible applies.</p>
+                        <p className="text-xs text-[#5f5e5e] leading-relaxed">Protection against major damage. ₹500 deductible applies.</p>
                       </div>
                     </div>
                   </label>
-                </div>
+                  </div>
+                )}
+              </section> */}
+
+              {/* Instructions */}
+              <section className="space-y-3">
+                <h2 className="text-lg font-bold text-[#1a1c1a]">Further Instructions</h2>
+                <textarea
+                  value={specialInstructions}
+                  onChange={(e) => setSpecialInstructions(e.target.value)}
+                  placeholder="Add any special notes or instructions for this booking..."
+                  className="w-full h-24 p-4 rounded-xl border border-[#d0c5af] outline-none focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00] resize-none text-sm"
+                />
               </section>
 
               {/* Bottom Sticky Action Footer */}
               <div className="pt-6 border-t border-[#efeeeb] flex items-center justify-between">
                 <div>
                   <p className="text-xs text-gray-500">Total Est.</p>
-                  <p className="text-xl font-bold text-[#1a1c1a]">${calculateTotal()}</p>
+                  <p className="text-xl font-bold text-[#1a1c1a]">₹{calculateTotal()}</p>
                 </div>
-                <button 
+                <button
                   onClick={() => setWizardStep(4)}
                   className="px-8 h-12 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
@@ -621,9 +825,9 @@ export default function Bookings({
                   <button onClick={() => setWizardStep(1)} className="text-[#735c00] hover:underline text-xs font-bold">Edit</button>
                 </div>
                 <div className="flex items-center gap-4">
-                  <img 
-                    src={selectedCustomer?.avatar} 
-                    alt={selectedCustomer?.name} 
+                  <img
+                    src={selectedCustomer?.avatar}
+                    alt={selectedCustomer?.name}
                     className="w-12 h-12 rounded-full object-cover shadow-sm"
                     referrerPolicy="no-referrer"
                   />
@@ -669,7 +873,7 @@ export default function Bookings({
                 </div>
                 <div className="bg-[#efeeeb] rounded-lg p-3 flex items-center justify-center gap-2">
                   <CalendarIcon className="w-4 h-4 text-[#735c00]" />
-                  <span className="text-xs font-bold text-[#1a1c1a]">Total Duration: 4 Days</span>
+                  <span className="text-xs font-bold text-[#1a1c1a]">Total Duration: {getDuration()} Days</span>
                 </div>
               </section>
 
@@ -679,71 +883,110 @@ export default function Bookings({
                   <h3 className="text-xs uppercase tracking-widest text-[#5f5e5e] font-bold">Selected Equipment</h3>
                   <button onClick={() => setWizardStep(2)} className="text-[#735c00] hover:underline text-xs font-bold">Edit</button>
                 </div>
-                <div className="flex gap-4">
-                  <img 
-                    src={selectedAsset?.image} 
-                    alt={selectedAsset?.name} 
-                    className="w-16 h-16 rounded-lg object-cover border border-[#e3e2e0]"
-                    referrerPolicy="no-referrer"
-                  />
-                  <div className="flex-1 flex flex-col justify-between py-1">
-                    <div>
-                      <span className="font-bold text-sm text-[#1a1c1a] block">{selectedAsset?.name}</span>
-                      <span className="text-xs text-[#5f5e5e] block">{selectedAsset?.sku}</span>
+                <div className="space-y-4">
+                  {Object.values(selectedAssets.reduce((acc, asset) => {
+                    if (!acc[asset.name]) acc[asset.name] = { ...asset, quantity: 1 };
+                    else acc[asset.name].quantity += 1;
+                    return acc;
+                  }, {} as Record<string, Asset & { quantity: number }>)).map(group => (
+                    <div key={group.id} className="flex gap-4">
+                      <img
+                        src={group.image}
+                        alt={group.name}
+                        className="w-16 h-16 rounded-lg object-cover border border-[#e3e2e0]"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="flex-1 flex flex-col justify-between py-1">
+                        <div>
+                          <span className="font-bold text-sm text-[#1a1c1a] block">{group.name}</span>
+                          <span className="text-xs text-[#5f5e5e] block">{group.sku} {group.quantity > 1 && '(Multiple)'}</span>
+                        </div>
+                        <div className="flex justify-between items-end text-xs text-[#5f5e5e] pt-1">
+                          <span>{group.quantity}x @ ₹{group.rate}/day</span>
+                          <strong className="text-[#1a1c1a]">₹{group.rate * group.quantity * getDuration()}.00</strong>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex justify-between items-end text-xs text-[#5f5e5e] pt-1">
-                      <span>1x @ ${selectedAsset?.rate}/day</span>
-                      <strong className="text-[#1a1c1a]">${selectedAsset ? selectedAsset.rate * 4 : 340}.00</strong>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </section>
 
               {/* Payment Summary */}
               <section className="bg-[#f4f3f1] rounded-2xl p-5 border border-[#d0c5af] space-y-3 relative overflow-hidden">
                 <h3 className="text-xs uppercase tracking-widest text-[#5f5e5e] font-bold">Payment Summary</h3>
+
+                {/* Rent Subtotal */}
                 <div className="flex justify-between items-center text-sm text-[#5f5e5e]">
-                  <span>Subtotal (4 days)</span>
-                  <span>${selectedAsset ? selectedAsset.rate * 4 : 340}.00</span>
+                  <span>Total Rent ({selectedAssets.length} item{selectedAssets.length !== 1 ? 's' : ''} x {getDuration()} days)</span>
+                  <span>₹{selectedAssets.reduce((sum, a) => sum + (a.rate * getDuration()), 0).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between items-center text-sm text-[#5f5e5e]">
-                  <span>Taxes & Fees (8.5%)</span>
-                  <span>${calculateTaxes()}.00</span>
-                </div>
+
+                {/* Delivery */}
                 {deliveryType === 'Delivery' && (
                   <div className="flex justify-between items-center text-sm text-[#5f5e5e]">
                     <span>Delivery Courier Fee</span>
-                    <span>$50.00</span>
+                    <span>₹50.00</span>
                   </div>
                 )}
-                {insuranceType !== 'None' && (
+
+                {/* Discount */}
+                {parseFloat(discountValue) > 0 && (
+                  <div className="flex justify-between items-center text-sm text-green-700 font-bold">
+                    <span>Discount ({discountType === 'Percentage' ? `${discountValue}%` : `₹${discountValue}`})</span>
+                    <span>-₹{getDiscountAmount(selectedAssets.reduce((sum, a) => sum + (a.rate * getDuration()), 0)).toFixed(2)}</span>
+                  </div>
+                )}
+
+                {/* Net Rent Payable */}
+                <div className="flex justify-between items-center text-sm text-[#1a1c1a] font-bold border-t border-[#d0c5af] pt-2">
+                  <span>Net Rent Payable</span>
+                  <span>₹{calculateTotal().toFixed(2)}</span>
+                </div>
+
+                {/* Advance Collected */}
+                {parseFloat(advanceCollected) > 0 && (
                   <div className="flex justify-between items-center text-sm text-[#5f5e5e]">
-                    <span>Insurance ({insuranceType} Coverage)</span>
-                    <span>${insuranceType === 'Premium' ? 100 : 40}.00</span>
+                    <span>Advance Collected</span>
+                    <span>-₹{parseFloat(advanceCollected).toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between items-center text-sm text-[#5f5e5e] border-b border-[#d0c5af] pb-2">
+
+                {/* Balance Rent */}
+                <div className="flex justify-between items-center text-sm text-red-600 font-bold border-b border-[#d0c5af] pb-2">
+                  <span>Balance Rent Pending</span>
+                  <span>₹{Math.max(0, calculateTotal() - (parseFloat(advanceCollected) || 0)).toFixed(2)}</span>
+                </div>
+
+                {/* Security Deposit */}
+                <div className="flex justify-between items-center text-sm text-[#5f5e5e] pt-1">
                   <div className="flex items-center gap-1">
                     <span>Refundable Security Deposit</span>
                     <Info className="w-3.5 h-3.5 text-[#5f5e5e] cursor-help" />
                   </div>
-                  <span>$500.00</span>
+                  <span>₹{(parseFloat(depositCollected) || 0).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between items-end pt-2">
-                  <span className="text-sm font-semibold text-[#1a1c1a]">Total Due Now</span>
-                  <span className="text-2xl font-bold text-[#735c00]">${calculateTotal() + calculateTaxes() + 500}</span>
+
+                {/* Total Paying Now */}
+                <div className="flex justify-between items-end pt-2 mt-2 border-t border-dashed border-[#d0c5af]">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-[#1a1c1a]">Total Paying Now</span>
+                    <span className="text-[10px] text-[#5f5e5e]">Advance + Security Deposit</span>
+                  </div>
+                  <span className="text-2xl font-bold text-[#735c00]">
+                    ₹{((parseFloat(advanceCollected) || 0) + (parseFloat(depositCollected) || 0)).toFixed(2)}
+                  </span>
                 </div>
               </section>
 
               {/* Confirm Booking */}
               <div className="space-y-3 pt-4">
-                <button 
+                <button
                   onClick={handleConfirmBooking}
                   className="w-full bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98]"
                 >
                   <CheckCircle className="w-5 h-5" /> Confirm Booking
                 </button>
-                <button 
+                <button
                   onClick={() => setShowWizard(false)}
                   className="w-full bg-transparent text-[#5f5e5e] border border-[#d0c5af] hover:bg-gray-50 h-12 rounded-full font-bold text-xs"
                 >
@@ -757,15 +1000,15 @@ export default function Bookings({
 
       {/* 3. New Customer Registration Form */}
       {showCustomerForm && (
-        <div className="max-w-2xl mx-auto space-y-6 animate-fadeIn">
-          <div className="flex items-center pb-4 border-b border-[#efeeeb]">
-            <button 
+        <div ref={customerFormRef} className="max-w-2xl mx-auto space-y-6 animate-fadeIn pb-24 mt-8 pt-4">
+          <div className="flex items-center md:pb-4 md:border-b border-[#efeeeb]">
+            <button
               onClick={() => setShowCustomerForm(false)}
               className="p-2 mr-3 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center text-[#735c00]"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-2xl font-semibold text-[#735c00]">New Customer Registration</h1>
+            <h1 className="text-2xl font-semibold text-[#735c00]">New Customer</h1>
           </div>
 
           <form onSubmit={handleCreateCustomer} className="space-y-6">
@@ -775,9 +1018,9 @@ export default function Bookings({
               <div className="space-y-4">
                 <div className="space-y-1">
                   <label className="block text-sm font-semibold text-[#4d4635]">Full Name</label>
-                  <input 
-                    type="text" 
-                    required 
+                  <input
+                    type="text"
+                    required
                     placeholder="Enter full name"
                     value={newCustName}
                     onChange={(e) => setNewCustName(e.target.value)}
@@ -786,8 +1029,8 @@ export default function Bookings({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-sm font-semibold text-[#4d4635]">Date of Birth (Optional)</label>
-                  <input 
-                    type="date" 
+                  <input
+                    type="date"
                     value={newCustDob}
                     onChange={(e) => setNewCustDob(e.target.value)}
                     className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] outline-none text-sm"
@@ -802,9 +1045,9 @@ export default function Bookings({
               <div className="space-y-4">
                 <div className="space-y-1">
                   <label className="block text-sm font-semibold text-[#4d4635]">Email Address</label>
-                  <input 
-                    type="email" 
-                    required 
+                  <input
+                    type="email"
+                    required
                     placeholder="customer@example.com"
                     value={newCustEmail}
                     onChange={(e) => setNewCustEmail(e.target.value)}
@@ -813,8 +1056,8 @@ export default function Bookings({
                 </div>
                 <div className="space-y-1">
                   <label className="block text-sm font-semibold text-[#4d4635]">Phone Number</label>
-                  <input 
-                    type="tel" 
+                  <input
+                    type="tel"
                     placeholder="+1 (555) 000-0000"
                     value={newCustPhone}
                     onChange={(e) => setNewCustPhone(e.target.value)}
@@ -848,15 +1091,15 @@ export default function Bookings({
             </section>
 
             <div className="pt-4 flex gap-4">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setShowCustomerForm(false)}
                 className="flex-1 py-4 border border-[#5f5e5e] text-[#5f5e5e] rounded-full text-sm font-bold"
               >
                 Cancel
               </button>
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 className="flex-[2] py-4 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold shadow-md transition-all active:scale-95"
               >
                 Register Customer
@@ -868,9 +1111,9 @@ export default function Bookings({
 
       {/* 4. Calendar Picker Overlay view (October range selection) */}
       {showCalendarPicker && (
-        <div className="max-w-2xl mx-auto space-y-6 animate-fadeIn pb-16">
+        <div ref={calendarRef} className="max-w-2xl mx-auto space-y-6 animate-fadeIn pb-16 pt-4">
           <header className="flex items-center justify-between py-4 border-b border-[#efeeeb]">
-            <button 
+            <button
               onClick={() => setShowCalendarPicker(false)}
               className="p-2 -ml-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center text-[#735c00]"
             >
@@ -882,7 +1125,14 @@ export default function Bookings({
 
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-[#1a1c1a]">October 2024</h2>
-            <button className="px-4 py-2 rounded-full border border-[#d0c5af] text-[#1a1c1a] text-xs font-bold bg-white hover:bg-gray-50">
+            <button
+              onClick={() => {
+                setStartDate('Oct 12, 2024');
+                setEndDate('Oct 12, 2024');
+                setIsSelectingEndDate(true);
+              }}
+              className="px-4 py-2 rounded-full border border-[#d0c5af] text-[#1a1c1a] text-xs font-bold bg-white hover:bg-gray-50"
+            >
               Today
             </button>
           </div>
@@ -899,34 +1149,40 @@ export default function Bookings({
             {/* Blank previous month slots */}
             <div className="h-12" />
             <div className="h-12" />
-            
+
             {/* October 1-31 */}
             {Array.from({ length: 31 }, (_, i) => {
               const day = i + 1;
-              const isReservedDisabled = day === 3 || day === 5 || day === 8 || day === 25 || day === 26;
-              const isSelectedRange = day >= 12 && day <= 15;
-              const isStart = day === 12;
-              const isEnd = day === 15;
+              const isPast = day < 12;
+              const isReservedDisabled = isPast || day === 25 || day === 26;
+              const currentStart = parseInt(startDate.split(' ')[1]) || 12;
+              const currentEnd = parseInt(endDate.split(' ')[1]) || 15;
+              const isSelectedRange = day >= currentStart && day <= currentEnd;
+              const isStart = day === currentStart;
+              const isEnd = day === currentEnd;
 
               return (
-                <div 
-                  key={day} 
-                  className={`h-12 flex items-center justify-center relative cursor-pointer ${
-                    isSelectedRange ? 'bg-[#fff8e7]' : ''
-                  } ${isStart ? 'rounded-l-full' : ''} ${isEnd ? 'rounded-r-full' : ''}`}
+                <div
+                  key={day}
+                  className={`h-12 flex items-center justify-center relative cursor-pointer ${isSelectedRange ? 'bg-[#fff8e7]' : ''
+                    } ${isStart ? 'rounded-l-full' : ''} ${isEnd ? 'rounded-r-full' : ''}`}
                   onClick={() => {
                     if (!isReservedDisabled) {
-                      // Simulating selecting a predefined template range
-                      setStartDate('Oct 12, 2024');
-                      setEndDate('Oct 15, 2024');
+                      if (!isSelectingEndDate || day < currentStart) {
+                        setStartDate(`Oct ${day}, 2024`);
+                        setEndDate(`Oct ${day}, 2024`);
+                        setIsSelectingEndDate(true);
+                      } else {
+                        setEndDate(`Oct ${day}, 2024`);
+                        setIsSelectingEndDate(false);
+                      }
                     }
                   }}
                 >
-                  <span className={`w-10 h-10 flex items-center justify-center rounded-full transition-all ${
-                    isStart || isEnd ? 'bg-[#735c00] text-white font-bold shadow-md' :
-                    isReservedDisabled ? 'text-gray-300 line-through cursor-not-allowed bg-gray-50' : 
-                    isSelectedRange ? 'text-[#735c00] font-bold' : 'hover:bg-gray-100 text-[#1a1c1a]'
-                  }`}>
+                  <span className={`w-10 h-10 flex items-center justify-center rounded-full transition-all ${isStart || isEnd ? 'bg-[#735c00] text-white font-bold shadow-md' :
+                    isReservedDisabled ? 'text-gray-300 line-through cursor-not-allowed bg-gray-50' :
+                      isSelectedRange ? 'text-[#735c00] font-bold' : 'hover:bg-gray-100 text-[#1a1c1a]'
+                    }`}>
                     {day}
                   </span>
                   {!isReservedDisabled && !isSelectedRange && (
@@ -955,19 +1211,19 @@ export default function Bookings({
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs">
                 <CalendarIcon className="w-4 h-4 text-[#735c00]" />
-                <span className="text-[#5f5e5e]">Start Date: <strong>Oct 12, 10:00 AM</strong></span>
+                <span className="text-[#5f5e5e]">Start Date: <strong>{startDate}</strong></span>
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <CalendarIcon className="w-4 h-4 text-[#735c00]" />
-                <span className="text-[#5f5e5e]">End Date: <strong>Oct 15, 12:00 PM</strong></span>
+                <span className="text-[#5f5e5e]">End Date: <strong>{endDate}</strong></span>
               </div>
             </div>
-            
+
             <div className="flex items-center justify-between gap-4">
               <span className="bg-[#fff8e7] text-[#735c00] px-3.5 py-1.5 rounded-full text-xs font-bold border border-[#735c00]/20">
                 4 Days Total
               </span>
-              <button 
+              <button
                 onClick={() => setShowCalendarPicker(false)}
                 className="bg-[#735c00] hover:bg-[#5a4500] text-white px-6 h-12 rounded-xl text-xs font-bold transition-all"
               >
@@ -976,6 +1232,250 @@ export default function Bookings({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Success Screen */}
+      {showSuccessScreen && (
+        <div className="max-w-xl mx-auto flex flex-col items-center text-center pt-8 animate-slideUp pb-24 md:pb-6">
+          <div className="w-24 h-24 bg-green-50 rounded-full flex items-center justify-center mb-6 shadow-sm border border-green-100">
+            <CheckCircle2 className="w-12 h-12 text-green-600" />
+          </div>
+          <h2 className="text-3xl font-bold text-[#1a1c1a] tracking-tight mb-2">Booking Confirmed!</h2>
+          <p className="text-[#5f5e5e] mb-8">
+            Your booking for {selectedCustomer?.name} has been successfully created.
+          </p>
+
+          <div className="w-full bg-white rounded-2xl border border-[#d0c5af] p-6 space-y-4 mb-8 text-left shadow-sm">
+            <h3 className="text-sm uppercase tracking-widest text-[#5f5e5e] font-bold pb-2 border-b border-[#efeeeb]">
+              Transaction Details
+            </h3>
+            <div className="space-y-3">
+              {lastCreatedBookingIds.map((id) => (
+                <div key={id} className="flex justify-between items-center">
+                  <span className="text-sm font-semibold text-[#1a1c1a]">Booking ID</span>
+                  <span className="text-sm font-mono text-[#735c00] bg-[#fff8e7] px-2 py-0.5 rounded border border-[#735c00]/20">{id}</span>
+                </div>
+              ))}
+              <div className="flex justify-between items-center pt-2">
+                <span className="text-sm font-semibold text-[#1a1c1a]">Amount Paid Upfront</span>
+                <span className="text-sm font-bold text-green-700">
+                  ₹{((parseFloat(advanceCollected) || 0) + (parseFloat(depositCollected) || 0)).toFixed(2)}
+                </span>
+              </div>
+              <div className="flex justify-between items-center pt-2">
+                <span className="text-sm font-semibold text-[#1a1c1a]">Total Balance Due</span>
+                <span className="text-sm font-bold text-red-600">
+                  ₹{Math.max(0, calculateTotal() - (parseFloat(advanceCollected) || 0)).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-3 w-full max-w-md mx-auto">
+            <a
+              href={`https://wa.me/?text=Hi ${selectedCustomer?.name}, your booking is confirmed! ID: ${lastCreatedBookingIds[0]}. Total Balance Due: ₹${Math.max(0, calculateTotal() - (parseFloat(advanceCollected) || 0)).toFixed(2)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-14 bg-[#25D366] hover:bg-[#128C7E] text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
+            >
+              <MessageCircle className="w-5 h-5" /> Send WhatsApp Confirmation
+            </a>
+
+            <button
+              onClick={() => {
+                setShowSuccessScreen(false);
+                setWizardStep(1);
+                setActiveTab('Upcoming');
+                if (lastCreatedBookingIds.length > 0) {
+                  const booking = bookings.find(b => b.id === lastCreatedBookingIds[0]);
+                  if (booking) setViewingBooking(booking);
+                }
+              }}
+              className="w-full h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-colors shadow-sm"
+            >
+              <FileText className="w-5 h-5" /> View Booking Details
+            </button>
+
+            <button
+              onClick={() => {
+                setShowSuccessScreen(false);
+                setWizardStep(1);
+                setActiveTab('Upcoming');
+              }}
+              className="w-full h-14 bg-transparent border border-[#d0c5af] text-[#5f5e5e] hover:bg-[#f4f3f1] rounded-xl font-bold transition-colors"
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Read-Only Modal */}
+      {viewingBooking && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden animate-slideUp">
+            <div className="p-6 border-b border-[#efeeeb] flex justify-between items-center bg-[#faf9f6]">
+              <div>
+                <h3 className="text-xl font-bold text-[#1a1c1a]">Booking Details</h3>
+                <span className="text-xs font-mono text-[#735c00]">{viewingBooking.id}</span>
+              </div>
+              <button
+                onClick={() => setViewingBooking(null)}
+                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#e9e8e5] text-gray-400 hover:text-[#1a1c1a] transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Customer Info */}
+              <div className="flex items-center gap-4 bg-[#faf9f6] p-4 rounded-2xl border border-[#efeeeb]">
+                {viewingBooking.customerAvatar ? (
+                  <img src={viewingBooking.customerAvatar} alt={viewingBooking.customerName} className="w-12 h-12 rounded-full object-cover shadow-sm" />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-[#d0c5af] flex items-center justify-center text-white font-bold text-lg">
+                    {viewingBooking.customerName.charAt(0)}
+                  </div>
+                )}
+                <div>
+                  <h4 className="font-bold text-[#1a1c1a]">{viewingBooking.customerName}</h4>
+                  <p className="text-xs text-[#5f5e5e]">{viewingBooking.customerEmail}</p>
+                </div>
+                <div className="ml-auto">
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${viewingBooking.status === 'Ready for Pickup' ? 'bg-[#fff8e7] text-[#735c00]' :
+                      viewingBooking.status === 'Overdue Payment' ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e8eeff] text-[#1a43e5]'
+                    }`}>
+                    {viewingBooking.status}
+                  </span>
+                </div>
+              </div>
+
+              {/* Asset & Dates */}
+              <div className="space-y-4">
+                <div>
+                  <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-2 block">
+                    {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 1 ? 'Assets Reserved' : 'Asset Reserved'}
+                  </label>
+                  {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 0 ? (
+                    <div className="space-y-1">
+                      {viewingBooking.rentedAssets.map((asset, idx) => (
+                        <div key={idx} className="flex justify-between items-center text-sm">
+                          <span className="font-semibold text-[#1a1c1a]">{asset.name}</span>
+                          <span className="text-[#5f5e5e] text-xs">₹{asset.rate}/day</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="font-semibold text-[#1a1c1a]">{viewingBooking.assetName}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 bg-[#fff8e7] p-4 rounded-xl border border-[#735c00]/20">
+                  <div>
+                    <label className="text-[10px] uppercase tracking-widest font-bold text-[#735c00] mb-1 block">Start Date</label>
+                    <div className="flex items-center gap-1.5 font-bold text-[#1a1c1a] text-sm">
+                      <CalendarDays className="w-4 h-4 text-[#735c00]" /> {viewingBooking.startDate}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] uppercase tracking-widest font-bold text-[#735c00] mb-1 block">End Date</label>
+                    <div className="flex items-center gap-1.5 font-bold text-[#1a1c1a] text-sm">
+                      <CalendarDays className="w-4 h-4 text-[#735c00]" /> {viewingBooking.endDate}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Extras */}
+              <div className="grid grid-cols-2 gap-4 pt-2">
+                <div>
+                  <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-1 block">Fulfillment</label>
+                  <p className="font-semibold text-[#1a1c1a] flex items-center gap-2">
+                    {viewingBooking.deliveryType === 'Delivery' ? <Truck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
+                    {viewingBooking.deliveryType}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-1 block">Insurance</label>
+                  <p className="font-semibold text-[#1a1c1a] flex items-center gap-2">
+                    <Shield className="w-4 h-4" /> {viewingBooking.insuranceType}
+                  </p>
+                </div>
+              </div>
+
+              {/* Financials */}
+              <div className="bg-white rounded-xl p-5 border border-[#efeeeb] mt-2 shadow-sm">
+                <h4 className="text-xs uppercase tracking-widest font-bold text-[#735c00] mb-3 border-b border-[#efeeeb] pb-2">Payment Summary</h4>
+                <div className="space-y-2.5 text-sm">
+                  {viewingBooking.subtotal !== undefined && (
+                    <div className="flex justify-between items-center text-[#5f5e5e]">
+                      <span>Rental Subtotal</span>
+                      <span>₹{viewingBooking.subtotal.toFixed(2)}</span>
+                    </div>
+                  )}
+                  {viewingBooking.deliveryType === 'Delivery' && (
+                    <div className="flex justify-between items-center text-[#5f5e5e]">
+                      <span>Delivery Fee</span>
+                      <span>₹50.00</span>
+                    </div>
+                  )}
+                  {viewingBooking.insuranceType !== 'None' && (
+                    <div className="flex justify-between items-center text-[#5f5e5e]">
+                      <span>Insurance ({viewingBooking.insuranceType})</span>
+                      <span>₹{(() => {
+                        const days = Math.max(1, (parseInt(viewingBooking.endDate.split(' ')[1]) || 15) - (parseInt(viewingBooking.startDate.split(' ')[1]) || 12) + 1);
+                        return (viewingBooking.insuranceType === 'Premium' ? 25 * days : 10 * days).toFixed(2);
+                      })()}</span>
+                    </div>
+                  )}
+                  {(viewingBooking.discount || 0) > 0 && (
+                    <div className="flex justify-between items-center text-[#25D366] font-semibold">
+                      <span>Discount Applied</span>
+                      <span>-₹{viewingBooking.discount?.toFixed(2)}</span>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between items-center font-bold text-[#1a1c1a] pt-2 border-t border-dashed border-[#d0c5af]">
+                    <span>Total Rent</span>
+                    <span className="text-lg text-[#735c00]">₹{viewingBooking.total.toFixed(2)}</span>
+                  </div>
+
+                  {/* Upfront & Balance */}
+                  {(viewingBooking.advancePaid !== undefined || viewingBooking.securityDeposit !== undefined) && (
+                    <div className="pt-2 mt-2 space-y-2 border-t border-[#efeeeb]">
+                      {(viewingBooking.advancePaid || 0) > 0 && (
+                        <div className="flex justify-between items-center text-[#5f5e5e] text-xs">
+                          <span>Advance Paid Upfront</span>
+                          <span>-₹{viewingBooking.advancePaid?.toFixed(2)}</span>
+                        </div>
+                      )}
+                      {(viewingBooking.securityDeposit || 0) > 0 && (
+                        <div className="flex justify-between items-center text-[#5f5e5e] text-xs">
+                          <span>Refundable Security Deposit</span>
+                          <span>₹{viewingBooking.securityDeposit?.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center font-bold text-[#93000a] pt-2 border-t border-dashed border-[#d0c5af]">
+                        <span>Balance Rent Pending</span>
+                        <span>₹{Math.max(0, viewingBooking.total - (viewingBooking.advancePaid || 0)).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-[#efeeeb] bg-[#faf9f6] flex justify-end gap-3">
+              <button
+                onClick={() => setViewingBooking(null)}
+                className="px-6 py-2.5 rounded-lg border border-[#d0c5af] text-[#1a1c1a] font-bold text-sm hover:bg-[#efeeeb] transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

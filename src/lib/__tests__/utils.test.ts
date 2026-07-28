@@ -7,15 +7,15 @@ import { formatCurrency, formatDate, calculateDaysBetween, generateId, cn, plura
 
 describe('formatCurrency', () => {
   it('formats positive numbers with default symbol', () => {
-    expect(formatCurrency(1250)).toBe('$1,250');
+    expect(formatCurrency(1250)).toBe('₹1,250');
   });
 
   it('formats zero', () => {
-    expect(formatCurrency(0)).toBe('$0');
+    expect(formatCurrency(0)).toBe('₹0');
   });
 
   it('formats with decimals', () => {
-    expect(formatCurrency(45.5)).toBe('$45.5');
+    expect(formatCurrency(45.5)).toBe('₹45.5');
   });
 
   it('formats with custom symbol', () => {
@@ -23,7 +23,7 @@ describe('formatCurrency', () => {
   });
 
   it('formats large numbers with commas', () => {
-    expect(formatCurrency(12450)).toBe('$12,450');
+    expect(formatCurrency(12450)).toBe('₹12,450');
   });
 });
 

@@ -14,18 +14,25 @@ import {
   ArrowRight,
   AudioLines,
   FolderMinus,
-  CheckCircle2
+  CheckCircle2,
+  Edit3,
+  Trash2
 } from 'lucide-react';
 import type { Category } from '@/types';
 
 interface CategoriesProps {
   categories: Category[];
   onAddCategory: (category: Omit<Category, 'id'>) => void;
+  onEditCategory: (category: Category) => void;
+  onDeleteCategory: (id: string) => void;
+  onSelectCategory: (title: string) => void;
   onBack: () => void;
 }
 
-export default function Categories({ categories, onAddCategory, onBack }: CategoriesProps) {
+export default function Categories({ categories, onAddCategory, onEditCategory, onDeleteCategory, onSelectCategory, onBack }: CategoriesProps) {
   const [showForm, setShowForm] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -35,18 +42,47 @@ export default function Categories({ categories, onAddCategory, onBack }: Catego
     e.preventDefault();
     if (!title || !description) return;
 
-    onAddCategory({
-      title,
-      description,
-      itemCount: 0,
-      image: imageUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
-    });
+    if (editingCategoryId) {
+      onEditCategory({
+        id: editingCategoryId,
+        title,
+        description,
+        itemCount: categories.find(c => c.id === editingCategoryId)?.itemCount || 0,
+        image: imageUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
+      });
+    } else {
+      onAddCategory({
+        title,
+        description,
+        itemCount: 0,
+        image: imageUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
+      });
+    }
 
     setTitle('');
     setDescription('');
     setImageUrl('');
     setSimulatedUpload(false);
     setShowForm(false);
+    setEditingCategoryId(null);
+  };
+
+  const handleEditClick = (cat: Category, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setTitle(cat.title);
+    setDescription(cat.description);
+    setImageUrl(cat.image || '');
+    setEditingCategoryId(cat.id);
+    setOpenMenuId(null);
+    setShowForm(true);
+  };
+
+  const handleDeleteClick = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (window.confirm('Are you sure you want to delete this category?')) {
+      onDeleteCategory(id);
+    }
+    setOpenMenuId(null);
   };
 
   const handleSimulatedUploadClick = () => {
@@ -60,7 +96,7 @@ export default function Categories({ categories, onAddCategory, onBack }: Catego
       {!showForm ? (
         <>
           {/* Top Navigation */}
-          <header className="flex items-center justify-between py-4 border-b border-[#efeeeb]">
+          <header className="flex items-center justify-between gap-2 md:py-4 md:border-b border-[#efeeeb]">
             <div className="flex items-center gap-3">
               <button 
                 onClick={onBack} 
@@ -72,10 +108,10 @@ export default function Categories({ categories, onAddCategory, onBack }: Catego
             </div>
             <button 
               onClick={() => setShowForm(true)}
-              className="bg-[#735c00] hover:bg-[#5a4500] text-white px-5 py-2.5 rounded-full text-sm font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95 duration-100 cursor-pointer"
+              className="bg-[#735c00] hover:bg-[#5a4500] text-white px-4 py-2.5 rounded-full text-sm font-semibold flex items-center gap-0.5 shadow-sm transition-all active:scale-95 duration-100 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              New Category
+              New
             </button>
           </header>
 
@@ -86,6 +122,7 @@ export default function Categories({ categories, onAddCategory, onBack }: Catego
             {categories.map(cat => (
               <div 
                 key={cat.id}
+                onClick={() => onSelectCategory(cat.title)}
                 className="bg-white rounded-2xl shadow-sm border border-[#efeeeb] overflow-hidden group hover:shadow-md transition-all duration-300 flex flex-col cursor-pointer relative"
               >
                 <div className="h-48 w-full relative overflow-hidden bg-[#f4f3f1]">
@@ -97,15 +134,37 @@ export default function Categories({ categories, onAddCategory, onBack }: Catego
                       referrerPolicy="no-referrer"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center text-[#7f7663] bg-gradient-to-br from-[#efeeeb] to-[#dbdad7]">
+                    <div className="w-full h-full flex flex-col items-center justify-center text-[#7f7663] bg-linear-to-br from-[#efeeeb] to-[#dbdad7]">
                       <AudioLines className="w-12 h-12 stroke-[1.5]" />
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                  <div className="absolute inset-0 bg-linear-to-t from-black/40 to-transparent" />
                   <div className="absolute top-3 right-3 z-10">
-                    <button className="bg-white/80 backdrop-blur-sm p-2 rounded-full text-[#1a1c1a] hover:bg-white transition-colors shadow-sm">
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenMenuId(openMenuId === cat.id ? null : cat.id);
+                      }}
+                      className="bg-white/80 backdrop-blur-sm p-2 rounded-full text-[#1a1c1a] hover:bg-white transition-colors shadow-sm relative"
+                    >
                       <MoreVertical className="w-4 h-4" />
                     </button>
+                    {openMenuId === cat.id && (
+                      <div className="absolute right-0 mt-2 w-40 bg-white border border-[#efeeeb] rounded-xl shadow-xl z-20 py-1 overflow-hidden">
+                        <button 
+                          onClick={(e) => handleEditClick(cat, e)}
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#1a1c1a] hover:bg-gray-50 flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4 text-[#735c00]" /> Edit
+                        </button>
+                        <button 
+                          onClick={(e) => handleDeleteClick(cat.id, e)}
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" /> Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="p-5 flex-1 flex flex-col">
@@ -128,10 +187,16 @@ export default function Categories({ categories, onAddCategory, onBack }: Catego
         <div className="space-y-6 max-w-2xl mx-auto animate-fadeIn">
           {/* Header */}
           <div className="flex justify-between items-center pb-4 border-b border-[#efeeeb]">
-            <h1 className="text-2xl font-bold text-[#1a1c1a]">New Category</h1>
+            <h1 className="text-2xl font-bold text-[#1a1c1a]">{editingCategoryId ? 'Edit Category' : 'New Category'}</h1>
             <button 
-              onClick={() => setShowForm(false)} 
-              className="text-[#5f5e5e] hover:text-[#1a1c1a] p-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center"
+              onClick={() => {
+                setShowForm(false);
+                setEditingCategoryId(null);
+                setTitle('');
+                setDescription('');
+                setImageUrl('');
+              }} 
+              className="text-[#5f5e5e] hover:text-[#1a1c1a] p-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center cursor-pointer"
             >
               <X className="w-6 h-6" />
             </button>
