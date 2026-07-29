@@ -143,8 +143,8 @@ export default function Inventory({
       {!showAddForm ? (
         <>
           {/* Header & Title */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 -mt-6">
-            <div className='hidden'>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 -mt-6 md:mt-0">
+            <div className='hidden md:block'>
               <h2 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Inventory</h2>
               <p className="text-sm text-[#5f5e5e] mt-1">Manage and track your full rental equipment.</p>
             </div>
@@ -371,7 +371,7 @@ export default function Inventory({
                     }`}
                   >
                     <div 
-                      className="w-24 h-24 rounded-lg overflow-hidden bg-[#f4f3f1] flex-shrink-0 cursor-pointer"
+                      className="w-24 h-24 rounded-lg overflow-hidden bg-[#f4f3f1] shrink-0 cursor-pointer"
                       onClick={() => onViewDetails(asset.id)}
                     >
                       <img 

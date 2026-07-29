@@ -336,7 +336,7 @@ export default function Bookings({
                       {booking.status}
                     </span>
                   </div>
-                  <div className="p-5 flex-grow space-y-3">
+                  <div className="p-5 grow space-y-3">
                     <h3 className="font-semibold text-[#1a1c1a] text-lg leading-snug">{booking.assetName}</h3>
                     <div className="flex items-center gap-2 text-[#5f5e5e] text-xs font-medium">
                       <CalendarDays className="w-4 h-4 text-[#735c00]" />
@@ -1094,7 +1094,7 @@ export default function Bookings({
               </button>
               <button
                 type="submit"
-                className="flex-[2] py-4 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold shadow-md transition-all active:scale-95"
+                className="flex-2 py-4 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold shadow-md transition-all active:scale-95"
               >
                 Register Customer
               </button>
