@@ -137,13 +137,14 @@ export default function Inventory({
   });
 
   return (
-    <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
-      {/* Conditionally render List vs Add Form */}
+    <>
+      <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
+        {/* Conditionally render List vs Add Form */}
       {!showAddForm ? (
         <>
           {/* Header & Title */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 -mt-6">
+            <div className='hidden'>
               <h2 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Inventory</h2>
               <p className="text-sm text-[#5f5e5e] mt-1">Manage and track your full rental equipment.</p>
             </div>
@@ -428,15 +429,11 @@ export default function Inventory({
             )}
           </div>
 
-          {/* FAB for Quick Add */}
-          <button 
-            onClick={() => setShowAddForm(true)}
-            className="fixed right-6 bottom-24 md:right-10 md:bottom-10 w-14 h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-2xl shadow-lg flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 duration-100 cursor-pointer"
-          >
-            <Plus className="w-7 h-7" />
-          </button>
+          {/* FAB moved outside the animated container */}
         </>
       ) : (
+
+        
         /* Add New Asset Page */
         <div className="space-y-8 max-w-2xl mx-auto">
           {/* Top Header */}
@@ -475,7 +472,7 @@ export default function Inventory({
                     required
                     value={newCategory}
                     onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-white text-sm transition-all"
+                    className="w-full px-4 py-3 h-11 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-white text-sm transition-all"
                   >
                     <option value="">Select Category</option>
                     {categories.map(cat => (
@@ -506,7 +503,7 @@ export default function Inventory({
                 <h2 className="text-xs font-bold uppercase tracking-widest text-[#5f5e5e]">Asset Visuals</h2>
               </div>
               <div className="bg-white p-6 rounded-xl shadow-sm border border-[#efeeeb] space-y-4">
-                <div className="relative w-full aspect-[21/9] rounded-lg border-2 border-dashed border-[#d0c5af] hover:border-[#735c00] transition-all cursor-pointer flex flex-col items-center justify-center group overflow-hidden bg-[#f4f3f1]">
+                <div className="relative w-full aspect-21/9 rounded-lg border-2 border-dashed border-[#d0c5af] hover:border-[#735c00] transition-all cursor-pointer flex flex-col items-center justify-center group overflow-hidden bg-[#f4f3f1]">
                   <input 
                     type="text" 
                     placeholder="Enter image URL or use default..."
@@ -514,11 +511,15 @@ export default function Inventory({
                     onChange={(e) => setNewImageUrl(e.target.value)}
                     className="absolute inset-x-4 bottom-4 z-10 px-3 py-2 text-xs border border-[#d0c5af] rounded-lg bg-white/90 backdrop-blur-sm outline-none focus:border-[#735c00]"
                   />
-                  <div className="flex flex-col items-center text-center p-4">
-                    <ImageIcon className="text-[#5f5e5e] w-10 h-10 mb-2 group-hover:text-[#735c00] transition-colors" />
-                    <p className="text-sm text-[#5f5e5e] group-hover:text-[#735c00] transition-colors font-medium">Tap to upload high-res image</p>
-                    <p className="text-xs text-[#7f7663] mt-1">Supports standard image URLs (PNG, JPG)</p>
-                  </div>
+                  {newImageUrl ? (
+                    <div className="absolute inset-0 bg-contain bg-no-repeat bg-center" style={{ backgroundImage: `url(${newImageUrl})` }} />
+                  ) : (
+                    <div className="flex flex-col items-center text-center p-4">
+                      <ImageIcon className="text-[#5f5e5e] w-10 h-10 mb-2 group-hover:text-[#735c00] transition-colors" />
+                      <p className="text-sm text-[#5f5e5e] group-hover:text-[#735c00] transition-colors font-medium">Tap to upload high-res image</p>
+                      <p className="text-xs text-[#7f7663] mt-1">Supports standard image URLs (PNG, JPG)</p>
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
@@ -533,7 +534,7 @@ export default function Inventory({
                 <div className="space-y-1">
                   <label className="block text-sm font-semibold text-[#4d4635]">Daily Rental Rate</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#4d4635] text-sm font-semibold">$</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#4d4635] text-sm font-semibold">₹</span>
                     <input 
                       type="number" 
                       required
@@ -547,7 +548,7 @@ export default function Inventory({
                 <div className="space-y-1">
                   <label className="block text-sm font-semibold text-[#4d4635]">Replacement Value</label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#4d4635] text-sm font-semibold">$</span>
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#4d4635] text-sm font-semibold">₹</span>
                     <input 
                       type="number" 
                       placeholder="0.00"
@@ -571,7 +572,7 @@ export default function Inventory({
               </button>
               <button 
                 type="submit"
-                className="flex-[2] py-4 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                className="flex-2 py-4 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2"
               >
                 <PlusCircle className="w-5 h-5" />
                 Add Asset to Inventory
@@ -580,6 +581,17 @@ export default function Inventory({
           </form>
         </div>
       )}
-    </div>
+      </div>
+
+      {!showAddForm && (
+        <button 
+          onClick={() => setShowAddForm(true)}
+          className="fixed right-6 bottom-24 md:right-10 md:bottom-10 w-14 h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-2xl shadow-lg flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 duration-100 cursor-pointer"
+          title="Add Asset"
+        >
+          <Plus className="w-7 h-7" />
+        </button>
+      )}
+    </>
   );
 }

@@ -248,8 +248,9 @@ export default function Bookings({
   };
 
   return (
-    <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
-      {/* 1. Main Bookings Dashboard Grid */}
+    <>
+      <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
+        {/* 1. Main Bookings Dashboard Grid */}
       {!showWizard && !showCustomerForm && !showCalendarPicker && !showSuccessScreen && (
         <>
           {/* Header */}
@@ -357,14 +358,7 @@ export default function Bookings({
             )}
           </div>
 
-          {/* Quick Booking FAB */}
-          <button
-            onClick={() => setShowWizard(true)}
-            className="fixed right-6 bottom-24 md:right-10 md:bottom-10 w-14 h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-2xl shadow-lg flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 duration-100 cursor-pointer animate-bounce"
-            title="Create Booking Wizard"
-          >
-            <Plus className="w-7 h-7" />
-          </button>
+          {/* Quick Booking FAB moved out */}
         </>
       )}
 
@@ -1477,6 +1471,17 @@ export default function Bookings({
         </div>,
         document.body
       )}
-    </div>
+      </div>
+
+      {!showWizard && !showCustomerForm && !showCalendarPicker && !showSuccessScreen && (
+        <button
+          onClick={() => setShowWizard(true)}
+          className="fixed right-6 bottom-24 md:right-10 md:bottom-10 w-14 h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-2xl shadow-lg flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 duration-100 cursor-pointer animate-bounce"
+          title="Create Booking Wizard"
+        >
+          <Plus className="w-7 h-7" />
+        </button>
+      )}
+    </>
   );
 }
