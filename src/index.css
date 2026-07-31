@@ -46,6 +46,18 @@
 body {
   background-color: #faf9f6;
   font-family: var(--font-sans);
+  
+  /* Native App Feel */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea {
+  -webkit-user-select: auto;
+  user-select: auto;
 }
 
 h1, h2, h3, h4 {

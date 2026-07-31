@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Background -->
+  <rect width="512" height="512" rx="112" fill="#2563eb" /> <!-- Tailwind Blue 600 -->
+  <!-- House -->
+  <path d="M256 120 L80 280 L120 280 L120 420 L392 420 L392 280 L432 280 Z" fill="#ffffff" stroke="#ffffff" stroke-width="24" stroke-linejoin="round"/>
+  <!-- Door -->
+  <rect x="224" y="320" width="64" height="100" fill="#2563eb" />
+</svg>

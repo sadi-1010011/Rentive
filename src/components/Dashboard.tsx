@@ -26,6 +26,8 @@ interface DashboardProps {
   assets: Asset[];
   bookings: Booking[];
   updateBookingStatus: (id: string, status: any) => void;
+  agendaItems: any[];
+  handleAgendaAction: (itemId: string) => void;
 }
 
 type RevenuePeriod = 'today' | 'week' | 'month' | 'year';
@@ -44,62 +46,10 @@ const periodLabels: Record<RevenuePeriod, string> = {
   year: 'Year',
 };
 
-export default function Dashboard({ onNavigate, assets, bookings, updateBookingStatus }: DashboardProps) {
+export default function Dashboard({ onNavigate, assets, bookings, updateBookingStatus, agendaItems, handleAgendaAction }: DashboardProps) {
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [scannedResult, setScannedResult] = useState<string | null>(null);
   const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('week');
-
-  // Hardcoded agenda actions to keep high accuracy with the screens
-  const [agendaItems, setAgendaItems] = useState([
-    {
-      id: 'agenda-1',
-      time: '09:30 AM',
-      type: 'SELF PICKUP',
-      assetId: 'PS5-001',
-      assetName: 'PlayStation 5 Console',
-      renter: 'Marcus Chen',
-      status: 'Ready',
-      statusColor: 'bg-green-100 text-green-800',
-      actionText: 'Complete Handover',
-      actionCompletedText: 'Handover Completed',
-      isCompleted: false,
-    },
-    {
-      id: 'agenda-2',
-      time: '11:15 AM',
-      type: 'DELIVERY',
-      assetId: 'CTR-001',
-      assetName: 'DualSense Edge Controller',
-      renter: 'Elena Rodriguez',
-      status: 'Reserved',
-      statusColor: 'bg-blue-100 text-blue-800',
-      actionText: 'Prepare Handover',
-      actionCompletedText: 'Handover Prepared',
-      isCompleted: false,
-    },
-    {
-      id: 'agenda-3',
-      time: '04:30 PM',
-      type: 'SELF PICKUP',
-      assetId: 'CHR-044',
-      assetName: 'Premium Gaming Chair',
-      renter: 'David Wilson',
-      status: 'In Transit',
-      statusColor: 'bg-purple-100 text-purple-800',
-      actionText: 'Inspect Return',
-      actionCompletedText: 'Return Inspected',
-      isCompleted: false,
-    }
-  ]);
-
-  const handleAgendaAction = (itemId: string) => {
-    setAgendaItems(prev => prev.map(item => {
-      if (item.id === itemId) {
-        return { ...item, isCompleted: !item.isCompleted };
-      }
-      return item;
-    }));
-  };
 
   const handleQRScanSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -283,66 +233,81 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
             Today's Agenda
           </h3>
           <button 
-            onClick={() => onNavigate('bookings')}
+            onClick={() => onNavigate('calendar')}
             className="text-xs text-[#735c00] hover:text-[#d4af37] transition-colors font-bold flex items-center gap-1"
           >
             View Calendar <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="bg-white rounded-2xl p-2 shadow-sm border border-[#efeeeb] space-y-2">
-          {agendaItems.map((item, index) => (
-            <React.Fragment key={item.id}>
-              {index > 0 && <div className="h-px bg-[#efeeeb] mx-4" />}
-              <div className={`p-4 rounded-xl hover:bg-[#f4f3f1] transition-all border border-transparent ${item.isCompleted ? 'opacity-70 bg-[#faf9f6]' : ''}`}>
-                <div className="flex justify-between items-start mb-2">
-                  <span className="text-xs text-[#735c00] font-bold tracking-wide uppercase">
-                    {item.time} • {item.type}
-                  </span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${item.isCompleted ? 'bg-gray-100 text-gray-500' : item.statusColor}`}>
-                    {item.isCompleted ? 'Completed' : item.status}
+        <div className="bg-white rounded-2xl shadow-sm border border-[#efeeeb] divide-y divide-[#efeeeb]">
+          {agendaItems.filter(item => item.date === new Date().toISOString().split('T')[0]).map((item) => (
+            <div key={item.id} className={`p-4 hover:bg-[#fcfbf9] transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${item.isCompleted ? 'opacity-60 bg-[#faf9f6]' : ''}`}>
+              <div className="flex items-start gap-4 w-full">
+                {/* Time and Status Indicator */}
+                <div className="flex flex-col items-center min-w-18.75 pt-0.5 shrink-0">
+                  <span className="text-sm font-extrabold text-[#1a1c1a]">{item.time.split(' ')[0]}</span>
+                  <span className="text-[10px] font-bold text-[#7f7663]">{item.time.split(' ')[1]}</span>
+                  <span className={`text-[9px] font-bold uppercase tracking-wider mt-1.5 px-1.5 py-0.5 rounded-sm ${item.isCompleted ? 'bg-gray-100 text-gray-500' : item.statusColor}`}>
+                    {item.isCompleted ? 'Done' : item.status}
                   </span>
                 </div>
-                <h4 className="text-lg font-semibold text-[#1a1c1a] mb-1 flex items-center gap-2">
-                  {item.assetName}
-                  <button 
-                    onClick={() => onNavigate('inventory', { viewAssetId: item.assetId })}
-                    className="text-[#735c00] hover:underline text-xs flex items-center gap-0.5 ml-2 font-normal"
-                  >
-                    View Asset <ExternalLink className="w-3 h-3" />
-                  </button>
-                </h4>
-                <p className="text-sm text-[#4d4635] mb-4">Renter: {item.renter}</p>
-                <div className="flex gap-2">
-                  <button 
-                    onClick={() => handleAgendaAction(item.id)}
-                    className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all min-h-12 ${
-                      item.isCompleted 
-                        ? 'bg-[#efeeeb] text-[#5f5e5e] hover:bg-[#e3e2e0]'
-                        : item.id === 'agenda-3'
-                          ? 'bg-[#e65100] hover:bg-[#bf360c] text-white'
-                          : 'bg-[#111111] hover:bg-[#222222] text-white'
-                    }`}
-                  >
-                    {item.isCompleted ? item.actionCompletedText : item.actionText}
-                  </button>
-                  <button 
-                    onClick={() => onNavigate('inventory', { viewAssetId: item.assetId })}
-                    className="px-4 border border-[#d0c5af] hover:bg-[#f4f3f1] text-[#1a1c1a] text-sm rounded-lg transition-colors font-semibold min-h-12"
-                  >
-                    Details
-                  </button>
+                
+                {/* Info and Actions Container */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between w-full gap-3 md:gap-4">
+                  {/* Info */}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <h4 className="text-sm font-bold text-[#1a1c1a]">{item.assetName}</h4>
+                      <span className="hidden md:block text-[9px] text-[#735c00] font-bold tracking-widest uppercase px-2 py-0.5 bg-[#fff8e7] rounded-full border border-[#d0c5af]/30 whitespace-nowrap">
+                        {item.type}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#4d4635] font-medium">
+                      Renter: <span className="text-[#1a1c1a] font-semibold">{item.renter}</span>
+                    </p>
+                  </div>
+                  
+                  {/* Actions */}
+                  <div className="flex items-center gap-2 w-full md:w-auto mt-1 md:mt-0">
+                    <button 
+                      onClick={() => onNavigate('inventory', { viewAssetId: item.assetId })}
+                      className="p-2 border border-[#efeeeb] hover:bg-[#f4f3f1] hover:border-[#d0c5af] text-[#1a1c1a] rounded-lg transition-all group shrink-0"
+                      title="View Asset Details"
+                    >
+                      <ExternalLink className="w-4 h-4 text-[#7f7663] group-hover:text-[#1a1c1a]" />
+                    </button>
+                    <button 
+                      onClick={() => handleAgendaAction(item.id)}
+                      className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 shrink-0 ${
+                        item.isCompleted 
+                          ? 'bg-[#efeeeb] text-[#5f5e5e] hover:bg-[#e3e2e0]'
+                          : item.id === 'agenda-3'
+                            ? 'bg-[#e65100] hover:bg-[#bf360c] text-white shadow-sm'
+                            : 'bg-[#111111] hover:bg-[#222222] text-white shadow-sm'
+                      }`}
+                    >
+                      {item.isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : null}
+                      {item.isCompleted ? item.actionCompletedText : item.actionText}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </React.Fragment>
+            </div>
           ))}
+          
+          {agendaItems.filter(item => item.date === new Date().toISOString().split('T')[0]).length === 0 && (
+            <div className="p-8 text-center text-sm text-[#7f7663] italic">
+              No items on the agenda for today.
+            </div>
+          )}
         </div>
       </div>
 
       {/* Inventory Health */}
       <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#efeeeb] relative overflow-hidden flex flex-col h-full">
         <div className="flex-1">
-          <h4 className="text-lg font-bold text-[#1a1c1a] mb-1">Inventory Health</h4>
+          <h4 className="text-lg font-bold text-[#1a1c1a] mb-1">Inventory Status</h4>
           <p className="text-sm text-[#4d4635] mb-6">
             Real-time status of your assets.
           </p>

@@ -36,6 +36,7 @@ import Bookings from './components/Bookings';
 import Analytics from './components/Analytics';
 import Profile from './components/Profile';
 import Notifications from './components/Notifications';
+import CalendarView from './components/CalendarView';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -49,6 +50,123 @@ export default function App() {
   const [assets, setAssets] = useState<Asset[]>(INITIAL_ASSETS);
   const [bookings, setBookings] = useState<Booking[]>(INITIAL_BOOKINGS);
   const [customers, setCustomers] = useState<Customer[]>(INITIAL_CUSTOMERS);
+
+  const getDateStr = (offsetDays: number) => {
+    const d = new Date(Date.now() + offsetDays * 86400000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const getTodayStr = () => getDateStr(0);
+  const getTomorrowStr = () => getDateStr(1);
+
+  const [agendaItems, setAgendaItems] = useState([
+    {
+      id: 'agenda-1',
+      time: '09:30 AM',
+      date: getTodayStr(),
+      type: 'SELF PICKUP',
+      assetId: 'PS5-001',
+      assetName: 'PlayStation 5 Console',
+      renter: 'Marcus Chen',
+      status: 'Ready',
+      statusColor: 'bg-green-100 text-green-800',
+      actionText: 'Complete Handover',
+      actionCompletedText: 'Handover Completed',
+      isCompleted: false,
+    },
+    {
+      id: 'agenda-2',
+      time: '11:15 AM',
+      date: getTodayStr(),
+      type: 'DELIVERY',
+      assetId: 'CTR-001',
+      assetName: 'DualSense Edge Controller',
+      renter: 'Elena Rodriguez',
+      status: 'Reserved',
+      statusColor: 'bg-blue-100 text-blue-800',
+      actionText: 'Prepare Handover',
+      actionCompletedText: 'Handover Prepared',
+      isCompleted: false,
+    },
+    {
+      id: 'agenda-3',
+      time: '04:30 PM',
+      date: getTodayStr(),
+      type: 'SELF PICKUP',
+      assetId: 'CHR-044',
+      assetName: 'Premium Gaming Chair',
+      renter: 'David Wilson',
+      status: 'In Transit',
+      statusColor: 'bg-purple-100 text-purple-800',
+      actionText: 'Inspect Return',
+      actionCompletedText: 'Return Inspected',
+      isCompleted: false,
+    },
+    {
+      id: 'agenda-4',
+      time: '10:00 AM',
+      date: getTomorrowStr(),
+      type: 'DELIVERY',
+      assetId: 'MON-840',
+      assetName: 'Curved Gaming Monitor',
+      renter: 'Sarah Jenkins',
+      status: 'Reserved',
+      statusColor: 'bg-blue-100 text-blue-800',
+      actionText: 'Prepare Handover',
+      actionCompletedText: 'Handover Prepared',
+      isCompleted: false,
+    },
+    {
+      id: 'agenda-5',
+      time: '01:00 PM',
+      date: getDateStr(2),
+      type: 'SELF PICKUP',
+      assetId: 'AUD-001',
+      assetName: 'Wireless Gaming Headset',
+      renter: 'Michael Chang',
+      status: 'Ready',
+      statusColor: 'bg-green-100 text-green-800',
+      actionText: 'Complete Handover',
+      actionCompletedText: 'Handover Completed',
+      isCompleted: false,
+    },
+    {
+      id: 'agenda-6',
+      time: '03:45 PM',
+      date: getDateStr(2),
+      type: 'DELIVERY',
+      assetId: 'SIM-921',
+      assetName: 'Racing Steering Wheel',
+      renter: 'Eleanor Vance',
+      status: 'Reserved',
+      statusColor: 'bg-blue-100 text-blue-800',
+      actionText: 'Prepare Handover',
+      actionCompletedText: 'Handover Prepared',
+      isCompleted: false,
+    },
+    {
+      id: 'agenda-7',
+      time: '10:30 AM',
+      date: getDateStr(4),
+      type: 'SELF PICKUP',
+      assetId: 'PS5-002',
+      assetName: 'PlayStation 5 Console',
+      renter: 'Sarah Jenkins',
+      status: 'In Transit',
+      statusColor: 'bg-purple-100 text-purple-800',
+      actionText: 'Inspect Return',
+      actionCompletedText: 'Return Inspected',
+      isCompleted: false,
+    }
+  ]);
+
+  const handleAgendaAction = (itemId: string) => {
+    setAgendaItems(prev => prev.map(item => {
+      if (item.id === itemId) {
+        return { ...item, isCompleted: !item.isCompleted };
+      }
+      return item;
+    }));
+  };
 
   // Dynamic Navigation trigger
   const navigateToTab = (tab: string, params: any = null) => {
@@ -134,6 +252,8 @@ export default function App() {
             assets={assets}
             bookings={bookings}
             updateBookingStatus={handleUpdateBookingStatus}
+            agendaItems={agendaItems}
+            handleAgendaAction={handleAgendaAction}
           />
         );
       case 'inventory':
@@ -178,6 +298,14 @@ export default function App() {
         return <Profile />;
       case 'notifications':
         return <Notifications onBack={() => navigateToTab('dashboard')} />;
+      case 'calendar':
+        return (
+          <CalendarView
+            agendaItems={agendaItems}
+            handleAgendaAction={handleAgendaAction}
+            onNavigate={navigateToTab}
+          />
+        );
       default:
         return (
           <Dashboard
@@ -185,6 +313,8 @@ export default function App() {
             assets={assets}
             bookings={bookings}
             updateBookingStatus={handleUpdateBookingStatus}
+            agendaItems={agendaItems}
+            handleAgendaAction={handleAgendaAction}
           />
         );
     }
