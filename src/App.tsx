@@ -26,8 +26,8 @@ import {
   INITIAL_CUSTOMERS
 } from './data';
 
-// Modular Component imports
 import Splash from './components/Splash';
+import Auth from './components/Auth';
 import Dashboard from './components/Dashboard';
 import Inventory from './components/Inventory';
 import AssetDetails from './components/AssetDetails';
@@ -40,6 +40,7 @@ import CalendarView from './components/CalendarView';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('dashboard');
 
   // Navigation contextual parameters (sub-routing)
@@ -207,6 +208,29 @@ export default function App() {
         return a;
       }));
     }
+    
+    // If the booking is for today, add it to today's agenda
+    const todayStr = getTodayStr();
+    const d = new Date(newBooking.startDate);
+    const bookingDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    
+    if (bookingDateStr === todayStr) {
+      const newAgenda = {
+        id: `agenda-${Date.now()}`,
+        time: new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+        date: todayStr,
+        type: newBooking.deliveryType === 'Delivery' ? 'DELIVERY' : 'SELF PICKUP',
+        assetId: newBooking.rentedAssets?.[0]?.id || newBooking.assetId || '',
+        assetName: newBooking.assetName,
+        renter: newBooking.customerName,
+        status: 'Ready',
+        statusColor: 'bg-green-100 text-green-800',
+        actionText: 'Complete Handover',
+        actionCompletedText: 'Handover Completed',
+        isCompleted: false,
+      };
+      setAgendaItems(prev => [newAgenda, ...prev]);
+    }
   };
 
   const handleUpdateBookingStatus = (id: string, status: any) => {
@@ -295,7 +319,10 @@ export default function App() {
       case 'analytics':
         return <Analytics assets={assets} />;
       case 'profile':
-        return <Profile />;
+        return <Profile onLogout={() => {
+          setIsAuthenticated(false);
+          setActiveTab('dashboard'); // Optional: reset tab on logout
+        }} />;
       case 'notifications':
         return <Notifications onBack={() => navigateToTab('dashboard')} />;
       case 'calendar':
@@ -324,8 +351,12 @@ export default function App() {
     return <Splash onComplete={() => setShowSplash(false)} />;
   }
 
+  if (!isAuthenticated) {
+    return <Auth onLogin={() => setIsAuthenticated(true)} />;
+  }
+
   const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutGridIcon},
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutGridIcon },
     { id: 'inventory', label: 'Inventory', icon: Package },
     { id: 'bookings', label: 'Bookings', icon: CalendarCheck2 },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
@@ -360,8 +391,8 @@ export default function App() {
                   key={item.id}
                   onClick={() => navigateToTab(item.id)}
                   className={`w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-sm font-semibold tracking-wide transition-all duration-150 cursor-pointer ${isActive
-                      ? 'bg-white text-[#735c00] shadow-sm border border-[#efeeeb]'
-                      : 'text-[#4d4635] hover:bg-white/50 hover:text-[#1a1c1a]'
+                    ? 'bg-white text-[#735c00] shadow-sm border border-[#efeeeb]'
+                    : 'text-[#4d4635] hover:bg-white/50 hover:text-[#1a1c1a]'
                     }`}
                 >
                   <div className="flex items-center gap-3.5">
@@ -412,7 +443,7 @@ export default function App() {
             </button>
             <h1 className="font-sans text-lg font-bold text-[#1a1c1a]">AI Gaming</h1>
           </div>
-          <button 
+          <button
             onClick={() => navigateToTab('notifications')}
             className="w-10 h-10 flex items-center justify-center rounded-full bg-[#efeeeb] hover:bg-[#e9e8e5] text-[#735c00] transition-all relative"
           >

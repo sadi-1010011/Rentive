@@ -7,3 +7,5 @@ Inventory -> Asset Details -> "Asset Details" has been commented!
 Bookings -> "All Fulfilments" has been commented!
 
 Inventory -> "asset.healthScore" has been commented!
+
+Bookings -> "Next Month Header" has been commented!

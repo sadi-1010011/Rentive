@@ -14,11 +14,16 @@ import {
   CheckCircle2, 
   Info,
   Globe,
-  Coins
+  Coins,
+  LogOut
 } from 'lucide-react';
 import aigamingLogo from '../images/aigaming.png';
 
-export default function Profile() {
+interface ProfileProps {
+  onLogout?: () => void;
+}
+
+export default function Profile({ onLogout }: ProfileProps) {
   const [name, setName] = useState('AI Gaming');
   const [email, setEmail] = useState('info@aiminfinitegaming.com');
   const [phone, setPhone] = useState('+91 623 899 8062');
@@ -116,7 +121,7 @@ export default function Profile() {
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
+              <label className="text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
                 <Coins className="w-4 h-4 text-[#735c00]" /> Currency Module
               </label>
               <select className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white">
@@ -126,7 +131,7 @@ export default function Profile() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
+              <label className=" text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
                 <Globe className="w-4 h-4 text-[#735c00]" /> Timezone Location
               </label>
               <select className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white">
@@ -195,6 +200,14 @@ export default function Profile() {
             className="w-full bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer"
           >
             <KeyRound className="w-5 h-5" /> Save Profile Settings
+          </button>
+          
+          <button 
+            type="button"
+            onClick={onLogout}
+            className="w-full bg-white border-2 border-red-100 text-red-600 hover:bg-red-50 hover:border-red-200 h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer mt-1"
+          >
+            <LogOut className="w-5 h-5" /> Logout of Workspace
           </button>
           
           {saved && (

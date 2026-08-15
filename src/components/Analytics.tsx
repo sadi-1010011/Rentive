@@ -254,6 +254,89 @@ export default function Analytics({ assets }: AnalyticsProps) {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Payment Methods Breakdown */}
+        <div className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm flex flex-col h-full hover:shadow-md transition-shadow">
+          <div>
+            <h3 className="font-bold text-lg text-[#1a1c1a]">Payment Methods</h3>
+            <p className="text-xs text-[#5f5e5e] mt-0.5">Revenue distribution by channel</p>
+          </div>
+          <div className="mt-8 space-y-6 flex-1 flex flex-col justify-center">
+            {[
+              { method: 'Credit/Debit Card', percentage: 55, amount: '₹1,24,500', color: 'bg-[#111111]' },
+              { method: 'UPI / Transfer', percentage: 30, amount: '₹68,200', color: 'bg-[#735c00]' },
+              { method: 'Cash', percentage: 10, amount: '₹22,600', color: 'bg-[#d4af37]' },
+              { method: 'Wallets', percentage: 5, amount: '₹11,300', color: 'bg-stone-400' },
+            ].map((pm, idx) => (
+              <div key={idx} className="space-y-2 group cursor-default">
+                <div className="flex justify-between items-end text-sm">
+                  <span className="font-semibold text-[#1a1c1a] flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full shadow-sm ${pm.color}`}></span>
+                    {pm.method}
+                  </span>
+                  <div className="text-right flex items-baseline gap-3">
+                    <span className="font-bold text-[#1a1c1a]">{pm.amount}</span>
+                    <span className="text-[11px] font-bold text-gray-400 w-8 inline-block text-right">{pm.percentage}%</span>
+                  </div>
+                </div>
+                <div className="w-full bg-[#f4f3f1] rounded-full h-2 overflow-hidden shadow-inner">
+                  <div 
+                    className={`h-full rounded-full transition-all duration-1000 ease-out ${pm.color} group-hover:scale-y-110 shadow-sm`}
+                    style={{ width: `${pm.percentage}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* MoM Revenue Representation */}
+        <div className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm flex flex-col h-full hover:shadow-md transition-shadow">
+          <div className="flex justify-between items-start">
+            <div>
+              <h3 className="font-bold text-lg text-[#1a1c1a]">Period over Period</h3>
+              <p className="text-xs text-[#5f5e5e] mt-0.5">Month-over-month revenue growth</p>
+            </div>
+            <div className="bg-[#fff8e7] text-[#735c00] border border-[#735c00]/20 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
+              <TrendingUp className="w-3.5 h-3.5" /> +15.2% Avg
+            </div>
+          </div>
+          
+          <div className="mt-8 flex items-end justify-between h-44 gap-3">
+            {[
+              { month: 'May', revenue: 72000, label: '72K' },
+              { month: 'Jun', revenue: 89000, label: '89K' },
+              { month: 'Jul', revenue: 94000, label: '94K' },
+              { month: 'Aug', revenue: 85000, label: '85K' },
+              { month: 'Sep', revenue: 108000, label: '108K' },
+              { month: 'Oct', revenue: 124500, label: '124K' },
+            ].map((data, idx, arr) => {
+              const max = Math.max(...arr.map(d => d.revenue));
+              const height = (data.revenue / max) * 100;
+              const isCurrent = idx === arr.length - 1;
+              return (
+                <div key={idx} className="flex flex-col items-center flex-1 group cursor-default relative h-full justify-end">
+                  {/* Tooltip style label */}
+                  <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-300 mb-2 bg-[#111111] text-white text-[10px] font-bold py-1 px-2 rounded absolute top-0 pointer-events-none z-10 whitespace-nowrap shadow-md">
+                    ₹{data.label}
+                  </div>
+                  
+                  {/* Bar container */}
+                  <div className="w-full max-w-[48px] bg-[#f9f8f6] rounded-t-xl relative flex items-end justify-center overflow-hidden h-[85%] border-b-2 border-[#efeeeb] group-hover:bg-[#f4f3f1] transition-colors">
+                    <div 
+                      className={`w-full rounded-t-xl transition-all duration-1000 ease-out group-hover:opacity-90 shadow-sm ${isCurrent ? 'bg-[#735c00]' : 'bg-[#e4e2e1] group-hover:bg-[#d4af37]'}`}
+                      style={{ height: `${height}%` }}
+                    />
+                  </div>
+                  <span className={`text-[10px] font-bold mt-3 uppercase tracking-widest ${isCurrent ? 'text-[#735c00]' : 'text-gray-400'}`}>{data.month}</span>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+      
+
       {/* Top Yield Leaderboard */}
       <div className="bg-white rounded-2xl border border-[#efeeeb] shadow-sm overflow-hidden">
         <div className="p-6 border-b border-[#efeeeb]">
