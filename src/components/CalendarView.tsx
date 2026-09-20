@@ -1,13 +1,97 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAppStore } from '@/store/useAppStore';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, ExternalLink } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '@/lib/api';
 
-interface CalendarViewProps {
-  agendaItems: any[];
-  handleAgendaAction: (id: string) => void;
-  onNavigate: (tab: string, params?: any) => void;
-}
+export default function CalendarView() {
+  const navigate = useNavigate();
 
-export default function CalendarView({ agendaItems, handleAgendaAction, onNavigate }: CalendarViewProps) {
+  const queryClient = useQueryClient();
+  const { data: bookings = [] } = useQuery<any[]>({
+    queryKey: ['bookings'],
+    queryFn: async () => {
+      const { data } = await api.get('/bookings');
+      return data || [];
+    },
+    select: (data) => data.map((b: any) => ({
+      id: b.id,
+      customerName: b.customers?.name || 'Unknown',
+      assetName: b.booking_assets?.[0]?.assets?.name || 'Multiple Items',
+      assetId: b.booking_assets?.[0]?.assets?.id || '',
+      rawStartDate: b.start_date,
+      rawEndDate: b.end_date,
+      status: b.status,
+      deliveryType: 'Pickup',
+    }))
+  });
+
+  const updateBookingMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string, updates: any }) => {
+      return api.put(`/bookings/${id}`, updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    },
+  });
+
+  // Dynamically generate all agenda items
+  const agendaItems = React.useMemo(() => {
+    const items: any[] = [];
+    bookings.forEach(b => {
+      const startStr = b.rawStartDate ? new Date(b.rawStartDate).toISOString().split('T')[0] : '';
+      const endStr = b.rawEndDate ? new Date(b.rawEndDate).toISOString().split('T')[0] : '';
+      
+      if (startStr) {
+        items.push({
+          id: `start-${b.id}`,
+          bookingId: b.id,
+          actionType: 'start',
+          time: '10:00 AM',
+          date: startStr,
+          type: 'HANDOVER',
+          assetId: b.assetId,
+          assetName: b.assetName,
+          renter: b.customerName,
+          status: b.status,
+          statusColor: 'bg-blue-100 text-blue-800',
+          actionText: 'Complete Handover',
+          actionCompletedText: 'Handover Completed',
+          isCompleted: ['Active', 'Completed', 'Cancelled'].includes(b.status)
+        });
+      }
+      
+      if (endStr) {
+        items.push({
+          id: `end-${b.id}`,
+          bookingId: b.id,
+          actionType: 'end',
+          time: '04:00 PM',
+          date: endStr,
+          type: 'RETURN',
+          assetId: b.assetId,
+          assetName: b.assetName,
+          renter: b.customerName,
+          status: b.status,
+          statusColor: 'bg-purple-100 text-purple-800',
+          actionText: 'Complete Return',
+          actionCompletedText: 'Return Completed',
+          isCompleted: ['Completed', 'Cancelled'].includes(b.status)
+        });
+      }
+    });
+    return items;
+  }, [bookings]);
+
+  const handleAgendaAction = (itemId: string, bookingId: string, actionType: string) => {
+     if (actionType === 'start') {
+        updateBookingMutation.mutate({ id: bookingId, updates: { status: 'Active' }});
+     } else if (actionType === 'end') {
+        updateBookingMutation.mutate({ id: bookingId, updates: { status: 'Completed' }});
+     }
+  };
+
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
 
@@ -39,7 +123,7 @@ export default function CalendarView({ agendaItems, handleAgendaAction, onNaviga
   return (
     <div className="space-y-6 animate-fadeIn pb-24 md:pb-6">
       <div className="flex items-center gap-3">
-        <button onClick={() => onNavigate('dashboard')} className="p-2 bg-white rounded-full border border-[#efeeeb] hover:bg-gray-50 transition-colors">
+        <button onClick={() => navigate('/dashboard')} className="p-2 bg-white rounded-full border border-[#efeeeb] hover:bg-gray-50 transition-colors cursor-pointer">
           <ChevronLeft className="w-5 h-5 text-[#4d4635]" />
         </button>
         <div>
@@ -55,10 +139,10 @@ export default function CalendarView({ agendaItems, handleAgendaAction, onNaviga
               {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
             </h2>
             <div className="flex gap-2">
-              <button onClick={prevMonth} className="p-1.5 rounded-lg border border-[#efeeeb] hover:bg-gray-50 transition-colors">
+              <button onClick={prevMonth} className="p-1.5 rounded-lg border border-[#efeeeb] hover:bg-gray-50 transition-colors cursor-pointer">
                 <ChevronLeft className="w-5 h-5 text-[#4d4635]" />
               </button>
-              <button onClick={nextMonth} className="p-1.5 rounded-lg border border-[#efeeeb] hover:bg-gray-50 transition-colors">
+              <button onClick={nextMonth} className="p-1.5 rounded-lg border border-[#efeeeb] hover:bg-gray-50 transition-colors cursor-pointer">
                 <ChevronRight className="w-5 h-5 text-[#4d4635]" />
               </button>
             </div>
@@ -87,7 +171,7 @@ export default function CalendarView({ agendaItems, handleAgendaAction, onNaviga
                 <button
                   key={date}
                   onClick={() => setSelectedDate(date)}
-                  className={`relative aspect-square flex flex-col items-center justify-center rounded-xl text-sm font-bold transition-all border ${
+                  className={`relative aspect-square flex flex-col items-center justify-center rounded-xl text-sm font-bold transition-all border cursor-pointer ${
                     isSelected 
                       ? 'bg-[#735c00] text-white border-[#735c00] shadow-md' 
                       : isToday
@@ -134,8 +218,8 @@ export default function CalendarView({ agendaItems, handleAgendaAction, onNaviga
                   
                   <div className="flex gap-2">
                     <button 
-                      onClick={() => handleAgendaAction(item.id)}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      onClick={() => handleAgendaAction(item.id, item.bookingId, item.actionType)}
+                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         item.isCompleted 
                           ? 'bg-[#efeeeb] text-[#5f5e5e]'
                           : 'bg-[#111111] hover:bg-[#222222] text-white'
@@ -144,8 +228,8 @@ export default function CalendarView({ agendaItems, handleAgendaAction, onNaviga
                       {item.isCompleted ? item.actionCompletedText : item.actionText}
                     </button>
                     <button 
-                      onClick={() => onNavigate('inventory', { viewAssetId: item.assetId })}
-                      className="px-2 border border-[#efeeeb] hover:bg-[#f4f3f1] text-[#1a1c1a] rounded-lg transition-colors flex items-center justify-center"
+                      onClick={() => navigate(`/inventory/asset/${item.assetId}`)}
+                      className="px-2 border border-[#efeeeb] hover:bg-[#f4f3f1] text-[#1a1c1a] rounded-lg transition-colors flex items-center justify-center cursor-pointer"
                       title="View Asset"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />

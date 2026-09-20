@@ -12,60 +12,124 @@ import {
   ShieldCheck, 
   KeyRound, 
   CheckCircle2, 
-  Info,
   Globe,
   Coins,
   LogOut
 } from 'lucide-react';
-import aigamingLogo from '../images/aigaming.png';
+import { useAppStore } from '../store/useAppStore';
+import { supabase } from '../lib/supabase';
+import api from '../lib/api';
 
 interface ProfileProps {
   onLogout?: () => void;
 }
 
 export default function Profile({ onLogout }: ProfileProps) {
-  const [name, setName] = useState('AI Gaming');
-  const [email, setEmail] = useState('info@aiminfinitegaming.com');
-  const [phone, setPhone] = useState('+91 623 899 8062');
-  const [company, setCompany] = useState('AIM Infinite Gaming');
-  const [notifications, setNotifications] = useState({
+  const { user, updateUser } = useAppStore();
+  
+  const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [company, setCompany] = useState(user?.businessName || '');
+  const [currency, setCurrency] = useState(user?.currency || 'INR');
+  const [timezone, setTimezone] = useState(user?.timezone || 'PST');
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar || '');
+  const [notifications, setNotifications] = useState(user?.notifications || {
     smsAlerts: true,
     emailAlerts: true,
     lowInventory: true,
     weeklyReports: false
   });
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
 
-  const handleSave = (e: React.FormEvent) => {
+  React.useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setEmail(user.email || '');
+      setPhone(user.phone || '');
+      setCompany(user.businessName || '');
+      setCurrency(user.currency || 'INR');
+      setTimezone(user.timezone || 'PST');
+      setAvatarUrl(user.avatar || '');
+      if (user.notifications) setNotifications(user.notifications);
+    }
+  }, [user]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    if (!user?.id) return;
+    setStatus('loading');
+    setErrorMessage('');
+
+    try {
+      await api.put('/auth/profile', {
+        name,
+        email,
+        phone,
+        company,
+        currency,
+        timezone,
+        notifications,
+        avatarUrl
+      });
+      
+      await supabase.auth.refreshSession();
+
+      updateUser({
+        name,
+        email,
+        phone,
+        businessName: company,
+        currency,
+        timezone,
+        notifications,
+        avatar: avatarUrl || undefined
+      });
+      
+      setStatus('success');
+      setTimeout(() => setStatus('idle'), 3000);
+    } catch (error: any) {
+      console.error("Error saving profile:", error);
+      setStatus('error');
+      setErrorMessage(error.response?.data?.error || "An unexpected error occurred while saving.");
+    }
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8 pb-24 md:pb-6 animate-fadeIn">
-      {/* Header */}
-      <div className='hidden md:block'>
-        <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Settings & Profile</h1>
-        <p className="text-sm text-[#5f5e5e] mt-1">Configure your personal operator profile and store defaults.</p>
+    <div className="max-w-4xl mx-auto space-y-6 pb-24 md:pb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      
+      {/* Header section */}
+      <div className="flex flex-col gap-1 border-b border-[#f4f3f1] pb-4">
+        <h1 className="text-2xl md:text-3xl font-black text-[#1a1c1a] tracking-tight">Global Workspace Hub</h1>
+        <p className="text-[#a39d91] font-medium text-sm md:text-base">Configure your merchant profile and core business settings</p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Profile Card Summary */}
         <section className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm flex flex-col md:flex-row items-center gap-6">
-          <div className="w-20 h-20 rounded-full  text-white flex items-center justify-center font-bold text-2xl border-4 border-[#fff8e7] shadow-sm">
-            <img
-                src={aigamingLogo}
-                alt="Profile"
-                className="w-18 h-18 rounded-full object-cover shadow-sm border border-[#efeeeb] p-1"
-              />
+          <div className="flex flex-col items-center gap-2">
+            <div className="w-20 h-20 rounded-full bg-[#efeeeb] text-[#1a1c1a] flex items-center justify-center font-bold text-2xl border-4 border-[#fff8e7] shadow-sm overflow-hidden">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+              ) : (
+                <User className="w-10 h-10 text-[#a39d91]" />
+              )}
+            </div>
+            <input 
+              type="text" 
+              placeholder="Paste Image URL..."
+              value={avatarUrl}
+              onChange={(e) => setAvatarUrl(e.target.value)}
+              className="w-32 px-2 py-1 rounded border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] outline-none text-[10px] text-center"
+            />
           </div>
           <div className="text-center md:text-left space-y-1">
             <h2 className="text-xl font-bold text-[#1a1c1a]">{name}</h2>
             <p className="text-sm text-[#735c00] font-semibold flex items-center justify-center md:justify-start gap-1">
-              <ShieldCheck className="w-4 h-4" /> Operations Director (Saahil)
+              <ShieldCheck className="w-4 h-4" /> Operations Director ({name.split(' ')[0]})
             </p>
-            <p className="text-xs text-gray-400">Merchant Account ID: RNT-902-11A</p>
+            <p className="text-xs text-gray-400">Merchant Account ID: {user?.id ? `RNT-${user.id.substring(0, 6).toUpperCase()}` : 'RNT-902-11A'}</p>
           </div>
         </section>
 
@@ -90,7 +154,8 @@ export default function Profile({ onLogout }: ProfileProps) {
                 type="email" 
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] outline-none text-sm"
+                disabled
+                className="w-full px-4 py-3 rounded-xl border border-[#efeeeb] bg-gray-50 text-gray-500 cursor-not-allowed outline-none text-sm"
               />
             </div>
             <div className="space-y-1">
@@ -124,7 +189,11 @@ export default function Profile({ onLogout }: ProfileProps) {
               <label className="text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
                 <Coins className="w-4 h-4 text-[#735c00]" /> Currency Module
               </label>
-              <select className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white">
+              <select 
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white focus:ring-1 focus:border-[#735c00]"
+              >
                 <option value="INR">INR (₹) - Indian Rupee</option>
                 <option value="EUR">EUR (€) - Euro</option>
                 <option value="GBP">GBP (£) - British Pound</option>
@@ -134,7 +203,11 @@ export default function Profile({ onLogout }: ProfileProps) {
               <label className=" text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
                 <Globe className="w-4 h-4 text-[#735c00]" /> Timezone Location
               </label>
-              <select className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white">
+              <select 
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white focus:ring-1 focus:border-[#735c00]"
+              >
                 <option value="PST">PST - Los Angeles (UTC -8)</option>
                 <option value="EST">EST - New York (UTC -5)</option>
                 <option value="GMT">GMT - London (UTC +0)</option>
@@ -197,22 +270,30 @@ export default function Profile({ onLogout }: ProfileProps) {
         <div className="flex flex-col gap-3">
           <button 
             type="submit"
-            className="w-full bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+            disabled={status === 'loading'}
+            className="w-full bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
           >
-            <KeyRound className="w-5 h-5" /> Save Profile Settings
+            <KeyRound className="w-5 h-5" /> 
+            {status === 'loading' ? 'Saving...' : 'Save Profile Settings'}
           </button>
           
           <button 
             type="button"
             onClick={onLogout}
-            className="w-full bg-white border-2 border-red-100 text-red-600 hover:bg-red-50 hover:border-red-200 h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer mt-1"
+            className="w-1/2 self-center text-red-600 h-12 rounded-full font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer mt-1"
           >
-            <LogOut className="w-5 h-5" /> Logout of Workspace
+            <LogOut className="w-5 h-5" /> Logout
           </button>
           
-          {saved && (
+          {status === 'success' && (
             <div className="p-3 bg-green-50 text-green-700 rounded-xl text-center text-sm font-bold flex items-center justify-center gap-2 border border-green-100 animate-pulse">
               <CheckCircle2 className="w-5 h-5" /> All preferences saved successfully!
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="p-3 bg-red-50 text-red-700 rounded-xl text-center text-sm font-bold flex items-center justify-center gap-2 border border-red-100">
+              {errorMessage}
             </div>
           )}
         </div>

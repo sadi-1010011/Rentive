@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { KeyRound, Mail, Lock, User, ArrowRight, Github, Chrome, ArrowLeft } from 'lucide-react';
+import { useAppStore } from '@/store/useAppStore';
+
+import { supabase } from '@/lib/supabase';
 
 interface AuthProps {
   onLogin: () => void;
@@ -13,15 +16,55 @@ export default function Auth({ onLogin }: AuthProps) {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [isResetSent, setIsResetSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const { setUser } = useAppStore();
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode === 'forgotPassword') {
-      setIsResetSent(true);
-      return;
+    setError(null);
+    setLoading(true);
+
+    try {
+      if (mode === 'forgotPassword') {
+        const { error } = await supabase.auth.resetPasswordForEmail(email);
+        if (error) throw error;
+        setIsResetSent(true);
+        return;
+      }
+      
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: name }
+          }
+        });
+        if (error) throw error;
+        
+        if (data.session) {
+          onLogin();
+        } else {
+          setError("Check your email for the confirmation link.");
+        }
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+
+        if (data.session) {
+          onLogin();
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || "An error occurred");
+    } finally {
+      setLoading(false);
     }
-    // In a real app, perform validation and authentication here.
-    onLogin();
   };
 
   return (
@@ -124,17 +167,22 @@ export default function Auth({ onLogin }: AuthProps) {
             </div>
           )}
 
-          {!(isResetSent && mode === 'forgotPassword') && (
-            <button
-              type="submit"
-              className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1a1c1a] text-white rounded-xl text-sm font-semibold hover:bg-[#2a2d2a] active:scale-[0.98] transition-all shadow-md shadow-[#1a1c1a]/10 mt-6 cursor-pointer"
-            >
-              {mode === 'login' && 'Sign In'}
-              {mode === 'signup' && 'Create Account'}
-              {mode === 'forgotPassword' && 'Send Reset Link'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl mb-4">
+                {error}
+              </div>
+            )}
+
+            {!(isResetSent && mode === 'forgotPassword') && (
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1a1c1a] text-white rounded-xl text-sm font-semibold hover:bg-[#2a2d2a] active:scale-[0.98] transition-all shadow-md shadow-[#1a1c1a]/10 mt-6 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {loading ? 'Processing...' : mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : 'Send Reset Link'}
+                {!loading && <ArrowRight className="w-4 h-4" />}
+              </button>
+            )}
         </form>
 
         {mode !== 'forgotPassword' && (

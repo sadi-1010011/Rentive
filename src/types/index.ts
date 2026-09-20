@@ -10,6 +10,7 @@ import { z } from 'zod/v4';
 export type AssetStatus = 'Available' | 'Rented' | 'Maintenance';
 
 export type BookingStatus =
+  | 'Draft'
   | 'Ready for Pickup'
   | 'Overdue Payment'
   | 'Out for Delivery'
@@ -72,6 +73,7 @@ export interface Booking {
   advancePaid?: number;
   securityDeposit?: number;
   rentedAssets?: { name: string; id?: string; rate: number }[];
+  cancellationReason?: string;
 }
 
 export interface MaintenanceLog {

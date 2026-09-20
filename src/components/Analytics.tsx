@@ -17,50 +17,65 @@ import {
   Percent,
   CheckCircle2
 } from 'lucide-react';
-import type { Asset } from '@/types';
+import { useQuery } from '@tanstack/react-query';
+import api from '@/lib/api';
 
-interface AnalyticsProps {
-  assets: Asset[];
-}
-
-export default function Analytics({ assets }: AnalyticsProps) {
+export default function Analytics() {
   const [timeframe, setTimeframe] = useState<'7d' | '30d' | 'ytd'>('30d');
   const [downloadSuccess, setDownloadSuccess] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['analytics', timeframe],
+    queryFn: async () => {
+      const response = await api.get('/analytics');
+      return response.data;
+    }
+  });
 
   const handleExport = () => {
     setDownloadSuccess(true);
     setTimeout(() => setDownloadSuccess(false), 2000);
   };
 
-  // Hardcoded premium chart datasets to match high-fidelity screens
-  const revenueData = [
-    { month: 'Jan', value: 4500 },
-    { month: 'Feb', value: 5200 },
-    { month: 'Mar', value: 6100 },
-    { month: 'Apr', value: 5800 },
-    { month: 'May', value: 7200 },
-    { month: 'Jun', value: 8900 },
-    { month: 'Jul', value: 9400 },
-    { month: 'Aug', value: 8500 },
-    { month: 'Sep', value: 10800 },
-    { month: 'Oct', value: 12450 },
-  ];
+  if (isLoading) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center animate-pulse gap-4">
+        <div className="w-12 h-12 border-4 border-[#efeeeb] border-t-[#d4af37] rounded-full animate-spin"></div>
+        <p className="text-sm font-semibold text-[#5f5e5e] uppercase tracking-widest">Compiling Metrics...</p>
+      </div>
+    );
+  }
 
-  const maxRevenue = Math.max(...revenueData.map(d => d.value));
+  // Fallback to empty arrays if data is somehow undefined
+  const revenueData = data?.revenueData || [];
+  const categoryUtilization = data?.categoryUtilization || [];
+  const paymentMethodsData = data?.paymentMethodsData || [];
+  const momRevenueData = data?.momRevenueData || [];
+  const topYieldingAssetsData = data?.topYieldingAssetsData || [];
 
-  const categoryUtilization = [
-    { name: 'Gaming Consoles', percentage: 84, color: 'bg-[#735c00]' },
-    { name: 'Controllers & Accessories', percentage: 78, color: 'bg-[#d4af37]' },
-    { name: 'Gaming Monitors', percentage: 55, color: 'bg-[#e4e2e1]' },
-    { name: 'Chairs & Simulators', percentage: 65, color: 'bg-stone-400' },
-    { name: 'VR Headsets', percentage: 72, color: 'bg-[#111111]' },
-  ];
+  const maxRevenue = revenueData.length > 0 ? Math.max(...revenueData.map((d: any) => d.value)) : 0;
+
+  const xStep = revenueData.length > 1 ? 500 / (revenueData.length - 1) : 0;
+  const points = revenueData.map((d: any, i: number) => {
+    const y = maxRevenue > 0 ? 200 - (d.value / maxRevenue) * 160 : 200;
+    return `${i * xStep} ${y}`;
+  });
+
+  const areaPath = points.length > 0 
+    ? `M 0 200 ${points.map((p: any) => `L ${p}`).join(' ')} L 500 200 Z` 
+    : 'M 0 200 L 500 200 Z';
+
+  const linePath = points.length > 0 
+    ? `M ${points[0]} ${points.slice(1).map((p: any) => `L ${p}`).join(' ')}` 
+    : 'M 0 200 L 500 200';
+  
+  const lastPoint = points.length > 0 ? points[points.length - 1].split(' ') : ['500', '200'];
 
   return (
     <div className="space-y-8 pb-24 md:pb-6 animate-fadeIn">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
+        <div className='hidden md:block'>
           <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Analytics</h1>
           <p className="text-sm text-[#5f5e5e] mt-1">Deep insights into revenue performance and asset yield ratios.</p>
         </div>
@@ -98,44 +113,55 @@ export default function Analytics({ assets }: AnalyticsProps) {
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Total Profit</span>
-            <span className="text-green-600 text-[10px] font-bold flex items-center bg-green-50 px-2 py-0.5 rounded">
-              <ArrowUpRight className="w-3 h-3 mr-0.5" /> +14%
-            </span>
+            {data?.summary?.trends?.profit && (
+              <span className={`text-[10px] font-bold flex items-center px-2 py-0.5 rounded ${data.summary.trends.profit.positive ? 'bg-green-50 text-green-600' : 'bg-red-50 text-[#ba1a1a]'}`}>
+                {data.summary.trends.profit.positive ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownRight className="w-3 h-3 mr-0.5" />}
+                {data.summary.trends.profit.value}
+              </span>
+            )}
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">₹34,810</p>
+          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">{data?.summary?.totalProfit || '₹0'}</p>
           <span className="text-[10px] text-gray-400 block font-semibold uppercase">Net revenue margin</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Avg. Util</span>
-            <span className="text-green-600 text-[10px] font-bold flex items-center bg-green-50 px-2 py-0.5 rounded">
-              <ArrowUpRight className="w-3 h-3 mr-0.5" /> +4.2%
-            </span>
+            {data?.summary?.trends?.utilization && (
+              <span className={`text-[10px] font-bold flex items-center px-2 py-0.5 rounded ${data.summary.trends.utilization.positive ? 'bg-green-50 text-green-600' : 'bg-red-50 text-[#ba1a1a]'}`}>
+                {data.summary.trends.utilization.positive ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownRight className="w-3 h-3 mr-0.5" />}
+                {data.summary.trends.utilization.value}
+              </span>
+            )}
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-[#735c00] tracking-tight">74.8%</p>
+          <p className="text-2xl md:text-3xl font-bold text-[#735c00] tracking-tight">{data?.summary?.avgUtil || '0%'}</p>
           <span className="text-[10px] text-gray-400 block font-semibold uppercase">Active tracking fleet</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Service Tickets</span>
-            <span className="text-[#ba1a1a] text-[10px] font-bold flex items-center bg-red-50 px-2 py-0.5 rounded">
-              <ArrowDownRight className="w-3 h-3 mr-0.5" /> -12%
-            </span>
+            {data?.summary?.trends?.serviceTickets && (
+              <span className={`text-[10px] font-bold flex items-center px-2 py-0.5 rounded ${data.summary.trends.serviceTickets.positive ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-[#ba1a1a]'}`}>
+                {data.summary.trends.serviceTickets.value}
+              </span>
+            )}
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">3 Active</p>
+          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">{data?.summary?.serviceTickets || '0 Active'}</p>
           <span className="text-[10px] text-gray-400 block font-semibold uppercase">Under maintenance</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-[#efeeeb] shadow-sm space-y-2">
           <div className="flex justify-between items-center">
             <span className="text-xs font-bold capitalize tracking-wider text-gray-400">Avg. Rental Term</span>
-            <span className="text-blue-600 text-[10px] font-bold flex items-center bg-blue-50 px-2 py-0.5 rounded">
-              Stable
-            </span>
+            {data?.summary?.trends?.avgRentalTerm && (
+              <span className={`text-[10px] font-bold flex items-center px-2 py-0.5 rounded ${data.summary.trends.avgRentalTerm.positive ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-[#ba1a1a]'}`}>
+                {data.summary.trends.avgRentalTerm.value === 'Stable' ? null : (data.summary.trends.avgRentalTerm.positive ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownRight className="w-3 h-3 mr-0.5" />)}
+                {data.summary.trends.avgRentalTerm.value}
+              </span>
+            )}
           </div>
-          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">5.2 Days</p>
+          <p className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight">{data?.summary?.avgRentalTerm || '0 Days'}</p>
           <span className="text-[10px] text-gray-400 block font-semibold uppercase">Average loop cycle</span>
         </div>
       </div>
@@ -149,7 +175,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
               <p className="text-xs text-[#5f5e5e] mt-0.5">Gross collections monthly timeline</p>
             </div>
             <span className="bg-[#fff8e7] text-[#735c00] border border-[#735c00]/10 text-xs font-bold px-3 py-1 rounded-full">
-              YTD ₹78,850
+              {data?.summary?.ytdRevenue || 'YTD ₹0'}
             </span>
           </div>
 
@@ -170,34 +196,13 @@ export default function Analytics({ assets }: AnalyticsProps) {
               
               {/* Plot area path */}
               <path 
-                d={`M 0 200 
-                    L 0 ${200 - (revenueData[0].value / maxRevenue) * 160} 
-                    L 50 ${200 - (revenueData[1].value / maxRevenue) * 160} 
-                    L 100 ${200 - (revenueData[2].value / maxRevenue) * 160} 
-                    L 150 ${200 - (revenueData[3].value / maxRevenue) * 160} 
-                    L 200 ${200 - (revenueData[4].value / maxRevenue) * 160} 
-                    L 250 ${200 - (revenueData[5].value / maxRevenue) * 160} 
-                    L 300 ${200 - (revenueData[6].value / maxRevenue) * 160} 
-                    L 350 ${200 - (revenueData[7].value / maxRevenue) * 160} 
-                    L 400 ${200 - (revenueData[8].value / maxRevenue) * 160} 
-                    L 450 ${200 - (revenueData[9].value / maxRevenue) * 160} 
-                    L 500 ${200 - (revenueData[9].value / maxRevenue) * 160} 
-                    L 500 200 Z`}
+                d={areaPath}
                 fill="url(#areaGrad)"
               />
 
               {/* Plot line path */}
               <path 
-                d={`M 0 ${200 - (revenueData[0].value / maxRevenue) * 160} 
-                    L 50 ${200 - (revenueData[1].value / maxRevenue) * 160} 
-                    L 100 ${200 - (revenueData[2].value / maxRevenue) * 160} 
-                    L 150 ${200 - (revenueData[3].value / maxRevenue) * 160} 
-                    L 200 ${200 - (revenueData[4].value / maxRevenue) * 160} 
-                    L 250 ${200 - (revenueData[5].value / maxRevenue) * 160} 
-                    L 300 ${200 - (revenueData[6].value / maxRevenue) * 160} 
-                    L 350 ${200 - (revenueData[7].value / maxRevenue) * 160} 
-                    L 400 ${200 - (revenueData[8].value / maxRevenue) * 160} 
-                    L 450 ${200 - (revenueData[9].value / maxRevenue) * 160}`}
+                d={linePath}
                 fill="none"
                 stroke="#735c00"
                 strokeWidth="2.5"
@@ -206,7 +211,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
               />
 
               {/* Glowing circles */}
-              <circle cx="450" cy={200 - (revenueData[9].value / maxRevenue) * 160} r="5" fill="#735c00" stroke="white" strokeWidth="2" />
+              <circle cx={lastPoint[0]} cy={lastPoint[1]} r="5" fill="#735c00" stroke="white" strokeWidth="2" />
             </svg>
             <div className="absolute top-2 left-2 text-[10px] font-bold text-gray-400 bg-white px-2 py-0.5 rounded shadow-sm">
               Peak: ₹{maxRevenue}
@@ -215,7 +220,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
 
           {/* Timeline months */}
           <div className="flex justify-between text-[10px] font-bold text-gray-400 tracking-wider uppercase px-1">
-            {revenueData.map((d, i) => (
+            {revenueData.map((d: any, i: number) => (
               <span key={i}>{d.month}</span>
             ))}
           </div>
@@ -229,7 +234,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
           </div>
 
           <div className="space-y-4">
-            {categoryUtilization.map((cat, idx) => (
+            {categoryUtilization.map((cat: any, idx: number) => (
               <div key={idx} className="space-y-1">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-bold text-[#4d4635]">{cat.name}</span>
@@ -248,7 +253,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
           <div className="p-4 bg-[#fff8e7] rounded-xl border border-[#735c00]/10 flex items-start gap-3 text-xs">
             <Percent className="w-5 h-5 text-[#735c00] mt-0.5 shrink-0" />
             <p className="text-[#5c4300] leading-relaxed">
-              <strong>Optimization Insight:</strong> Gaming Consoles remain highly booked with 84% active cycles. Consider purchasing 2 more PlayStation 5 units to maximize upcoming seasonal rental volumes.
+              <strong>{data?.optimizationInsight?.split(':')[0]}:</strong> {data?.optimizationInsight?.split(':')[1]}
             </p>
           </div>
         </div>
@@ -262,12 +267,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
             <p className="text-xs text-[#5f5e5e] mt-0.5">Revenue distribution by channel</p>
           </div>
           <div className="mt-8 space-y-6 flex-1 flex flex-col justify-center">
-            {[
-              { method: 'Credit/Debit Card', percentage: 55, amount: '₹1,24,500', color: 'bg-[#111111]' },
-              { method: 'UPI / Transfer', percentage: 30, amount: '₹68,200', color: 'bg-[#735c00]' },
-              { method: 'Cash', percentage: 10, amount: '₹22,600', color: 'bg-[#d4af37]' },
-              { method: 'Wallets', percentage: 5, amount: '₹11,300', color: 'bg-stone-400' },
-            ].map((pm, idx) => (
+            {paymentMethodsData.map((pm: any, idx: number) => (
               <div key={idx} className="space-y-2 group cursor-default">
                 <div className="flex justify-between items-end text-sm">
                   <span className="font-semibold text-[#1a1c1a] flex items-center gap-2">
@@ -297,21 +297,14 @@ export default function Analytics({ assets }: AnalyticsProps) {
               <h3 className="font-bold text-lg text-[#1a1c1a]">Period over Period</h3>
               <p className="text-xs text-[#5f5e5e] mt-0.5">Month-over-month revenue growth</p>
             </div>
-            <div className="bg-[#fff8e7] text-[#735c00] border border-[#735c00]/20 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-sm">
-              <TrendingUp className="w-3.5 h-3.5" /> +15.2% Avg
+            <div className={`border px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shadow-sm ${data?.summary?.avgMomGrowth?.includes('+') ? 'bg-[#fff8e7] text-[#735c00] border-[#735c00]/20' : 'bg-red-50 text-[#ba1a1a] border-[#ba1a1a]/20'}`}>
+              <TrendingUp className={`w-3.5 h-3.5 ${!data?.summary?.avgMomGrowth?.includes('+') && 'rotate-180'}`} /> {data?.summary?.avgMomGrowth || '+0% Avg'}
             </div>
           </div>
           
           <div className="mt-8 flex items-end justify-between h-44 gap-3">
-            {[
-              { month: 'May', revenue: 72000, label: '72K' },
-              { month: 'Jun', revenue: 89000, label: '89K' },
-              { month: 'Jul', revenue: 94000, label: '94K' },
-              { month: 'Aug', revenue: 85000, label: '85K' },
-              { month: 'Sep', revenue: 108000, label: '108K' },
-              { month: 'Oct', revenue: 124500, label: '124K' },
-            ].map((data, idx, arr) => {
-              const max = Math.max(...arr.map(d => d.revenue));
+            {momRevenueData.map((data: any, idx: number, arr: any[]) => {
+              const max = Math.max(...arr.map((d: any) => d.revenue));
               const height = (data.revenue / max) * 100;
               const isCurrent = idx === arr.length - 1;
               return (
@@ -322,7 +315,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
                   </div>
                   
                   {/* Bar container */}
-                  <div className="w-full max-w-[48px] bg-[#f9f8f6] rounded-t-xl relative flex items-end justify-center overflow-hidden h-[85%] border-b-2 border-[#efeeeb] group-hover:bg-[#f4f3f1] transition-colors">
+                  <div className="w-full max-w-12 bg-[#f9f8f6] rounded-t-xl relative flex items-end justify-center overflow-hidden h-[85%] border-b-2 border-[#efeeeb] group-hover:bg-[#f4f3f1] transition-colors">
                     <div 
                       className={`w-full rounded-t-xl transition-all duration-1000 ease-out group-hover:opacity-90 shadow-sm ${isCurrent ? 'bg-[#735c00]' : 'bg-[#e4e2e1] group-hover:bg-[#d4af37]'}`}
                       style={{ height: `${height}%` }}
@@ -344,7 +337,7 @@ export default function Analytics({ assets }: AnalyticsProps) {
           <p className="text-xs text-[#5f5e5e] mt-0.5">Highest financial earning equipment</p>
         </div>
         <div className="overflow-x-auto pb-2">
-          <table className="w-full text-left border-collapse text-xs whitespace-nowrap min-w-[600px]">
+          <table className="w-full text-left border-collapse text-xs whitespace-nowrap min-w-150">
             <thead>
               <tr className="bg-[#faf9f6] text-[#5f5e5e] font-bold uppercase tracking-wider border-b border-[#efeeeb]">
                 <th className="p-4 pl-6">Equipment</th>
@@ -354,48 +347,22 @@ export default function Analytics({ assets }: AnalyticsProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#efeeeb] text-[#1a1c1a]">
-              <tr>
-                <td className="p-4 pl-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
-                    <img src="/ps5_console_1785199669985.png" alt="PS5 Console" className="w-full h-full object-cover" />
-                  </div>
-                  <div>
-                    <strong className="font-bold">PlayStation 5 Console</strong>
-                    <span className="block text-[10px] text-gray-400">PS5-001</span>
-                  </div>
-                </td>
-                <td className="p-4 font-semibold">92.4%</td>
-                <td className="p-4 text-green-700 font-semibold">Verified (₹45,000)</td>
-                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">₹84,500</td>
-              </tr>
-              <tr>
-                <td className="p-4 pl-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
-                    <img src="/gaming_monitor_1785199706553.png" alt="Gaming Monitor" className="w-full h-full object-cover" />
-                  </div>
-                  <div>
-                    <strong className="font-bold">Curved Gaming Monitor</strong>
-                    <span className="block text-[10px] text-gray-400">MON-840</span>
-                  </div>
-                </td>
-                <td className="p-4 font-semibold">88.1%</td>
-                <td className="p-4 text-green-700 font-semibold">Verified (₹18,000)</td>
-                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">₹48,500</td>
-              </tr>
-              <tr>
-                <td className="p-4 pl-6 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
-                    <img src="/gaming_chair_1785199692217.png" alt="Gaming Chair" className="w-full h-full object-cover" />
-                  </div>
-                  <div>
-                    <strong className="font-bold">Premium Gaming Chair</strong>
-                    <span className="block text-[10px] text-gray-400">CHR-044</span>
-                  </div>
-                </td>
-                <td className="p-4 font-semibold">78.5%</td>
-                <td className="p-4 text-green-700 font-semibold">Verified (₹12,000)</td>
-                <td className="p-4 pr-6 text-right font-bold text-[#735c00]">₹29,000</td>
-              </tr>
+              {topYieldingAssetsData.map((asset: any, idx: number) => (
+                <tr key={idx}>
+                  <td className="p-4 pl-6 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-gray-50 overflow-hidden">
+                      <img src={asset.image} alt={asset.name} className="w-full h-full object-cover" />
+                    </div>
+                    <div>
+                      <strong className="font-bold">{asset.name}</strong>
+                      <span className="block text-[10px] text-gray-400">{asset.id}</span>
+                    </div>
+                  </td>
+                  <td className="p-4 font-semibold">{asset.utilization}</td>
+                  <td className="p-4 text-green-700 font-semibold">{asset.insurance}</td>
+                  <td className="p-4 pr-6 text-right font-bold text-[#735c00]">{asset.earnings}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

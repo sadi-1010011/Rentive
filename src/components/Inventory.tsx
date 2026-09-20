@@ -4,6 +4,10 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '@/lib/api';
+import type { Category, Booking, Asset } from '@/types';
 import { 
   Search, 
   SlidersHorizontal, 
@@ -11,9 +15,6 @@ import {
   Trash2, 
   Edit3, 
   Plus, 
-  HeartHandshake, 
-  AlertTriangle,
-  ArrowLeft,
   Info,
   Image as ImageIcon,
   DollarSign,
@@ -21,42 +22,81 @@ import {
   FolderPlus,
   Calendar,
   X,
-  ArrowRight,
-  Layers
+  Layers,
+  ArrowLeft
 } from 'lucide-react';
-import type { Asset, Category, Booking } from '@/types';
 
-interface InventoryProps {
-  assets: Asset[];
-  bookings: Booking[];
-  categories: Category[];
-  onAddAsset: (asset: Omit<Asset, 'id'> & { id?: string }) => void;
-  onDeleteAsset: (id: string) => void;
-  onEditAsset: (asset: Asset) => void;
-  onViewDetails: (id: string) => void;
-  initialSubView?: any;
-  onManageCategories: () => void;
-}
+export default function Inventory() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
 
-export default function Inventory({ 
-  assets, 
-  bookings,
-  categories, 
-  onAddAsset, 
-  onDeleteAsset, 
-  onEditAsset,
-  onViewDetails,
-  initialSubView,
-  onManageCategories
-}: InventoryProps) {
+  const { data: categories = [] } = useQuery<Category[]>({
+    queryKey: ['categories'],
+    queryFn: async () => {
+      const { data } = await api.get('/categories');
+      return data;
+    }
+  });
+
+  const { data: bookings = [] } = useQuery<Booking[]>({
+    queryKey: ['bookings'],
+    queryFn: async () => {
+      const { data } = await api.get('/bookings');
+      return data;
+    }
+  });
+
+  const { data: assets = [], isLoading: isLoadingAssets } = useQuery<Asset[]>({
+    queryKey: ['assets'],
+    queryFn: async () => {
+      const { data } = await api.get('/assets');
+      return data.map((a: any) => ({
+        id: a.id,
+        name: a.name,
+        category: a.categories?.name || 'Uncategorized',
+        categoryId: a.category_id,
+        sku: a.sku,
+        image: a.image_url,
+        rate: a.daily_rate,
+        replacementValue: a.replacement_value,
+        healthScore: a.health_score,
+        status: a.status,
+        utilization: 0,
+      }));
+    }
+  });
+
+  const createAssetMutation = useMutation({
+    mutationFn: (newAsset: any) => api.post('/assets', newAsset),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      resetForm();
+    }
+  });
+
+  const updateAssetMutation = useMutation({
+    mutationFn: ({ id, ...updated }: any) => api.put(`/assets/${id}`, updated),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      resetForm();
+    }
+  });
+
+  const deleteAssetMutation = useMutation({
+    mutationFn: (id: string) => api.delete(`/assets/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assets'] })
+  });
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(initialSubView?.selectedCategory || 'All Items');
-  const [showAddForm, setShowAddForm] = useState(initialSubView?.openAddForm || false);
+  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'All Items');
+  const [showAddForm, setShowAddForm] = useState(searchParams.get('openAddForm') === 'true');
+  const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
   const [swipedAssetId, setSwipedAssetId] = useState<string | null>(null);
   const [showFilterPopup, setShowFilterPopup] = useState(false);
-  const [statusFilter, setStatusFilter] = useState(initialSubView?.statusFilter || 'All');
+  const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') || 'All');
 
-  const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(initialSubView?.checkAvailability || false);
+  const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(searchParams.get('checkAvailability') === 'true');
   const [availabilityFrom, setAvailabilityFrom] = useState('');
   const [availabilityTo, setAvailabilityTo] = useState('');
 
@@ -78,53 +118,65 @@ export default function Inventory({
     if (start > end) return new Set();
 
     return new Set(bookings
-      .filter(b => b.status !== 'Completed' && b.status !== 'Cancelled')
-      .filter(b => {
-         const bStart = new Date(b.startDate).getTime();
-         const bEnd = new Date(b.endDate).getTime();
+      .filter((b: any) => b.status !== 'Completed' && b.status !== 'Cancelled')
+      .filter((b: any) => {
+         const bStart = new Date(b.start_date || b.startDate).getTime();
+         const bEnd = new Date(b.end_date || b.endDate).getTime();
          return bStart <= end && bEnd >= start;
       })
-      .map(b => b.assetId)
+      .map((b: any) => b.booking_assets?.map((ba: any) => ba.asset_id) || [b.assetId])
+      .flat()
     );
   }, [availabilityFrom, availabilityTo, bookings]);
 
   // Form states for creating new asset
   const [newName, setNewName] = useState('');
-  const [newCategory, setNewCategory] = useState('');
+  const [newCategory, setNewCategory] = useState(''); // Store the category UUID here ideally, or map it.
   const [newSku, setNewSku] = useState('');
   const [newRate, setNewRate] = useState('');
   const [newReplacement, setNewReplacement] = useState('');
   const [newImageUrl, setNewImageUrl] = useState('');
 
-  // Handle adding new asset
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName || !newCategory || !newSku || !newRate) return;
-
-    onAddAsset({
-      name: newName,
-      category: newCategory,
-      sku: newSku,
-      image: newImageUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
-      rate: Number(newRate),
-      replacementValue: Number(newReplacement) || Number(newRate) * 20,
-      healthScore: 100,
-      status: 'Available',
-      utilization: 0
-    });
-
-    // Reset Form
+  const resetForm = () => {
     setNewName('');
     setNewCategory('');
     setNewSku('');
     setNewRate('');
     setNewReplacement('');
     setNewImageUrl('');
+    setEditingAssetId(null);
     setShowAddForm(false);
   };
 
+  // Handle adding new asset
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName || !newCategory || !newSku || !newRate) return;
+
+    const payload = {
+      name: newName,
+      sku: newSku,
+      category_id: newCategory,
+      daily_rate: Number(newRate),
+      replacement_value: Number(newReplacement) || Number(newRate) * 20,
+      image_url: newImageUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+    };
+
+    if (editingAssetId) {
+      updateAssetMutation.mutate({ id: editingAssetId, ...payload });
+    } else {
+      createAssetMutation.mutate(payload);
+    }
+  };
+
+  const handleDeleteAsset = (id: string) => {
+    if (window.confirm('Delete this asset?')) {
+      deleteAssetMutation.mutate(id);
+    }
+  };
+
   // Filter list
-  const filteredAssets = assets.filter(asset => {
+  const filteredAssets = assets.filter((asset: any) => {
     const matchesSearch = asset.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           asset.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           asset.id.toLowerCase().includes(searchQuery.toLowerCase());
@@ -148,24 +200,6 @@ export default function Inventory({
               <h2 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Inventory</h2>
               <p className="text-sm text-[#5f5e5e] mt-1">Manage and track your full rental equipment.</p>
             </div>
-
-
-            {/* <div className="flex flex-wrap items-center gap-2">
-              <button 
-                onClick={onManageCategories}
-                className="bg-white hover:bg-gray-50 text-[#735c00] border border-[#d0c5af] px-4 py-2 md:px-5 md:py-2.5 rounded-full text-xs md:text-sm font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95 duration-100 cursor-pointer"
-              >
-                <FolderPlus className="w-4 h-4 text-[#735c00]" />
-                Manage Categories
-              </button>
-              <button 
-                onClick={() => setShowAddForm(true)}
-                className="bg-[#735c00] hover:bg-[#5a4500] text-white px-4 py-2 md:px-5 md:py-2.5 rounded-full text-xs md:text-sm font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95 duration-100 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                Add Asset
-              </button>
-            </div> */}
           </div>
 
           {/* Availability Check Bar */}
@@ -291,7 +325,7 @@ export default function Inventory({
           {/* Categories Horizontal Scroll */}
           <div className="overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0">
             <div className="flex gap-2 w-max items-center">
-              {['All Items', ...categories.map(c => c.title)].map(cat => (
+              {['All Items', ...categories.map(c => (c as any).name || c.title)].map(cat => (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
@@ -305,7 +339,7 @@ export default function Inventory({
                 </button>
               ))}
               <button
-                onClick={onManageCategories}
+                onClick={() => navigate('/categories')}
                 className="h-10 px-4 rounded-full text-xs font-semibold bg-[#efeeeb] text-[#4d4635] hover:bg-[#e3e2e0] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
               >
                 <FolderPlus className="w-3.5 h-3.5" />
@@ -347,7 +381,6 @@ export default function Inventory({
                         setNewRate(String(asset.rate));
                         setNewReplacement(String(asset.replacementValue));
                         setNewImageUrl(asset.image);
-                        onDeleteAsset(asset.id); // For simplicity, we delete and recreate or open editing form
                         setShowAddForm(true);
                       }}
                       className="w-20 bg-[#e3e2e0] text-[#1a1c1a] flex flex-col items-center justify-center gap-1 hover:bg-[#d0c5af] transition-colors"
@@ -356,7 +389,7 @@ export default function Inventory({
                       <span className="text-[10px] font-bold uppercase">Edit</span>
                     </button>
                     <button 
-                      onClick={() => onDeleteAsset(asset.id)}
+                      onClick={() => handleDeleteAsset(asset.id)}
                       className="w-20 bg-[#ffdad6] text-[#93000a] flex flex-col items-center justify-center gap-1 hover:bg-red-200 transition-colors"
                     >
                       <Trash2 className="w-5 h-5" />
@@ -372,7 +405,7 @@ export default function Inventory({
                   >
                     <div 
                       className="w-24 h-24 rounded-lg overflow-hidden bg-[#f4f3f1] shrink-0 cursor-pointer"
-                      onClick={() => onViewDetails(asset.id)}
+                      onClick={() => navigate(`/inventory/asset/${asset.id}`)}
                     >
                       <img 
                         src={asset.image} 
@@ -387,7 +420,7 @@ export default function Inventory({
                         <div className="flex justify-between items-start mb-1">
                           <h3 
                             className="font-semibold text-[#1a1c1a] text-lg leading-tight line-clamp-1 hover:text-[#735c00] cursor-pointer"
-                            onClick={() => onViewDetails(asset.id)}
+                            onClick={() => navigate(`/inventory/asset/${asset.id}`)}
                           >
                             {asset.name}
                           </h3>
@@ -402,19 +435,24 @@ export default function Inventory({
                       </div>
 
                       <div className="flex items-center justify-between">
-                        {asset.status === 'Available' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-semibold">
-                            <span className="w-2 h-2 rounded-full bg-green-500"></span> Available
+                        <div className="flex items-center gap-2">
+                          {asset.status === 'Available' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-semibold">
+                              <span className="w-2 h-2 rounded-full bg-green-500"></span> Available
+                            </span>
+                          ) : asset.status === 'Rented' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ffdfa0] text-[#5c4300] text-xs font-semibold">
+                              <span className="w-2 h-2 rounded-full bg-[#795900]"></span> Rented
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ffdad6] text-[#93000a] text-xs font-semibold">
+                              <span className="w-2 h-2 rounded-full bg-[#ba1a1a]"></span> Maintenance
+                            </span>
+                          )}
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-[#f4f3f1] text-[#5f5e5e]">
+                            Health: {asset.healthScore}%
                           </span>
-                        ) : asset.status === 'Rented' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ffdfa0] text-[#5c4300] text-xs font-semibold">
-                            <span className="w-2 h-2 rounded-full bg-[#795900]"></span> Rented
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ffdad6] text-[#93000a] text-xs font-semibold">
-                            <span className="w-2 h-2 rounded-full bg-[#ba1a1a]"></span> Maintenance
-                          </span>
-                        )}
+                        </div>
 
                         <div className={`flex items-center gap-1 ${availableUnits === 0 ? 'text-red-600' : 'text-[#735c00]'}`}>
                           <Layers className="w-4 h-4" />
@@ -474,10 +512,14 @@ export default function Inventory({
                     onChange={(e) => setNewCategory(e.target.value)}
                     className="w-full px-4 py-3 h-11 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-white text-sm transition-all"
                   >
-                    <option value="">Select Category</option>
-                    {categories.map(cat => (
-                      <option key={cat.id} value={cat.title}>
-                        {cat.title}
+                    {categories.length === 0 ? (
+                      <option value="" disabled>No categories available - Please create one first</option>
+                    ) : (
+                      <option value="">Select Category</option>
+                    )}
+                    {categories.map((cat: any) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name || cat.title}
                       </option>
                     ))}
                   </select>

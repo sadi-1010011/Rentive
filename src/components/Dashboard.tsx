@@ -5,6 +5,8 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import { useAppStore } from '@/store/useAppStore';
 import { 
   TrendingUp, 
   Plus, 
@@ -24,25 +26,10 @@ import {
   Shield,
   X
 } from 'lucide-react';
-import type { Asset, Booking } from '@/types';
-
-interface DashboardProps {
-  onNavigate: (tab: string, subView?: any) => void;
-  assets: Asset[];
-  bookings: Booking[];
-  updateBookingStatus: (id: string, status: any) => void;
-  agendaItems: any[];
-  handleAgendaAction: (itemId: string) => void;
-}
+import type { Booking, Asset } from '@/types';
 
 type RevenuePeriod = 'today' | 'week' | 'month' | 'year';
 
-const revenueData: Record<RevenuePeriod, { amount: string; growth: string; positive: boolean }> = {
-  today: { amount: '₹2,180', growth: '+8.2%', positive: true },
-  week: { amount: '₹12,450', growth: '+12.5%', positive: true },
-  month: { amount: '₹48,720', growth: '+18.3%', positive: true },
-  year: { amount: '₹5,84,200', growth: '+24.1%', positive: true },
-};
 
 const periodLabels: Record<RevenuePeriod, string> = {
   today: 'Today',
@@ -51,33 +38,213 @@ const periodLabels: Record<RevenuePeriod, string> = {
   year: 'Year',
 };
 
-export default function Dashboard({ onNavigate, assets, bookings, updateBookingStatus, agendaItems, handleAgendaAction }: DashboardProps) {
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '@/lib/api';
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const { user } = useAppStore();
+  const queryClient = useQueryClient();
+
+  const { data: assets = [] } = useQuery<Asset[]>({
+    queryKey: ['assets'],
+    queryFn: async () => {
+      const { data } = await api.get('/assets');
+      return data.map((a: any) => ({
+        id: a.id,
+        name: a.name,
+        category: a.categories?.name || 'Uncategorized',
+        categoryId: a.category_id,
+        sku: a.sku,
+        image: a.image_url,
+        rate: a.daily_rate,
+        replacementValue: a.replacement_value,
+        healthScore: a.health_score,
+        status: a.status,
+        utilization: 0,
+      }));
+    }
+  });
+
+  const { data: bookings = [] } = useQuery<any[]>({
+    queryKey: ['bookings'],
+    queryFn: async () => {
+      const { data } = await api.get('/bookings');
+      return data || [];
+    },
+    select: (data) => data.map((b: any) => ({
+      id: b.id,
+      customerName: b.customers?.name || 'Unknown',
+      customerEmail: b.customers?.email || '',
+      customerAvatar: b.customers?.avatar_url || '',
+      customerTier: b.customers?.tier || 'Standard',
+      assetName: b.booking_assets?.[0]?.assets?.name || 'Multiple Items',
+      startDate: new Date(b.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      endDate: new Date(b.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      rawStartDate: b.start_date,
+      rawEndDate: b.end_date,
+      createdAt: b.created_at,
+      status: b.status,
+      details: b.notes || '',
+      total: b.total_amount || 0,
+      advancePaid: b.advance_paid || 0,
+      deliveryType: 'Pickup', // Default
+      insuranceType: 'None',
+    }))
+  });
+
+  const updateBookingMutation = useMutation({
+    mutationFn: async ({ id, updates }: { id: string, updates: any }) => {
+      return api.put(`/bookings/${id}`, updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    },
+  });
+  
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [scannedResult, setScannedResult] = useState<string | null>(null);
   const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('week');
-  const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
+  const [viewingBooking, setViewingBooking] = useState<any | null>(null);
+  const [completedAgendaItems, setCompletedAgendaItems] = useState<Set<string>>(new Set());
+
+  // Dynamic Revenue Data Calculation
+  const revenueData = React.useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    
+    // Current periods
+    const weekAgo = today - 7 * 24 * 60 * 60 * 1000;
+    const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()).getTime();
+    const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime();
+
+    // Previous periods
+    const yesterday = today - 24 * 60 * 60 * 1000;
+    const twoWeeksAgo = weekAgo - 7 * 24 * 60 * 60 * 1000;
+    const twoMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 2, now.getDate()).getTime();
+    const twoYearsAgo = new Date(now.getFullYear() - 2, now.getMonth(), now.getDate()).getTime();
+
+    const data = {
+      today: { curr: 0, prev: 0 },
+      week: { curr: 0, prev: 0 },
+      month: { curr: 0, prev: 0 },
+      year: { curr: 0, prev: 0 },
+    };
+
+    bookings.forEach(b => {
+      const createdTime = new Date(b.createdAt).getTime();
+      
+      let realizedRevenue = 0;
+      if (b.status === 'Completed' || b.status === 'Active') {
+        realizedRevenue = b.total;
+      } else if (b.status !== 'Cancelled') {
+        realizedRevenue = b.advancePaid;
+      }
+      
+      if (createdTime >= today) data.today.curr += realizedRevenue;
+      else if (createdTime >= yesterday) data.today.prev += realizedRevenue;
+
+      if (createdTime >= weekAgo) data.week.curr += realizedRevenue;
+      else if (createdTime >= twoWeeksAgo) data.week.prev += realizedRevenue;
+
+      if (createdTime >= monthAgo) data.month.curr += realizedRevenue;
+      else if (createdTime >= twoMonthsAgo) data.month.prev += realizedRevenue;
+
+      if (createdTime >= yearAgo) data.year.curr += realizedRevenue;
+      else if (createdTime >= twoYearsAgo) data.year.prev += realizedRevenue;
+    });
+
+    const formatINR = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+
+    const calculateGrowth = (curr: number, prev: number) => {
+      if (prev === 0) return { growth: '+100%', positive: true };
+      const pct = ((curr - prev) / prev) * 100;
+      return { 
+        growth: `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`, 
+        positive: pct >= 0 
+      };
+    };
+
+    return {
+      today: { amount: formatINR(data.today.curr), ...calculateGrowth(data.today.curr, data.today.prev) },
+      week: { amount: formatINR(data.week.curr), ...calculateGrowth(data.week.curr, data.week.prev) },
+      month: { amount: formatINR(data.month.curr), ...calculateGrowth(data.month.curr, data.month.prev) },
+      year: { amount: formatINR(data.year.curr), ...calculateGrowth(data.year.curr, data.year.prev) },
+    } as Record<RevenuePeriod, { amount: string; growth: string; positive: boolean }>;
+  }, [bookings]);
+
+  // Dynamic Agenda Generation
+  const dynamicAgendaItems = React.useMemo(() => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const items: any[] = [];
+    
+    bookings.forEach(b => {
+      const startStr = b.rawStartDate ? new Date(b.rawStartDate).toISOString().split('T')[0] : '';
+      const endStr = b.rawEndDate ? new Date(b.rawEndDate).toISOString().split('T')[0] : '';
+      
+      if (startStr === todayStr) {
+        items.push({
+          id: `start-${b.id}`,
+          bookingId: b.id,
+          actionType: 'start',
+          deliveryType: b.deliveryType,
+          time: '10:00 AM',
+          date: todayStr,
+          type: b.deliveryType === 'Delivery' ? 'DELIVERY' : 'SELF PICKUP',
+          assetName: b.assetName,
+          renter: b.customerName,
+          status: 'Ready',
+          statusColor: 'bg-green-100 text-green-800',
+          actionText: 'Complete Handover',
+          actionCompletedText: 'Handover Completed',
+          isCompleted: completedAgendaItems.has(`start-${b.id}`) || ['Active', 'Out for Delivery', 'Completed', 'Cancelled'].includes(b.status)
+        });
+      }
+      
+      if (endStr === todayStr && startStr !== todayStr) {
+        items.push({
+          id: `end-${b.id}`,
+          bookingId: b.id,
+          actionType: 'end',
+          deliveryType: b.deliveryType,
+          time: '04:00 PM',
+          date: todayStr,
+          type: 'RETURN',
+          assetName: b.assetName,
+          renter: b.customerName,
+          status: 'In Transit',
+          statusColor: 'bg-purple-100 text-purple-800',
+          actionText: 'Inspect Return',
+          actionCompletedText: 'Return Inspected',
+          isCompleted: completedAgendaItems.has(`end-${b.id}`) || ['Completed', 'Cancelled'].includes(b.status)
+        });
+      }
+    });
+    
+    return items;
+  }, [bookings, completedAgendaItems]);
+
+  const handleAgendaAction = (itemId: string, bookingId: string, actionType: 'start' | 'end', deliveryType: string) => {
+    // If it's starting today, we issue the item (change status to 'Active' or 'Out for Delivery')
+    if (actionType === 'start') {
+      const nextStatus = deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
+      updateBookingMutation.mutate({ id: bookingId, updates: { status: nextStatus } });
+    } else {
+      // Return inspected -> Completed
+      updateBookingMutation.mutate({ id: bookingId, updates: { status: 'Completed' } });
+    }
+
+    setCompletedAgendaItems(prev => {
+      const next = new Set(prev);
+      if (!next.has(itemId)) next.add(itemId);
+      return next;
+    });
+  };
 
   const handleViewDetails = (item: any) => {
-    const matchedBooking = bookings.find(b => b.customerName === item.renter && b.assetName === item.assetName);
+    const matchedBooking = bookings.find((b: any) => `start-${b.id}` === item.id || `end-${b.id}` === item.id);
     if (matchedBooking) {
       setViewingBooking(matchedBooking);
-    } else {
-      // Fallback for demo agenda items
-      setViewingBooking({
-        id: item.id.replace('agenda-', 'B-A'),
-        customerName: item.renter,
-        customerEmail: 'Contact details hidden',
-        customerAvatar: '',
-        customerTier: 'Standard',
-        assetName: item.assetName,
-        startDate: item.date,
-        endDate: item.date,
-        status: item.status,
-        details: 'Autogenerated from agenda item.',
-        total: 0,
-        deliveryType: item.type === 'DELIVERY' ? 'Delivery' : 'Pickup',
-        insuranceType: 'Basic'
-      });
     }
   };
 
@@ -87,13 +254,13 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
     const sku = data.get('sku') as string;
     
     // Check if asset exists
-    const match = assets.find(a => a.sku.toLowerCase() === sku.toLowerCase() || a.id.toLowerCase() === sku.toLowerCase());
+    const match = assets.find((a: Asset) => a.sku.toLowerCase() === sku.toLowerCase() || a.id.toLowerCase() === sku.toLowerCase());
     if (match) {
       setScannedResult(`Found Asset: ${match.name} (${match.id})`);
       setTimeout(() => {
         setShowQRScanner(false);
         setScannedResult(null);
-        onNavigate('inventory', { viewAssetId: match.id });
+        navigate(`/inventory/asset/${match.id}`);
       }, 1500);
     } else {
       setScannedResult('No asset found with that SKU or Serial Number.');
@@ -102,28 +269,67 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
 
   // Calculate stats for Inventory Health
   const totalAssets = assets.length || 1;
-  const rawAvailable = assets.filter(a => a.status === 'Available').length;
-  const rawRented = assets.filter(a => a.status === 'Rented').length;
-  const rawMaintenance = assets.filter(a => a.status === 'Maintenance').length;
+  const rawAvailable = assets.filter((a: Asset) => a.status === 'Available').length;
+  const rawRented = assets.filter((a: Asset) => a.status === 'Rented').length;
+  const rawMaintenance = assets.filter((a: Asset) => a.status === 'Maintenance').length;
   
-  // For UI demonstration, simulate 'In cleaning' from available assets
-  const cleaningCount = rawAvailable > 1 ? Math.floor(rawAvailable * 0.15) : 0;
-  const availableCount = rawAvailable - cleaningCount;
+  // Real calculations
+  const cleaningCount = 0; // Not tracked via status yet
+  const availableCount = rawAvailable;
   const rentedCount = rawRented;
   const maintenanceCount = rawMaintenance;
 
-  const availablePct = Math.round((availableCount / totalAssets) * 100);
-  const rentedPct = Math.round((rentedCount / totalAssets) * 100);
-  const maintenancePct = Math.round((maintenanceCount / totalAssets) * 100);
-  const cleaningPct = Math.round((cleaningCount / totalAssets) * 100);
+  const availablePct = Math.round((availableCount / totalAssets) * 100) || 0;
+  const rentedPct = Math.round((rentedCount / totalAssets) * 100) || 0;
+  const maintenancePct = Math.round((maintenanceCount / totalAssets) * 100) || 0;
+  const cleaningPct = 0;
+
+  const utilizationTrend = React.useMemo(() => {
+    const now = new Date().getTime();
+    const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
+    const twoWeeksAgo = weekAgo - 7 * 24 * 60 * 60 * 1000;
+
+    let currWeek = 0;
+    let prevWeek = 0;
+
+    bookings.forEach(b => {
+       const createdTime = new Date(b.createdAt).getTime();
+       if (createdTime >= weekAgo) currWeek++;
+       else if (createdTime >= twoWeeksAgo) prevWeek++;
+    });
+
+    if (prevWeek === 0) return { growth: '+100%', positive: true };
+    const pct = ((currWeek - prevWeek) / prevWeek) * 100;
+    return {
+       growth: `${pct > 0 ? '+' : ''}${pct.toFixed(0)}%`,
+       positive: pct >= 0
+    };
+  }, [bookings]);
 
   return (
-    <div className="space-y-8 animate-fadeIn pb-24 md:pb-6">
+    <>
+      {assets.length === 0 && bookings.length === 0 ? (
+        <div className="flex flex-col items-center justify-center min-h-[70vh] text-center px-4 animate-fadeIn">
+          <div className="w-24 h-24 bg-[#fff8e7] text-[#735c00] rounded-full flex items-center justify-center mb-6 shadow-sm border border-[#efeeeb]">
+            <Store className="w-12 h-12" />
+          </div>
+          <h2 className="text-2xl font-bold text-[#1a1c1a] mb-2">Welcome to Rentive!</h2>
+          <p className="text-[#4d4635] max-w-md mb-8">
+            It looks like you haven't added any assets or bookings yet. Let's get started by setting up your inventory.
+          </p>
+          <div className="flex gap-4">
+            <button onClick={() => navigate('/inventory')} className="px-6 py-3 bg-[#111111] text-white rounded-xl font-bold hover:bg-[#222222] transition-colors shadow-md flex items-center gap-2 cursor-pointer">
+              <Plus className="w-5 h-5" /> Add First Asset
+            </button>
+          </div>
+        </div>
+      ) : (
+      <div className="space-y-8 animate-fadeIn pb-24 md:pb-6">
       {/* Header */}
-      <div className="flex justify-between items-end">
+      <div className="justify-between items-end hidden md:flex">
         <div>
           <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">
-            Welcome, Saahil
+            Welcome, {user?.name || 'User'}
           </h1>
           <p className="text-xs md:text-base text-[#4d4635] mt-1">
             Here's what's happening with your assets today.
@@ -131,14 +337,14 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
         </div>
         <div className="flex items-center gap-3">
           <button 
-            onClick={() => onNavigate('inventory')}
+            onClick={() => navigate('/inventory')}
             className="w-10 h-10 hidden md:flex items-center justify-center rounded-full bg-[#efeeeb] hover:bg-[#e9e8e5] text-[#1a1c1a] transition-all"
             title="Search Inventory"
           >
             <Search className="w-5 h-5" />
           </button>
           <button 
-              onClick={() => onNavigate('notifications')}
+              onClick={() => navigate('/notifications')}
               className="w-9 h-9 items-center hidden md:flex justify-center rounded-full bg-white hover:bg-[#f4f3f1] border border-[#efeeeb] text-[#735c00] transition-all relative cursor-pointer shadow-sm"
             >
               <Bell className="w-4 h-4" />
@@ -212,15 +418,18 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
             <div>
               <p className="text-xs text-[#1a43e5]/80 uppercase tracking-widest font-bold mb-1">Fleet Utilization</p>
               <div className="flex items-baseline gap-2">
-                <p className="text-4xl md:text-5xl font-extrabold text-[#1a43e5] tracking-tight">88%</p>
+                <p className="text-4xl md:text-5xl font-extrabold text-[#1a43e5] tracking-tight">{rentedPct}%</p>
                 <span className="text-sm font-semibold text-[#1a43e5]/70 flex items-center">
-                  <TrendingUp className="w-3 h-3 mr-0.5" /> 2%
+                  <TrendingUp className={`w-3 h-3 mr-0.5 ${!utilizationTrend.positive && 'rotate-180'}`} /> {utilizationTrend.growth}
                 </span>
               </div>
             </div>
             {/* Progress bar */}
             <div className="w-full bg-white/50 h-2.5 rounded-full overflow-hidden border border-white/60">
-              <div className="bg-[#1a43e5] h-full rounded-full w-[88%] relative overflow-hidden group-hover:bg-[#1536b8] transition-colors duration-500 shadow-sm">
+              <div 
+                className="bg-[#1a43e5] h-full rounded-full relative overflow-hidden group-hover:bg-[#1536b8] transition-colors duration-500 shadow-sm"
+                style={{ width: `${rentedPct}%` }}
+              >
                 <div className="absolute inset-0 w-full h-full bg-linear-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-in-out"></div>
               </div>
             </div>
@@ -230,12 +439,9 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
 
       {/* Quick Actions */}
       <div>
-        {/* <h3 className="text-xs uppercase tracking-widest text-[#4d4635] mb-4 font-bold">
-          Quick Actions
-        </h3> */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <button 
-            onClick={() => onNavigate('bookings', { openWizard: true })}
+            onClick={() => navigate('/bookings?openWizard=true')}
             className="bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-3 shadow-sm hover:shadow-md transition-shadow group border border-[#efeeeb] cursor-pointer"
           >
             <div className="w-12 h-12 rounded-full bg-[#fff8e7] flex items-center justify-center text-[#735c00] group-hover:bg-[#735c00] group-hover:text-white transition-colors">
@@ -255,7 +461,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
           </button>
 
           <button 
-            onClick={() => onNavigate('bookings', { openCustomerForm: true })}
+            onClick={() => navigate('/bookings?openCustomerForm=true')}
             className="bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-3 shadow-sm hover:shadow-md transition-shadow group border border-[#efeeeb] cursor-pointer"
           >
             <div className="w-12 h-12 rounded-full bg-[#fff8e7] flex items-center justify-center text-[#735c00] group-hover:bg-[#735c00] group-hover:text-white transition-colors">
@@ -265,7 +471,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
           </button>
 
           <button 
-            onClick={() => onNavigate('inventory', { statusFilter: 'Available', checkAvailability: true }) }
+            onClick={() => navigate('/inventory?statusFilter=Available&checkAvailability=true')}
             className="bg-white rounded-2xl p-6 flex flex-col items-center justify-center gap-3 shadow-sm hover:shadow-md transition-shadow group border border-[#efeeeb] cursor-pointer"
           >
             <div className="w-12 h-12 rounded-full bg-[#fff8e7] flex items-center justify-center text-[#735c00] group-hover:bg-[#735c00] group-hover:text-white transition-colors">
@@ -283,7 +489,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
             Today's Agenda
           </h3>
           <button 
-            onClick={() => onNavigate('calendar')}
+            onClick={() => navigate('/calendar')}
             className="text-xs text-[#735c00] hover:text-[#d4af37] transition-colors font-bold flex items-center gap-1"
           >
             View Calendar <ChevronRight className="w-3.5 h-3.5" />
@@ -291,11 +497,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-[#efeeeb] divide-y divide-[#efeeeb]">
-          {agendaItems.filter(item => {
-            const now = new Date();
-            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-            return item.date === todayStr;
-          }).map((item) => (
+          {dynamicAgendaItems.map((item) => (
             <div key={item.id} className={`p-4 hover:bg-[#fcfbf9] transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${item.isCompleted ? 'opacity-60 bg-[#faf9f6]' : ''}`}>
               <div className="flex items-start gap-4 w-full">
                 {/* Time and Status Indicator */}
@@ -332,7 +534,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
                       <ExternalLink className="w-4 h-4 text-[#7f7663] group-hover:text-[#1a1c1a]" />
                     </button>
                     <button 
-                      onClick={() => handleAgendaAction(item.id)}
+                      onClick={() => handleAgendaAction(item.id, item.bookingId, item.actionType, item.deliveryType)}
                       className={`flex-1 md:flex-none px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 shrink-0 ${
                         item.isCompleted 
                           ? 'bg-[#efeeeb] text-[#5f5e5e] hover:bg-[#e3e2e0]'
@@ -350,11 +552,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
             </div>
           ))}
           
-          {agendaItems.filter(item => {
-            const now = new Date();
-            const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-            return item.date === todayStr;
-          }).length === 0 && (
+          {dynamicAgendaItems.length === 0 && (
             <div className="p-8 text-center text-sm text-[#7f7663] italic">
               No items on the agenda for today.
             </div>
@@ -418,7 +616,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
         </div>
 
         <button 
-          onClick={() => onNavigate('inventory')}
+          onClick={() => navigate('/inventory')}
           className="w-full bg-[#111111] hover:bg-[#222222] text-white text-sm py-3.5 rounded-xl transition-colors font-bold min-h-12 mt-auto"
         >
           Manage Inventory
@@ -538,7 +736,7 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
                   </label>
                   {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 0 ? (
                     <div className="space-y-1">
-                      {viewingBooking.rentedAssets.map((asset, idx) => (
+                      {viewingBooking.rentedAssets.map((asset: any, idx: number) => (
                         <div key={idx} className="flex justify-between items-center text-sm">
                           <span className="font-semibold text-[#1a1c1a]">{asset.name}</span>
                           <span className="text-[#5f5e5e] text-xs">₹{asset.rate}/day</span>
@@ -657,6 +855,8 @@ export default function Dashboard({ onNavigate, assets, bookings, updateBookingS
         </div>,
         document.body
       )}
-    </div>
+      </div>
+      )}
+    </>
   );
 }

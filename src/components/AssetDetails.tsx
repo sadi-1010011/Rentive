@@ -5,6 +5,9 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import api from '@/lib/api';
 import {
   ArrowLeft,
   Share2,
@@ -20,51 +23,137 @@ import {
   TrendingUp,
   Heart
 } from 'lucide-react';
-import type { Asset, MaintenanceLog } from '@/types';
+import type { MaintenanceLog } from '@/types';
+import { INITIAL_LOGS } from '@/data/maintenance';
 
-// Dummy Maintenance Logs
-const INITIAL_LOGS: MaintenanceLog[] = [
-  { id: 'ML-001', title: 'Routine Servicing', date: 'Oct 1, 2024', technician: 'Alex T.', status: 'Completed', cost: 1500, description: 'Standard checkup and cleaning.' },
-  { id: 'ML-002', title: 'Firmware Update', date: 'Sep 15, 2024', technician: 'System', status: 'Completed', cost: 0, description: 'Updated system firmware to latest stable version.' },
-];
+export default function AssetDetails() {
+  const { assetId } = useParams<{ assetId: string }>();
+  const navigate = useNavigate();
 
-interface AssetDetailsProps {
-  assetId: string;
-  assets: Asset[];
-  onBack: () => void;
-  onBookNow: (assetId: string) => void;
-}
+  const { data: asset, isLoading } = useQuery({
+    queryKey: ['asset', assetId],
+    queryFn: async () => {
+      if (!assetId) return null;
+      const { data } = await api.get(`/assets/${assetId}`);
+      return {
+        id: data.id,
+        name: data.name,
+        category: data.categories?.name || 'Uncategorized',
+        categoryId: data.category_id,
+        sku: data.sku,
+        image: data.image_url,
+        rate: data.daily_rate,
+        replacementValue: data.replacement_value,
+        healthScore: data.health_score,
+        status: data.status,
+        utilization: 0,
+      };
+    },
+    enabled: !!assetId
+  });
 
-export default function AssetDetails({ assetId, assets, onBack, onBookNow }: AssetDetailsProps) {
+  const queryClient = useQueryClient();
+
+  const { data: bookings = [] } = useQuery({
+    queryKey: ['bookings'],
+    queryFn: async () => {
+      const { data } = await api.get('/bookings');
+      return data || [];
+    },
+    select: (data) => data.map((b: any) => ({
+      id: b.id,
+      customerName: b.customers?.name || 'Unknown',
+      assetName: b.booking_assets?.[0]?.assets?.name || 'Multiple Items',
+      assetId: b.booking_assets?.[0]?.assets?.id,
+      startDate: new Date(b.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      endDate: new Date(b.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      rawStartDate: b.start_date,
+      rawEndDate: b.end_date,
+      createdAt: b.created_at,
+      status: b.status,
+    }))
+  });
+
+  const { data: maintenanceLogs = [], isLoading: isLoadingLogs } = useQuery({
+    queryKey: ['maintenance_logs', assetId],
+    queryFn: async () => {
+      if (!assetId) return [];
+      const { data } = await api.get(`/maintenance?asset_id=${assetId}`);
+      return data.map((log: any) => ({
+        id: log.id,
+        title: log.description || 'Maintenance Task',
+        date: new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        status: log.status,
+        technician: log.technician || 'Unassigned',
+        cost: log.cost || 0,
+        description: log.description || '',
+      }));
+    },
+    enabled: !!assetId
+  });
+
+  const createMaintenanceMutation = useMutation({
+    mutationFn: (newLog: any) => api.post('/maintenance', newLog),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['maintenance_logs', assetId] })
+  });
+
   const [activeTab, setActiveTab] = useState<'Overview' | 'Calendar' | 'Maintenance' | 'History'>('Overview');
-  const [logs, setLogs] = useState<MaintenanceLog[]>(INITIAL_LOGS);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
-  const [nextServiceDate, setNextServiceDate] = useState('Oct 28, 2024');
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [selectedDates, setSelectedDates] = useState<number[]>([]);
+  const [calendarDate, setCalendarDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const assetImages = asset ? [asset.image] : [];
 
-  const asset = assets.find(a => a.id === assetId) || assets[0];
-
-  const mockImages = asset ? [
-    asset.image,
-    'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1605901309584-818e25960b8f?q=80&w=2838&auto=format&fit=crop'
-  ] : [];
+  if (isLoading) {
+    return (
+      <div className="flex justify-center p-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#735c00]"></div>
+      </div>
+    );
+  }
 
   if (!asset) {
     return (
       <div className="p-8 text-center text-gray-500">
         <p>Asset not found.</p>
-        <button onClick={onBack} className="mt-4 text-[#735c00] underline">Go Back</button>
+        <button onClick={() => navigate('/inventory')} className="mt-4 text-[#735c00] underline">Go Back</button>
       </div>
     );
   }
 
+  const assetBookings = bookings.filter((b: any) => b.assetId === assetId && b.status !== 'Cancelled');
+
+  const getDateStatus = (day: number) => {
+    const checkDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), day);
+    
+    const maintenanceLog = maintenanceLogs.find((log: any) => new Date(log.date).toDateString() === checkDate.toDateString());
+    if (maintenanceLog) return 'Maintenance';
+
+    for (const b of assetBookings) {
+      const start = new Date(b.rawStartDate);
+      const end = new Date(b.rawEndDate);
+      start.setHours(0,0,0,0);
+      end.setHours(0,0,0,0);
+      
+      if (checkDate >= start && checkDate <= end) {
+        if (b.status === 'Active' || b.status === 'Out for Delivery') return 'Rented';
+        if (b.status === 'Completed') return 'Cleaning';
+        return 'Rented';
+      }
+    }
+    
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    if (checkDate < today) return 'Past';
+    return 'Available';
+  };
+
   const handleDateClick = (date: number) => {
-    // Check if unavailable
-    const isUnavailable = (date >= 12 && date <= 15) || (date === 16) || (date >= 23 && date <= 24) || (date < 10);
-    if (isUnavailable) return;
+    if (getDateStatus(date) !== 'Available') return;
 
     if (selectedDates.length === 0 || selectedDates.length > 1) {
       setSelectedDates([date]);
@@ -78,7 +167,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
         
         let hasUnavailable = false;
         for (let i = start; i <= end; i++) {
-          if ((i >= 12 && i <= 15) || (i === 16) || (i >= 23 && i <= 24) || (i < 10)) {
+          if (getDateStatus(i) !== 'Available') {
             hasUnavailable = true;
             break;
           }
@@ -94,56 +183,46 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
     }
   };
 
-  const handleScheduleMaintenance = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleScheduleMaintenance = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const serviceTitle = data.get('title') as string;
     const date = data.get('date') as string;
     const tech = data.get('technician') as string;
 
-    const formattedDate = new Date(date).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
+    await createMaintenanceMutation.mutateAsync({
+      asset_id: assetId,
+      description: serviceTitle,
+      date,
+      technician: tech,
+      status: 'Pending'
     });
 
-    const newLog: MaintenanceLog = {
-      id: `L-${Date.now()}`,
-      title: serviceTitle,
-      date: formattedDate,
-      status: 'Pending',
-      technician: tech || 'Alex Rivera',
-      cost: 0.00,
-      description: 'Scheduled maintenance task.'
-    };
-
-    setLogs(prev => [newLog, ...prev]);
-    setNextServiceDate(formattedDate);
     setShowScheduleModal(false);
   };
+  
+  const upcomingMaintenance = [...maintenanceLogs].filter((l: any) => new Date(l.date) > new Date()).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  const nextServiceDate = upcomingMaintenance.length > 0 ? upcomingMaintenance[0].date : 'No upcoming service';
+
+  // Calculate utilization (simplistic: days booked in current year vs 365)
+  const currentYear = new Date().getFullYear();
+  const daysInYear = 365;
+  const bookedDaysThisYear = assetBookings.reduce((acc: number, b: any) => {
+    const start = new Date(b.rawStartDate);
+    const end = new Date(b.rawEndDate);
+    if (start.getFullYear() === currentYear || end.getFullYear() === currentYear) {
+      const duration = (end.getTime() - start.getTime()) / (1000 * 3600 * 24) + 1;
+      return acc + duration;
+    }
+    return acc;
+  }, 0);
+  const calculatedUtilization = Math.min(100, Math.round((bookedDaysThisYear / daysInYear) * 100));
+
+
 
   return (
     <>
       <div className="max-w-4xl mx-auto space-y-6 md:pb-24 pb-24 mb-10 md:mb-0 animate-fadeIn">
-        {/* Top Navigation */}
-        {/* <header className="flex items-center justify-between -mt-1  md:border-b border-[#efeeeb]">
-        <button 
-          onClick={onBack} 
-          className="p-2 -ml-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center text-[#735c00] cursor-pointer"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </button>
-        <h1 className="text-xl font-semibold text-[#1a1c1a]">Asset Details</h1>
-        <div className="flex gap-2">
-          <button className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#efeeeb] text-[#5f5e5e] transition-colors">
-            <Share2 className="w-5 h-5" />
-          </button>
-          <button className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#efeeeb] text-[#5f5e5e] transition-colors">
-            <MoreVertical className="w-5 h-5" />
-          </button>
-        </div>
-      </header> */}
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           {/* Left column: Hero Image Section */}
           <div className="space-y-4">
@@ -152,7 +231,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                 className="flex w-full h-full transition-transform duration-500 ease-in-out"
                 style={{ transform: `translateX(-${currentImageIndex * 100}%)` }}
               >
-                {mockImages.map((img, idx) => (
+                {assetImages.map((img, idx) => (
                   <div key={idx} className="w-full h-full shrink-0">
                     <img
                       alt={`${asset.name} - view ${idx + 1}`}
@@ -172,15 +251,15 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                 <ChevronLeft className="w-5 h-5" />
               </button>
               <button
-                onClick={() => setCurrentImageIndex(prev => Math.min(mockImages.length - 1, prev + 1))}
-                className={`absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur flex items-center justify-center shadow-md transition-all duration-300 ${currentImageIndex === mockImages.length - 1 ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover:opacity-100 hover:bg-white text-[#1a1c1a]'}`}
+                onClick={() => setCurrentImageIndex(prev => Math.min(assetImages.length - 1, prev + 1))}
+                className={`absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 backdrop-blur flex items-center justify-center shadow-md transition-all duration-300 ${currentImageIndex === assetImages.length - 1 ? 'opacity-0 pointer-events-none' : 'opacity-0 group-hover:opacity-100 hover:bg-white text-[#1a1c1a]'}`}
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
 
               {/* Pagination Dots */}
               <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 z-10">
-                {mockImages.map((_, idx) => (
+                {assetImages.map((_, idx) => (
                   <button
                     key={idx}
                     onClick={() => setCurrentImageIndex(idx)}
@@ -205,7 +284,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                   {asset.status === 'Available' ? (
                     <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-100">
                       <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-2"></span>
-                      3 Units Available
+                      Available
                     </span>
                   ) : asset.status === 'Rented' ? (
                     <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#ffdfa0] text-[#5c4300] border border-[#ffe088]">
@@ -229,7 +308,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                 <span className="text-[10px] uppercase tracking-wider text-[#7f7663] font-bold mt-1">Daily Rate</span>
               </div>
               <div className="bg-white p-4 rounded-xl border border-[#efeeeb] shadow-sm flex flex-col items-center justify-center text-center">
-                <span className="text-2xl font-bold text-[#1a1c1a]">{asset.utilization}%</span>
+                <span className="text-2xl font-bold text-[#1a1c1a]">{calculatedUtilization}%</span>
                 <span className="text-[10px] uppercase tracking-wider text-[#7f7663] font-bold mt-1">Utilization</span>
               </div>
               <div className="bg-white p-4 rounded-xl border border-[#efeeeb] shadow-sm flex flex-col items-center justify-center text-center">
@@ -291,7 +370,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                   <section data-purpose="maintenance-history" className="space-y-4">
                     <h3 className="text-lg font-bold text-[#1a1c1a]">Maintenance Logs</h3>
                     <div className="relative border-l-2 border-[#efeeeb] ml-4 pl-6 space-y-6">
-                      {logs.map(log => (
+                      {maintenanceLogs.map((log: any) => (
                         <div key={log.id} className="relative group">
                           {/* Bullet indicator */}
                           <div className="absolute -left-7.75 top-1 bg-[#faf9f6] rounded-full p-1 border-2 border-white text-green-600">
@@ -317,7 +396,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                             <p className="text-xs text-[#5f5e5e] leading-relaxed">{log.description}</p>
                             <p className="text-xs text-[#4d4635] pt-1">
                               Technician: <strong className="text-[#1a1c1a] font-semibold">{log.technician}</strong> • Cost:{' '}
-                              <strong className="text-[#1a1c1a] font-semibold">₹{log.cost.toFixed(2)}</strong>
+                              <strong className="text-[#1a1c1a] font-semibold">₹{Number(log.cost).toFixed(2)}</strong>
                             </p>
                           </div>
                         </div>
@@ -345,31 +424,37 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                   </div>
 
                   <div className="bg-white p-6 rounded-2xl border border-[#efeeeb] space-y-4 shadow-sm text-sm text-[#4d4635]">
-                    <h3 className="font-semibold text-base text-[#1a1c1a] border-b border-[#efeeeb] pb-2">Inventory Status</h3>
-                    <p className="text-xs text-[#5f5e5e]">Real-time tracking of individual units across all locations and statuses.</p>
+                    <h3 className="font-semibold text-base text-[#1a1c1a] border-b border-[#efeeeb] pb-2">Current Status</h3>
+                    <p className="text-xs text-[#5f5e5e]">Real-time tracking status for this specific unit.</p>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                      <div className="p-3 bg-[#f8fdf8] rounded-lg border border-[#e2f0e3] flex flex-col items-center justify-center text-center transition-transform hover:scale-[1.02] cursor-default">
-                        <span className="block text-[11px] uppercase tracking-wider text-[#2e6b34] font-semibold mb-1">Available</span>
-                        <strong className="text-2xl text-[#1a4a20]">12</strong>
-                      </div>
-                      <div className="p-3 bg-[#fffbf2] rounded-lg border border-[#f3ead3] flex flex-col items-center justify-center text-center transition-transform hover:scale-[1.02] cursor-default">
-                        <span className="block text-[11px] uppercase tracking-wider text-[#7a5910] font-semibold mb-1">Rented</span>
-                        <strong className="text-2xl text-[#5c4007]">5</strong>
-                      </div>
-                      <div className="p-3 bg-[#f2f7ff] rounded-lg border border-[#d6e3f8] flex flex-col items-center justify-center text-center transition-transform hover:scale-[1.02] cursor-default">
-                        <span className="block text-[11px] uppercase tracking-wider text-[#225091] font-semibold mb-1">Cleaning</span>
-                        <strong className="text-2xl text-[#133566]">2</strong>
-                      </div>
-                      <div className="p-3 bg-[#fff5f5] rounded-lg border border-[#fbe0e0] flex flex-col items-center justify-center text-center transition-transform hover:scale-[1.02] cursor-default">
-                        <span className="block text-[11px] uppercase tracking-wider text-[#912f2f] font-semibold mb-1">Maintenance</span>
-                        <strong className="text-2xl text-[#6b1e1e]">1</strong>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 pt-4 border-t border-[#efeeeb] flex justify-between items-center">
-                      <span className="text-sm font-medium text-[#4d4635]">Total Units Owned</span>
-                      <strong className="text-lg text-[#1a1c1a]">20</strong>
+                    <div className="pt-2">
+                       {asset.status === 'Available' && (
+                         <div className="p-4 bg-[#f8fdf8] rounded-xl border border-[#e2f0e3] flex items-center gap-4">
+                           <CheckCircle className="w-8 h-8 text-[#2e6b34]" />
+                           <div>
+                             <strong className="text-lg text-[#1a4a20] block">Available</strong>
+                             <span className="text-[#2e6b34] text-xs">Ready for immediate rental booking.</span>
+                           </div>
+                         </div>
+                       )}
+                       {asset.status === 'Rented' && (
+                         <div className="p-4 bg-[#fffbf2] rounded-xl border border-[#f3ead3] flex items-center gap-4">
+                           <Clock className="w-8 h-8 text-[#7a5910]" />
+                           <div>
+                             <strong className="text-lg text-[#5c4007] block">Rented</strong>
+                             <span className="text-[#7a5910] text-xs">Currently in use by a customer.</span>
+                           </div>
+                         </div>
+                       )}
+                       {asset.status === 'Maintenance' && (
+                         <div className="p-4 bg-[#fff5f5] rounded-xl border border-[#fbe0e0] flex items-center gap-4">
+                           <Wrench className="w-8 h-8 text-[#912f2f]" />
+                           <div>
+                             <strong className="text-lg text-[#6b1e1e] block">In Maintenance</strong>
+                             <span className="text-[#912f2f] text-xs">Unit is undergoing scheduled service or repairs.</span>
+                           </div>
+                         </div>
+                       )}
                     </div>
                   </div>
                 </div>
@@ -378,10 +463,12 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
               {activeTab === 'Calendar' && (
                 <div className="bg-white p-6 rounded-2xl border border-[#efeeeb] space-y-6 shadow-sm">
                   <div className="flex justify-between items-center border-b border-[#efeeeb] pb-4">
-                    <h3 className="font-bold text-lg text-[#1a1c1a]">October 2024</h3>
+                    <h3 className="font-bold text-lg text-[#1a1c1a]">
+                      {calendarDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
+                    </h3>
                     <div className="flex gap-2">
-                      <button className="p-1.5 rounded hover:bg-[#f4f3f1] text-[#5f5e5e] transition-colors cursor-pointer"><ChevronLeft className="w-5 h-5" /></button>
-                      <button className="p-1.5 rounded hover:bg-[#f4f3f1] text-[#5f5e5e] transition-colors cursor-pointer"><ChevronRight className="w-5 h-5" /></button>
+                      <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))} className="p-1.5 rounded hover:bg-[#f4f3f1] text-[#5f5e5e] transition-colors cursor-pointer"><ChevronLeft className="w-5 h-5" /></button>
+                      <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))} className="p-1.5 rounded hover:bg-[#f4f3f1] text-[#5f5e5e] transition-colors cursor-pointer"><ChevronRight className="w-5 h-5" /></button>
                     </div>
                   </div>
                   
@@ -402,26 +489,29 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                     </div>
                     <div className="grid grid-cols-7 gap-1.5">
                       {/* Empty days for start of month */}
-                      <div className="aspect-square"></div>
-                      <div className="aspect-square"></div>
-                      {Array.from({ length: 31 }, (_, i) => i + 1).map(date => {
+                      {Array.from({ length: new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1).getDay() }).map((_, i) => (
+                        <div key={`empty-${i}`} className="aspect-square"></div>
+                      ))}
+                      
+                      {Array.from({ length: new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 0).getDate() }, (_, i) => i + 1).map(date => {
                         let statusClass = "bg-white hover:border-[#d0c5af] border border-[#efeeeb] text-[#1a1c1a]";
                         let tooltip = "Available";
-                        const isUnavailable = (date >= 12 && date <= 15) || (date === 16) || (date >= 23 && date <= 24) || (date < 10);
                         
-                        // Mocking some booked dates
-                        if (date >= 12 && date <= 15) {
-                          statusClass = "bg-[#fffbf2] border-[#f3ead3] text-[#7a5910] font-bold";
-                          tooltip = "Rented (Checkout #9021)";
-                        } else if (date === 16) {
-                          statusClass = "bg-[#f2f7ff] border-[#d6e3f8] text-[#225091] font-bold";
-                          tooltip = "Scheduled Cleaning";
-                        } else if (date >= 23 && date <= 24) {
-                          statusClass = "bg-[#fff5f5] border-[#fbe0e0] text-[#912f2f] font-bold";
-                          tooltip = "Maintenance (Laser Alignment)";
-                        } else if (date < 10) {
-                          statusClass = "bg-[#fcfbf9] border-[#efeeeb] text-[#c5c1b7] pointer-events-none";
-                          tooltip = "Past Date";
+                        const status = getDateStatus(date);
+                        const isUnavailable = status !== 'Available';
+                        
+                        if (status === 'Rented') {
+                           statusClass = "bg-[#fffbf2] border-[#f3ead3] text-[#7a5910] font-bold";
+                           tooltip = "Rented";
+                        } else if (status === 'Cleaning') {
+                           statusClass = "bg-[#f2f7ff] border-[#d6e3f8] text-[#225091] font-bold";
+                           tooltip = "Scheduled Cleaning";
+                        } else if (status === 'Maintenance') {
+                           statusClass = "bg-[#fff5f5] border-[#fbe0e0] text-[#912f2f] font-bold";
+                           tooltip = "Maintenance";
+                        } else if (status === 'Past') {
+                           statusClass = "bg-[#fcfbf9] border-[#efeeeb] text-[#c5c1b7] pointer-events-none";
+                           tooltip = "Past Date";
                         }
                         
                         const isSelected = selectedDates.includes(date);
@@ -458,7 +548,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                         </div>
                         <button 
                           onClick={() => {
-                            onBookNow(asset.id);
+                            navigate(`/bookings?openWizard=true&prefillAssetId=${asset.id}`);
                             setSelectedDates([]);
                           }}
                           className="bg-[#1a1c1a] hover:bg-black text-white px-6 py-2.5 rounded-full font-bold text-sm shadow-sm transition-all active:scale-95 cursor-pointer"
@@ -475,20 +565,21 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
                 <div className="bg-white p-6 rounded-2xl border border-[#efeeeb] space-y-4 shadow-sm text-sm">
                   <h3 className="font-bold text-[#1a1c1a] border-b border-[#efeeeb] pb-2">Rental Cycle History</h3>
                   <ul className="space-y-4">
-                    <li className="flex justify-between items-center text-xs">
-                      <div>
-                        <span className="font-semibold text-[#1a1c1a] block">Checkout #9021 by Marcus Chen</span>
-                        <span className="text-[#5f5e5e]">Oct 15, 2024 - Oct 22, 2024</span>
-                      </div>
-                      <strong className="text-green-700">Completed</strong>
-                    </li>
-                    <li className="flex justify-between items-center text-xs">
-                      <div>
-                        <span className="font-semibold text-[#1a1c1a] block">Checkout #8911 by Elena Vance</span>
-                        <span className="text-[#5f5e5e]">Aug 12, 2024 - Aug 19, 2024</span>
-                      </div>
-                      <strong className="text-[#735c00]">Pre-Approved</strong>
-                    </li>
+                    {assetBookings.length === 0 ? (
+                      <li className="text-gray-500 py-4 text-center">No bookings found for this asset.</li>
+                    ) : (
+                      assetBookings.sort((a: any, b: any) => new Date(b.rawStartDate).getTime() - new Date(a.rawStartDate).getTime()).map((b: any) => (
+                        <li key={b.id} className="flex justify-between items-center text-xs">
+                          <div>
+                            <span className="font-semibold text-[#1a1c1a] block">Booking {b.id.split('-')[0]} by {b.customerName}</span>
+                            <span className="text-[#5f5e5e]">{b.startDate} - {b.endDate}</span>
+                          </div>
+                          <strong className={b.status === 'Completed' ? 'text-green-700' : (b.status === 'Cancelled' ? 'text-red-700' : 'text-[#735c00]')}>
+                            {b.status}
+                          </strong>
+                        </li>
+                      ))
+                    )}
                   </ul>
                 </div>
               )}
@@ -500,7 +591,7 @@ export default function AssetDetails({ assetId, assets, onBack, onBookNow }: Ass
       {/* Bottom Actions Fixed Footer */}
       <footer className="fixed bottom-14 md:bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md p-4 flex gap-4 items-center border-t border-[#efeeeb] z-40 shadow-lg rounded-t-2xl">
         <button
-          onClick={() => onBookNow(asset.id)}
+          onClick={() => navigate(`/bookings?openWizard=true&prefillAssetId=${asset.id}`)}
           className="flex-1 bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 text-sm cursor-pointer"
         >
           <CalendarIcon className="w-4.5 h-4.5" />
