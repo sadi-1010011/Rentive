@@ -7,17 +7,18 @@ import React, { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from './lib/supabase';
 import {
-  LayoutDashboard,
   Package,
   FolderTree,
   CalendarCheck2,
+  CalendarDays,
   BarChart3,
   KeyRound,
-  Compass,
   Bell,
   LayoutGridIcon,
   User
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import api from './lib/api';
 
 import Splash from './components/Splash';
 import Auth from './components/Auth';
@@ -32,6 +33,8 @@ import Profile from './components/Profile';
 import Notifications from './components/Notifications';
 import CalendarView from './components/CalendarView';
 import { useAppStore } from './store/useAppStore';
+import { ToastContainer } from './components/ui';
+import { useToastStore } from './hooks/useToast';
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
@@ -40,6 +43,16 @@ export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, setUser } = useAppStore();
+  const { toasts, dismissToast } = useToastStore();
+
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['notifications', 'unreadCount'],
+    queryFn: async () => {
+      const { data } = await api.get('/notifications');
+      return Array.isArray(data) ? data.filter((n: any) => !n.is_read).length : 0;
+    },
+    enabled: Boolean(isAuthenticated && user?.hasCompletedOnboarding),
+  });
 
   useEffect(() => {
     const loadProfile = async (session: any) => {
@@ -69,7 +82,9 @@ export default function App() {
         if (profile?.preferences) {
           try {
             prefs = typeof profile.preferences === 'string' ? JSON.parse(profile.preferences) : profile.preferences;
-          } catch (e) {}
+          } catch (e) {
+            console.warn('Failed to parse profile preferences:', e);
+          }
         }
 
         setUser({
@@ -151,6 +166,12 @@ export default function App() {
     { id: 'analytics', path: '/analytics', label: 'Analytics', icon: BarChart3 },
   ];
 
+  const secondaryMenuItems = [
+    { id: 'categories', path: '/categories', label: 'Categories', icon: FolderTree },
+    { id: 'calendar', path: '/calendar', label: 'Calendar', icon: CalendarDays },
+    { id: 'notifications', path: '/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+  ];
+
   const currentPath = location.pathname;
   const getIsActive = (path: string) => {
     if (path === '/' && currentPath === '/') return true;
@@ -199,6 +220,32 @@ export default function App() {
                 </button>
               );
             })}
+            <div className="pt-4 mt-4 border-t border-[#efeeeb] space-y-1">
+              {secondaryMenuItems.map(item => {
+                const Icon = item.icon;
+                const isActive = getIsActive(item.path);
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => navigate(item.path)}
+                    className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold tracking-wide transition-all duration-150 cursor-pointer ${isActive
+                      ? 'bg-white text-[#735c00] shadow-sm border border-[#efeeeb]'
+                      : 'text-[#4d4635] hover:bg-white/50 hover:text-[#1a1c1a]'
+                      }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-[#d4af37]' : 'text-[#7f7663]'}`} />
+                      <span>{item.label}</span>
+                    </div>
+                    {item.badge ? (
+                      <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-red-600 text-white">{item.badge}</span>
+                    ) : isActive ? (
+                      <span className="w-1.5 h-1.5 bg-[#d4af37] rounded-full" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </nav>
         </div>
 
@@ -222,7 +269,7 @@ export default function App() {
       </aside>
 
       {/* Main Content Area Container */}
-      <main className="flex-1 min-h-screen px-4 py-6 md:p-8 max-w-6xl mx-auto w-full">
+      <main className="flex-1 min-h-screen px-4 py-5 md:p-8 pb-24 md:pb-8 max-w-6xl mx-auto w-full">
 
         {/* Mobile Header Title */}
         <div className="md:hidden flex justify-between items-center pb-4 mb-6 border-b border-[#efeeeb]">
@@ -244,7 +291,9 @@ export default function App() {
             className="w-10 h-10 flex items-center justify-center rounded-full bg-[#efeeeb] hover:bg-[#e9e8e5] text-[#735c00] transition-all relative"
           >
             <Bell className="w-5 h-5" />
-            <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-red-600 rounded-full border-2 border-white" />
+            {unreadCount > 0 && (
+              <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-red-600 rounded-full border-2 border-white" />
+            )}
           </button>
         </div>
 
@@ -286,6 +335,8 @@ export default function App() {
           );
         })}
       </nav>
+      {/* Global Toast Notifications */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

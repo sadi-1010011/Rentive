@@ -1,6 +1,6 @@
 /**
- * Input — form input component wrapping react-hook-form register().
- * Supports text, email, tel, number, select, and textarea.
+ * Input — form input component supporting both react-hook-form register() and controlled props.
+ * Supports text, email, tel, number, password, date, select, and textarea.
  */
 
 import React from 'react';
@@ -10,48 +10,83 @@ import { cn } from '@/lib/utils';
 interface InputProps {
   label: string;
   type?: 'text' | 'email' | 'tel' | 'number' | 'password' | 'date';
+  name?: string;
+  value?: string | number;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   placeholder?: string;
   error?: FieldError;
   required?: boolean;
   registration?: UseFormRegisterReturn;
   className?: string;
+  inputClassName?: string;
   disabled?: boolean;
+  min?: string | number;
+  max?: string | number;
+  step?: string | number;
+  icon?: React.ReactNode;
 }
 
 export function Input({
   label,
   type = 'text',
+  name,
+  value,
+  onChange,
   placeholder,
   error,
   required = false,
   registration,
   className,
+  inputClassName,
   disabled = false,
+  min,
+  max,
+  step,
+  icon,
 }: InputProps) {
   const inputId = `input-${label.toLowerCase().replace(/\s+/g, '-')}`;
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={inputId} className="block text-xs font-semibold text-[#4d4635] tracking-wide">
+      <label
+        htmlFor={inputId}
+        className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-0.5"
+      >
         {label}
         {required && <span className="ml-0.5 text-[#ba1a1a]" aria-hidden="true">*</span>}
       </label>
-      <input
-        id={inputId}
-        type={type}
-        placeholder={placeholder}
-        disabled={disabled}
-        aria-required={required}
-        aria-invalid={!!error}
-        aria-describedby={error ? `${inputId}-error` : undefined}
-        className={cn(
-          'w-full px-4 py-2.5 rounded-xl bg-[#f4f3f1] border text-sm text-[#1a1c1a] placeholder-[#999] transition-colors',
-          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37]',
-          error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
-          disabled && 'opacity-50 cursor-not-allowed',
+      <div className="relative">
+        {icon && (
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#a39d91]">
+            {icon}
+          </div>
         )}
-        {...registration}
-      />
+        <input
+          id={inputId}
+          name={name}
+          type={type}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          disabled={disabled}
+          required={required}
+          min={min}
+          max={max}
+          step={step}
+          aria-required={required}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          className={cn(
+            'w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border text-sm font-medium text-[#1a1c1a] placeholder-[#a39d91] transition-all',
+            'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] focus:bg-white',
+            Boolean(icon) && 'pl-11',
+            error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
+            disabled && 'opacity-50 cursor-not-allowed bg-[#f4f3f1]',
+            inputClassName,
+          )}
+          {...registration}
+        />
+      </div>
       {error && (
         <p id={`${inputId}-error`} className="text-xs text-[#ba1a1a] mt-1" role="alert">
           {error.message}
@@ -63,6 +98,9 @@ export function Input({
 
 interface SelectInputProps {
   label: string;
+  name?: string;
+  value?: string;
+  onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
   options: Array<{ value: string; label: string }>;
   error?: FieldError;
   required?: boolean;
@@ -74,6 +112,9 @@ interface SelectInputProps {
 
 export function SelectInput({
   label,
+  name,
+  value,
+  onChange,
   options,
   error,
   required = false,
@@ -86,20 +127,27 @@ export function SelectInput({
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={inputId} className="block text-xs font-semibold text-[#4d4635] tracking-wide">
+      <label
+        htmlFor={inputId}
+        className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-0.5"
+      >
         {label}
         {required && <span className="ml-0.5 text-[#ba1a1a]" aria-hidden="true">*</span>}
       </label>
       <select
         id={inputId}
+        name={name}
+        value={value}
+        onChange={onChange}
         disabled={disabled}
+        required={required}
         aria-required={required}
         aria-invalid={!!error}
         className={cn(
-          'w-full px-4 py-2.5 rounded-xl bg-[#f4f3f1] border text-sm text-[#1a1c1a] transition-colors',
-          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37]',
+          'w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border text-sm font-medium text-[#1a1c1a] transition-all',
+          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] focus:bg-white',
           error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
-          disabled && 'opacity-50 cursor-not-allowed',
+          disabled && 'opacity-50 cursor-not-allowed bg-[#f4f3f1]',
         )}
         {...registration}
       >
@@ -125,6 +173,9 @@ export function SelectInput({
 
 interface TextareaProps {
   label: string;
+  name?: string;
+  value?: string;
+  onChange?: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
   placeholder?: string;
   error?: FieldError;
   required?: boolean;
@@ -136,6 +187,9 @@ interface TextareaProps {
 
 export function Textarea({
   label,
+  name,
+  value,
+  onChange,
   placeholder,
   error,
   required = false,
@@ -148,22 +202,29 @@ export function Textarea({
 
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={inputId} className="block text-xs font-semibold text-[#4d4635] tracking-wide">
+      <label
+        htmlFor={inputId}
+        className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-0.5"
+      >
         {label}
         {required && <span className="ml-0.5 text-[#ba1a1a]" aria-hidden="true">*</span>}
       </label>
       <textarea
         id={inputId}
+        name={name}
+        value={value}
+        onChange={onChange}
         placeholder={placeholder}
         rows={rows}
         disabled={disabled}
+        required={required}
         aria-required={required}
         aria-invalid={!!error}
         className={cn(
-          'w-full px-4 py-2.5 rounded-xl bg-[#f4f3f1] border text-sm text-[#1a1c1a] placeholder-[#999] transition-colors resize-none',
-          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37]',
+          'w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border text-sm font-medium text-[#1a1c1a] placeholder-[#a39d91] transition-all resize-none',
+          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] focus:bg-white',
           error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
-          disabled && 'opacity-50 cursor-not-allowed',
+          disabled && 'opacity-50 cursor-not-allowed bg-[#f4f3f1]',
         )}
         {...registration}
       />

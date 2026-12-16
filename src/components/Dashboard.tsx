@@ -4,9 +4,9 @@
  */
 
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
+import { PageHeader, Modal, StatusBadge, Button } from '@/components/ui';
 import { 
   TrendingUp, 
   Plus, 
@@ -26,7 +26,7 @@ import {
   Shield,
   X
 } from 'lucide-react';
-import type { Booking, Asset } from '@/types';
+import type { Asset } from '@/types';
 
 type RevenuePeriod = 'today' | 'week' | 'month' | 'year';
 
@@ -45,6 +45,14 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAppStore();
   const queryClient = useQueryClient();
+
+  const { data: unreadCount = 0 } = useQuery({
+    queryKey: ['notifications', 'unreadCount'],
+    queryFn: async () => {
+      const { data } = await api.get('/notifications');
+      return Array.isArray(data) ? data.filter((n: any) => !n.is_read).length : 0;
+    },
+  });
 
   const { data: assets = [] } = useQuery<Asset[]>({
     queryKey: ['assets'],
@@ -87,9 +95,17 @@ export default function Dashboard() {
       status: b.status,
       details: b.notes || '',
       total: b.total_amount || 0,
+      subtotal: b.subtotal,
+      discount: b.discount || 0,
       advancePaid: b.advance_paid || 0,
-      deliveryType: 'Pickup', // Default
-      insuranceType: 'None',
+      securityDeposit: b.security_deposit || 0,
+      deliveryType: b.delivery_type || 'Pickup',
+      insuranceType: b.insurance_type || 'None',
+      rentedAssets: b.booking_assets?.map((ba: any) => ({
+        id: ba.assets?.id,
+        name: ba.assets?.name,
+        rate: ba.assets?.daily_rate,
+      })) || [],
     }))
   });
 
@@ -154,7 +170,8 @@ export default function Dashboard() {
       else if (createdTime >= twoYearsAgo) data.year.prev += realizedRevenue;
     });
 
-    const formatINR = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+    const currencyCode = user?.currency || 'INR';
+    const formatMoney = (val: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: currencyCode, maximumFractionDigits: 0 }).format(val);
 
     const calculateGrowth = (curr: number, prev: number) => {
       if (prev === 0) return { growth: '+100%', positive: true };
@@ -166,12 +183,12 @@ export default function Dashboard() {
     };
 
     return {
-      today: { amount: formatINR(data.today.curr), ...calculateGrowth(data.today.curr, data.today.prev) },
-      week: { amount: formatINR(data.week.curr), ...calculateGrowth(data.week.curr, data.week.prev) },
-      month: { amount: formatINR(data.month.curr), ...calculateGrowth(data.month.curr, data.month.prev) },
-      year: { amount: formatINR(data.year.curr), ...calculateGrowth(data.year.curr, data.year.prev) },
+      today: { amount: formatMoney(data.today.curr), ...calculateGrowth(data.today.curr, data.today.prev) },
+      week: { amount: formatMoney(data.week.curr), ...calculateGrowth(data.week.curr, data.week.prev) },
+      month: { amount: formatMoney(data.month.curr), ...calculateGrowth(data.month.curr, data.month.prev) },
+      year: { amount: formatMoney(data.year.curr), ...calculateGrowth(data.year.curr, data.year.prev) },
     } as Record<RevenuePeriod, { amount: string; growth: string; positive: boolean }>;
-  }, [bookings]);
+  }, [bookings, user?.currency]);
 
   // Dynamic Agenda Generation
   const dynamicAgendaItems = React.useMemo(() => {
@@ -324,34 +341,34 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-      <div className="space-y-8 animate-fadeIn pb-24 md:pb-6">
-      {/* Header */}
-      <div className="justify-between items-end hidden md:flex">
-        <div>
-          <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">
-            Welcome, {user?.name || 'User'}
-          </h1>
-          <p className="text-xs md:text-base text-[#4d4635] mt-1">
-            Here's what's happening with your assets today.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={() => navigate('/inventory')}
-            className="w-10 h-10 hidden md:flex items-center justify-center rounded-full bg-[#efeeeb] hover:bg-[#e9e8e5] text-[#1a1c1a] transition-all"
-            title="Search Inventory"
-          >
-            <Search className="w-5 h-5" />
-          </button>
-          <button 
-              onClick={() => navigate('/notifications')}
-              className="w-9 h-9 items-center hidden md:flex justify-center rounded-full bg-white hover:bg-[#f4f3f1] border border-[#efeeeb] text-[#735c00] transition-all relative cursor-pointer shadow-sm"
+      <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        title={`Welcome, ${user?.name || 'User'}`}
+        subtitle="Here's what's happening with your assets today."
+        hideTitleOnMobile
+        className="hidden md:flex"
+        actions={
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => navigate('/inventory')}
+              className="w-10 h-10 flex items-center justify-center rounded-xl bg-white border border-[#efeeeb] hover:bg-[#f4f3f1] text-[#1a1c1a] transition-all cursor-pointer shadow-sm"
+              title="Search Inventory"
             >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-600 rounded-full border border-white" />
+              <Search className="w-4.5 h-4.5" />
             </button>
-        </div>
-      </div>
+            <button
+              onClick={() => navigate('/notifications')}
+              className="w-10 h-10 hidden md:flex items-center justify-center rounded-xl bg-white hover:bg-[#f4f3f1] border border-[#efeeeb] text-[#735c00] transition-all relative cursor-pointer shadow-sm"
+              title="Notifications"
+            >
+              <Bell className="w-4.5 h-4.5" />
+              {unreadCount > 0 && (
+                <span className="absolute top-2 right-2 w-2 h-2 bg-red-600 rounded-full border border-white" />
+              )}
+            </button>
+          </div>
+        }
+      />
 
       {/* Metrics Bento Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -624,237 +641,210 @@ export default function Dashboard() {
       </div>
 
       {/* Interactive QR Scanner Modal */}
-      {showQRScanner && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slideUp">
-            <div className="p-6 border-b border-[#efeeeb] flex justify-between items-center bg-[#faf9f6]">
-              <h3 className="text-lg font-bold text-[#735c00] flex items-center gap-2">
-                <QrCode className="w-5 h-5" /> QR Code Scanner Simulator
-              </h3>
-              <button 
+      <Modal
+        isOpen={showQRScanner}
+        onClose={() => { setShowQRScanner(false); setScannedResult(null); }}
+        title="QR Code Scanner Simulator"
+        size="md"
+      >
+        <div className="space-y-6">
+          <div className="border-4 border-dashed border-[#d0c5af] p-8 rounded-xl bg-[#faf9f6] flex flex-col items-center justify-center text-center relative overflow-hidden min-h-40">
+            <QrCode className="w-16 h-16 text-[#735c00]/60 mb-2 animate-pulse" />
+            <p className="text-xs text-[#7f7663] font-medium">Position asset code inside framework</p>
+            <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-[#735c00]" />
+            <div className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-[#735c00]" />
+            <div className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-[#735c00]" />
+            <div className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-[#735c00]" />
+          </div>
+
+          <form onSubmit={handleQRScanSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663]">
+                Simulate scan by entering Asset SKU / ID:
+              </label>
+              <input
+                name="sku"
+                required
+                placeholder="e.g. CAM-7829 or CAM-A74-001"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border border-[#efeeeb] focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] outline-none text-sm transition-all"
+              />
+            </div>
+            {scannedResult && (
+              <div className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
+                scannedResult.startsWith('Found') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+              }`}>
+                {scannedResult.startsWith('Found') ? <CheckCircle2 className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                {scannedResult}
+              </div>
+            )}
+            <div className="flex gap-2 justify-end pt-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => { setShowQRScanner(false); setScannedResult(null); }}
-                className="text-gray-400 hover:text-[#1a1c1a] text-2xl font-light"
               >
-                &times;
-              </button>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Simulate Scan
+              </Button>
             </div>
-            <div className="p-6 space-y-6">
-              <div className="border-4 border-dashed border-[#d0c5af] p-8 rounded-xl bg-gray-50 flex flex-col items-center justify-center text-center relative overflow-hidden min-h-40">
-                <QrCode className="w-16 h-16 text-[#735c00]/60 mb-2 animate-pulse" />
-                <p className="text-xs text-[#7f7663] font-medium">Position asset code inside framework</p>
-                <div className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-[#735c00]" />
-                <div className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-[#735c00]" />
-                <div className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-[#735c00]" />
-                <div className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-[#735c00]" />
-              </div>
+          </form>
+        </div>
+      </Modal>
 
-              <form onSubmit={handleQRScanSubmit} className="space-y-4">
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-[#4d4635] uppercase">
-                    Simulate scan by entering Asset SKU / ID:
-                  </label>
-                  <input
-                    name="sku"
-                    required
-                    placeholder="e.g. CAM-7829 or CAM-A74-001"
-                    className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-2 focus:ring-[#735c00]/20 focus:border-[#735c00] outline-none text-sm transition-all"
-                  />
+      {/* Booking Details Modal */}
+      <Modal
+        isOpen={Boolean(viewingBooking)}
+        onClose={() => setViewingBooking(null)}
+        title="Booking Details"
+        subtitle={viewingBooking?.id}
+        size="lg"
+        footer={
+          <Button variant="secondary" onClick={() => setViewingBooking(null)}>
+            Close
+          </Button>
+        }
+      >
+        {viewingBooking && (
+          <div className="space-y-6">
+            {/* Customer Info */}
+            <div className="flex items-center gap-4 bg-[#faf9f6] p-4 rounded-2xl border border-[#efeeeb]">
+              {viewingBooking.customerAvatar ? (
+                <img src={viewingBooking.customerAvatar} alt={viewingBooking.customerName} className="w-12 h-12 rounded-full object-cover shadow-sm" />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-[#d0c5af] flex items-center justify-center text-white font-bold text-lg">
+                  {viewingBooking.customerName.charAt(0)}
                 </div>
-                {scannedResult && (
-                  <div className={`p-3 rounded-lg text-xs font-semibold flex items-center gap-2 ${
-                    scannedResult.startsWith('Found') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
-                  }`}>
-                    {scannedResult.startsWith('Found') ? <CheckCircle2 className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
-                    {scannedResult}
-                  </div>
-                )}
-                <div className="flex gap-2 justify-end pt-2">
-                  <button 
-                    type="button"
-                    onClick={() => { setShowQRScanner(false); setScannedResult(null); }}
-                    className="px-4 py-2 border border-[#d0c5af] text-[#5f5e5e] text-xs font-semibold rounded-lg hover:bg-gray-50"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    type="submit"
-                    className="px-4 py-2 bg-[#735c00] hover:bg-[#5a4500] text-white text-xs font-semibold rounded-lg shadow-sm"
-                  >
-                    Simulate Scan
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-      {viewingBooking && createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden animate-slideUp">
-            <div className="p-6 border-b border-[#efeeeb] flex justify-between items-center bg-[#faf9f6]">
+              )}
               <div>
-                <h3 className="text-xl font-bold text-[#1a1c1a]">Booking Details</h3>
-                <span className="text-xs font-mono text-[#735c00]">{viewingBooking.id}</span>
+                <h4 className="font-bold text-[#1a1c1a]">{viewingBooking.customerName}</h4>
+                <p className="text-xs text-[#5f5e5e]">{viewingBooking.customerEmail}</p>
               </div>
-              <button
-                onClick={() => setViewingBooking(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#e9e8e5] text-gray-400 hover:text-[#1a1c1a] transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="ml-auto">
+                <StatusBadge status={viewingBooking.status} type="booking" />
+              </div>
             </div>
 
-            <div className="p-6 space-y-6">
-              {/* Customer Info */}
-              <div className="flex items-center gap-4 bg-[#faf9f6] p-4 rounded-2xl border border-[#efeeeb]">
-                {viewingBooking.customerAvatar ? (
-                  <img src={viewingBooking.customerAvatar} alt={viewingBooking.customerName} className="w-12 h-12 rounded-full object-cover shadow-sm" />
+            {/* Asset & Dates */}
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-2 block">
+                  {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 1 ? 'Assets Reserved' : 'Asset Reserved'}
+                </label>
+                {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 0 ? (
+                  <div className="space-y-1">
+                    {viewingBooking.rentedAssets.map((asset: any, idx: number) => (
+                      <div key={idx} className="flex justify-between items-center text-sm">
+                        <span className="font-semibold text-[#1a1c1a]">{asset.name}</span>
+                        <span className="text-[#5f5e5e] text-xs">₹{asset.rate}/day</span>
+                      </div>
+                    ))}
+                  </div>
                 ) : (
-                  <div className="w-12 h-12 rounded-full bg-[#d0c5af] flex items-center justify-center text-white font-bold text-lg">
-                    {viewingBooking.customerName.charAt(0)}
+                  <p className="font-semibold text-[#1a1c1a]">{viewingBooking.assetName}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 bg-[#fff8e7] p-4 rounded-xl border border-[#735c00]/20">
+                <div>
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-[#735c00] mb-1 block">Start Date</label>
+                  <div className="flex items-center gap-1.5 font-bold text-[#1a1c1a] text-sm">
+                    <CalendarDays className="w-4 h-4 text-[#735c00]" /> {viewingBooking.startDate}
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[10px] uppercase tracking-widest font-bold text-[#735c00] mb-1 block">End Date</label>
+                  <div className="flex items-center gap-1.5 font-bold text-[#1a1c1a] text-sm">
+                    <CalendarDays className="w-4 h-4 text-[#735c00]" /> {viewingBooking.endDate}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Extras */}
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div>
+                <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-1 block">Fulfillment</label>
+                <p className="font-semibold text-[#1a1c1a] flex items-center gap-2">
+                  {viewingBooking.deliveryType === 'Delivery' ? <Truck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
+                  {viewingBooking.deliveryType}
+                </p>
+              </div>
+              <div>
+                <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-1 block">Insurance</label>
+                <p className="font-semibold text-[#1a1c1a] flex items-center gap-2">
+                  <Shield className="w-4 h-4" /> {viewingBooking.insuranceType}
+                </p>
+              </div>
+            </div>
+
+            {/* Financials */}
+            <div className="bg-white rounded-xl p-5 border border-[#efeeeb] mt-2 shadow-sm">
+              <h4 className="text-xs uppercase tracking-widest font-bold text-[#735c00] mb-3 border-b border-[#efeeeb] pb-2">Payment Summary</h4>
+              <div className="space-y-2.5 text-sm">
+                {viewingBooking.subtotal !== undefined && (
+                  <div className="flex justify-between items-center text-[#5f5e5e]">
+                    <span>Rental Subtotal</span>
+                    <span>₹{viewingBooking.subtotal.toFixed(2)}</span>
                   </div>
                 )}
-                <div>
-                  <h4 className="font-bold text-[#1a1c1a]">{viewingBooking.customerName}</h4>
-                  <p className="text-xs text-[#5f5e5e]">{viewingBooking.customerEmail}</p>
-                </div>
-                <div className="ml-auto">
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${viewingBooking.status === 'Ready for Pickup' ? 'bg-[#fff8e7] text-[#735c00]' :
-                    viewingBooking.status === 'Overdue Payment' ? 'bg-[#ffdad6] text-[#93000a]' : 'bg-[#e8eeff] text-[#1a43e5]'
-                    }`}>
-                    {viewingBooking.status}
-                  </span>
-                </div>
-              </div>
-
-              {/* Asset & Dates */}
-              <div className="space-y-4">
-                <div>
-                  <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-2 block">
-                    {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 1 ? 'Assets Reserved' : 'Asset Reserved'}
-                  </label>
-                  {viewingBooking.rentedAssets && viewingBooking.rentedAssets.length > 0 ? (
-                    <div className="space-y-1">
-                      {viewingBooking.rentedAssets.map((asset: any, idx: number) => (
-                        <div key={idx} className="flex justify-between items-center text-sm">
-                          <span className="font-semibold text-[#1a1c1a]">{asset.name}</span>
-                          <span className="text-[#5f5e5e] text-xs">₹{asset.rate}/day</span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="font-semibold text-[#1a1c1a]">{viewingBooking.assetName}</p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 bg-[#fff8e7] p-4 rounded-xl border border-[#735c00]/20">
-                  <div>
-                    <label className="text-[10px] uppercase tracking-widest font-bold text-[#735c00] mb-1 block">Start Date</label>
-                    <div className="flex items-center gap-1.5 font-bold text-[#1a1c1a] text-sm">
-                      <CalendarDays className="w-4 h-4 text-[#735c00]" /> {viewingBooking.startDate}
-                    </div>
+                {viewingBooking.deliveryType === 'Delivery' && (
+                  <div className="flex justify-between items-center text-[#5f5e5e]">
+                    <span>Delivery Fee</span>
+                    <span>₹50.00</span>
                   </div>
-                  <div>
-                    <label className="text-[10px] uppercase tracking-widest font-bold text-[#735c00] mb-1 block">End Date</label>
-                    <div className="flex items-center gap-1.5 font-bold text-[#1a1c1a] text-sm">
-                      <CalendarDays className="w-4 h-4 text-[#735c00]" /> {viewingBooking.endDate}
-                    </div>
+                )}
+                {viewingBooking.insuranceType !== 'None' && (
+                  <div className="flex justify-between items-center text-[#5f5e5e]">
+                    <span>Insurance ({viewingBooking.insuranceType})</span>
+                    <span>₹{(() => {
+                      const s = new Date(viewingBooking.rawStartDate || viewingBooking.startDate).getTime();
+                      const e = new Date(viewingBooking.rawEndDate || viewingBooking.endDate).getTime();
+                      const days = (!isNaN(s) && !isNaN(e)) ? Math.max(1, Math.round((e - s) / 86400000) + 1) : 1;
+                      const count = viewingBooking.rentedAssets?.length || 1;
+                      return (viewingBooking.insuranceType === 'Premium' ? 25 * days * count : 10 * days * count).toFixed(2);
+                    })()}</span>
                   </div>
-                </div>
-              </div>
-
-              {/* Extras */}
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <div>
-                  <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-1 block">Fulfillment</label>
-                  <p className="font-semibold text-[#1a1c1a] flex items-center gap-2">
-                    {viewingBooking.deliveryType === 'Delivery' ? <Truck className="w-4 h-4" /> : <Store className="w-4 h-4" />}
-                    {viewingBooking.deliveryType}
-                  </p>
-                </div>
-                <div>
-                  <label className="text-xs uppercase tracking-widest font-bold text-gray-400 mb-1 block">Insurance</label>
-                  <p className="font-semibold text-[#1a1c1a] flex items-center gap-2">
-                    <Shield className="w-4 h-4" /> {viewingBooking.insuranceType}
-                  </p>
-                </div>
-              </div>
-
-              {/* Financials */}
-              <div className="bg-white rounded-xl p-5 border border-[#efeeeb] mt-2 shadow-sm">
-                <h4 className="text-xs uppercase tracking-widest font-bold text-[#735c00] mb-3 border-b border-[#efeeeb] pb-2">Payment Summary</h4>
-                <div className="space-y-2.5 text-sm">
-                  {viewingBooking.subtotal !== undefined && (
-                    <div className="flex justify-between items-center text-[#5f5e5e]">
-                      <span>Rental Subtotal</span>
-                      <span>₹{viewingBooking.subtotal.toFixed(2)}</span>
-                    </div>
-                  )}
-                  {viewingBooking.deliveryType === 'Delivery' && (
-                    <div className="flex justify-between items-center text-[#5f5e5e]">
-                      <span>Delivery Fee</span>
-                      <span>₹50.00</span>
-                    </div>
-                  )}
-                  {viewingBooking.insuranceType !== 'None' && (
-                    <div className="flex justify-between items-center text-[#5f5e5e]">
-                      <span>Insurance ({viewingBooking.insuranceType})</span>
-                      <span>₹{(() => {
-                        const days = Math.max(1, (parseInt(viewingBooking.endDate.split(' ')[1]) || 15) - (parseInt(viewingBooking.startDate.split(' ')[1]) || 12) + 1);
-                        return (viewingBooking.insuranceType === 'Premium' ? 25 * days : 0 * days).toFixed(2);
-                      })()}</span>
-                    </div>
-                  )}
-                  {(viewingBooking.discount || 0) > 0 && (
-                    <div className="flex justify-between items-center text-[#25D366] font-semibold">
-                      <span>Discount Applied</span>
-                      <span>-₹{viewingBooking.discount?.toFixed(2)}</span>
-                    </div>
-                  )}
-
-                  <div className="flex justify-between items-center font-bold text-[#1a1c1a] pt-2 border-t border-dashed border-[#d0c5af]">
-                    <span>Total Rent</span>
-                    <span className="text-lg text-[#735c00]">₹{viewingBooking.total.toFixed(2)}</span>
+                )}
+                {(viewingBooking.discount || 0) > 0 && (
+                  <div className="flex justify-between items-center text-[#25D366] font-semibold">
+                    <span>Discount Applied</span>
+                    <span>-₹{viewingBooking.discount?.toFixed(2)}</span>
                   </div>
+                )}
 
-                  {/* Upfront & Balance */}
-                  {(viewingBooking.advancePaid !== undefined || viewingBooking.securityDeposit !== undefined) && (
-                    <div className="pt-2 mt-2 space-y-2 border-t border-[#efeeeb]">
-                      {(viewingBooking.advancePaid || 0) > 0 && (
-                        <div className="flex justify-between items-center text-[#5f5e5e] text-xs">
-                          <span>Advance Paid Upfront</span>
-                          <span>-₹{viewingBooking.advancePaid?.toFixed(2)}</span>
-                        </div>
-                      )}
-                      {(viewingBooking.securityDeposit || 0) > 0 && (
-                        <div className="flex justify-between items-center text-[#5f5e5e] text-xs">
-                          <span>Refundable Security Deposit</span>
-                          <span>₹{viewingBooking.securityDeposit?.toFixed(2)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between items-center font-bold text-[#93000a] pt-2 border-t border-dashed border-[#d0c5af]">
-                        <span>Balance Rent Pending</span>
-                        <span>₹{Math.max(0, viewingBooking.total - (viewingBooking.advancePaid || 0)).toFixed(2)}</span>
+                <div className="flex justify-between items-center font-bold text-[#1a1c1a] pt-2 border-t border-dashed border-[#d0c5af]">
+                  <span>Total Rent</span>
+                  <span className="text-lg text-[#735c00]">₹{viewingBooking.total.toFixed(2)}</span>
+                </div>
+
+                {(viewingBooking.advancePaid !== undefined || viewingBooking.securityDeposit !== undefined) && (
+                  <div className="pt-2 mt-2 space-y-2 border-t border-[#efeeeb]">
+                    {(viewingBooking.advancePaid || 0) > 0 && (
+                      <div className="flex justify-between items-center text-[#5f5e5e] text-xs">
+                        <span>Advance Paid Upfront</span>
+                        <span>-₹{viewingBooking.advancePaid?.toFixed(2)}</span>
                       </div>
+                    )}
+                    {(viewingBooking.securityDeposit || 0) > 0 && (
+                      <div className="flex justify-between items-center text-[#5f5e5e] text-xs">
+                        <span>Refundable Security Deposit</span>
+                        <span>₹{viewingBooking.securityDeposit?.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center font-bold text-[#93000a] pt-2 border-t border-dashed border-[#d0c5af]">
+                      <span>Balance Rent Pending</span>
+                      <span>₹{Math.max(0, viewingBooking.total - (viewingBooking.advancePaid || 0)).toFixed(2)}</span>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            </div>
-
-            <div className="p-4 border-t border-[#efeeeb] bg-[#faf9f6] flex justify-end gap-3">
-              <button
-                onClick={() => setViewingBooking(null)}
-                className="px-6 py-2.5 rounded-lg border border-[#d0c5af] text-[#1a1c1a] font-bold text-sm hover:bg-[#efeeeb] transition-colors"
-              >
-                Close
-              </button>
             </div>
           </div>
-        </div>,
-        document.body
-      )}
+        )}
+      </Modal>
       </div>
       )}
     </>

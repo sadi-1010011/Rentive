@@ -6,6 +6,28 @@
   --font-display: "Space Grotesk", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
+  /* Design System Color Tokens */
+  --color-brand: #735c00;
+  --color-brand-hover: #5a4500;
+  --color-brand-accent: #d4af37;
+  --color-brand-tint: #fff8e7;
+
+  --color-bg: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f3f1;
+  --color-surface-subtle: #efeeeb;
+
+  --color-text-primary: #1a1c1a;
+  --color-text-secondary: #4d4635;
+  --color-text-muted: #7f7663;
+
+  --color-border: #efeeeb;
+  --color-border-strong: #d0c5af;
+
+  --color-success: #2e6b34;
+  --color-danger: #ba1a1a;
+  --color-warning: #7a5910;
+
   /* Animation keyframes and transition timings */
   --animate-fadeIn: fadeIn 0.4s ease-out forwards;
   --animate-slideUp: slideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;

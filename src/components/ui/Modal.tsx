@@ -3,6 +3,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -10,7 +11,9 @@ interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
+  subtitle?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   showCloseButton?: boolean;
   className?: string;
@@ -27,7 +30,9 @@ export function Modal({
   isOpen,
   onClose,
   title,
+  subtitle,
   children,
+  footer,
   size = 'md',
   showCloseButton = true,
   className,
@@ -66,7 +71,7 @@ export function Modal({
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-[fadeIn_200ms_ease-out]"
       role="dialog"
@@ -75,7 +80,7 @@ export function Modal({
     >
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -84,23 +89,28 @@ export function Modal({
       <div
         ref={dialogRef}
         className={cn(
-          'relative w-full bg-white rounded-2xl shadow-xl border border-[#efeeeb]',
+          'relative w-full bg-white rounded-2xl shadow-2xl border border-[#efeeeb]',
           'animate-[slideUp_250ms_ease-out]',
-          'max-h-[90vh] overflow-y-auto',
+          'max-h-[90vh] flex flex-col overflow-hidden',
           sizeStyles[size],
           className,
         )}
       >
         {/* Header */}
         {(title || showCloseButton) && (
-          <div className="flex items-center justify-between p-5 border-b border-[#efeeeb]">
-            {title && (
-              <h2 className="text-lg font-bold text-[#1a1c1a]">{title}</h2>
-            )}
+          <div className="flex items-center justify-between p-5 border-b border-[#efeeeb] bg-[#faf9f6] shrink-0">
+            <div>
+              {title && (
+                <h2 className="text-lg font-bold text-[#1a1c1a]">{title}</h2>
+              )}
+              {subtitle && (
+                <p className="text-xs font-mono text-[#735c00] mt-0.5">{subtitle}</p>
+              )}
+            </div>
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-lg hover:bg-[#f4f3f1] text-[#7f7663] transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl hover:bg-[#efeeeb] text-[#7f7663] transition-colors cursor-pointer"
                 aria-label="Close dialog"
               >
                 <X className="w-5 h-5" />
@@ -110,8 +120,16 @@ export function Modal({
         )}
 
         {/* Content */}
-        <div className="p-5">{children}</div>
+        <div className="p-5 md:p-6 overflow-y-auto flex-1">{children}</div>
+
+        {/* Footer */}
+        {footer && (
+          <div className="p-4 border-t border-[#efeeeb] bg-[#faf9f6] shrink-0 flex items-center justify-end gap-3">
+            {footer}
+          </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -8,6 +8,17 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
 
     const supabase = getAdminClient();
+    const timeframe = (req.query.timeframe as string) || '30d';
+
+    // Fetch tenant currency preference
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('currency')
+      .eq('id', tenantId)
+      .single();
+
+    const currencyMap: Record<string, string> = { INR: '₹', EUR: '€', GBP: '£', USD: '$' };
+    const currencySymbol = currencyMap[profile?.currency || 'INR'] || '₹';
     
     // 1. Fetch all bookings for the tenant
     const { data: bookings, error: bookingsError } = await supabase
@@ -25,43 +36,52 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
 
     if (assetsError) throw assetsError;
 
+    // Filter bookings by timeframe for period-scoped metrics
+    const nowDate = new Date();
+    let timeframeStart = new Date(nowDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+    if (timeframe === '7d') {
+      timeframeStart = new Date(nowDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (timeframe === 'ytd') {
+      timeframeStart = new Date(nowDate.getFullYear(), 0, 1);
+    }
+
+    const scopedBookings = bookings.filter(b => new Date(b.created_at) >= timeframeStart);
+
     // --- Process Data ---
 
-    // Revenue Data (last 6 months approx)
+    // Revenue Data (last 6 months keyed by YYYY-MM to avoid cross-year collisions)
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const revenueByMonth: Record<string, number> = {};
-    const currentMonth = new Date().getMonth();
-    
-    // Initialize last 6 months to 0
+    const revenueByMonth: Record<string, { label: string; value: number }> = {};
+
     for (let i = 5; i >= 0; i--) {
-      let m = currentMonth - i;
-      if (m < 0) m += 12;
-      revenueByMonth[monthNames[m]] = 0;
+      const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      revenueByMonth[key] = { label: monthNames[d.getMonth()], value: 0 };
     }
 
     bookings.forEach(b => {
       const d = new Date(b.created_at);
-      const monthStr = monthNames[d.getMonth()];
-      if (revenueByMonth[monthStr] !== undefined) {
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (revenueByMonth[key] !== undefined) {
          let realizedRevenue = 0;
          if (b.status === 'Completed' || b.status === 'Active') {
            realizedRevenue = b.total_amount || 0;
          } else if (b.status !== 'Cancelled') {
            realizedRevenue = b.advance_paid || 0;
          }
-         revenueByMonth[monthStr] += realizedRevenue;
+         revenueByMonth[key].value += realizedRevenue;
       }
     });
 
-    const revenueData = Object.keys(revenueByMonth).map(month => ({
-      month,
-      value: revenueByMonth[month]
+    const revenueData = Object.values(revenueByMonth).map(entry => ({
+      month: entry.label,
+      value: entry.value
     }));
 
-    const momRevenueData = Object.keys(revenueByMonth).map(month => ({
-      month,
-      revenue: revenueByMonth[month],
-      label: `${Math.round(revenueByMonth[month] / 1000)}K`
+    const momRevenueData = Object.values(revenueByMonth).map(entry => ({
+      month: entry.label,
+      revenue: entry.value,
+      label: `${Math.round(entry.value / 1000)}K`
     }));
 
     // Category Utilization
@@ -80,8 +100,8 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
       color: colors[idx % colors.length]
     })).sort((a, b) => b.percentage - a.percentage);
 
-    // Top Yielding Assets
-    const bookingIds = bookings.map(b => b.id);
+    // Top Yielding Assets (prorated across assets in multi-asset bookings)
+    const bookingIds = scopedBookings.map(b => b.id);
     let bookingAssets: any[] | null = [];
     if (bookingIds.length > 0) {
       const res = await supabase
@@ -90,6 +110,11 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
         .in('booking_id', bookingIds);
       bookingAssets = res.data;
     }
+
+    const bookingAssetCounts: Record<string, number> = {};
+    (bookingAssets || []).forEach(ba => {
+      bookingAssetCounts[ba.booking_id] = (bookingAssetCounts[ba.booking_id] || 0) + 1;
+    });
 
     const assetEarnings: Record<string, number> = {};
     (bookingAssets || []).forEach(ba => {
@@ -101,8 +126,9 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
        } else if (b.status !== 'Cancelled') {
          realizedRevenue = b.advance_paid || 0;
        }
+       const shareCount = bookingAssetCounts[ba.booking_id] || 1;
        if (!assetEarnings[ba.asset_id]) assetEarnings[ba.asset_id] = 0;
-       assetEarnings[ba.asset_id] += realizedRevenue;
+       assetEarnings[ba.asset_id] += realizedRevenue / shareCount;
     });
 
     const topYieldingAssetsData = assets
@@ -111,8 +137,8 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
         id: a.sku || a.id,
         image: a.image_url || '/placeholder.png',
         utilization: a.status === 'Rented' ? '100%' : '0%',
-        insurance: `Verified (₹${a.replacement_value || 0})`,
-        earnings: `₹${(assetEarnings[a.id] || 0).toLocaleString('en-IN')}`
+        insurance: `Verified (${currencySymbol}${a.replacement_value || 0})`,
+        earnings: `${currencySymbol}${Math.round(assetEarnings[a.id] || 0).toLocaleString('en-IN')}`
       }))
       .sort((a, b) => parseInt(b.earnings.replace(/[^0-9]/g, '')) - parseInt(a.earnings.replace(/[^0-9]/g, '')))
       .slice(0, 3);
@@ -121,7 +147,7 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     const paymentMethodsStats: Record<string, number> = {};
     let totalRealizedForMethods = 0;
     
-    bookings.forEach(b => {
+    scopedBookings.forEach(b => {
       let realizedRevenue = 0;
       if (b.status === 'Completed' || b.status === 'Active') {
         realizedRevenue = b.total_amount || 0;
@@ -144,13 +170,17 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
       return {
         method: method,
         percentage,
-        amount: `₹${amount.toLocaleString('en-IN')}`,
+        amount: `${currencySymbol}${amount.toLocaleString('en-IN')}`,
         color: paymentColors[idx % paymentColors.length]
       };
     }).sort((a, b) => b.percentage - a.percentage);
 
     // Summary Stats
-    const totalProfit = Object.values(revenueByMonth).reduce((acc, curr) => acc + curr, 0);
+    const totalProfit = scopedBookings.reduce((acc, b) => {
+      if (b.status === 'Completed' || b.status === 'Active') return acc + (b.total_amount || 0);
+      if (b.status !== 'Cancelled') return acc + (b.advance_paid || 0);
+      return acc;
+    }, 0);
     
     let totalAssetsCount = 0;
     let rentedAssetsCount = 0;
@@ -164,10 +194,10 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     
     let totalRentalDays = 0;
     let totalBookings = 0;
-    bookings.forEach(b => {
+    scopedBookings.forEach(b => {
       if (b.start_date && b.end_date) {
          const diff = new Date(b.end_date).getTime() - new Date(b.start_date).getTime();
-         totalRentalDays += diff / (1000 * 3600 * 24);
+         totalRentalDays += Math.max(1, diff / (1000 * 3600 * 24));
          totalBookings++;
       }
     });
@@ -190,7 +220,7 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     });
 
     // MoM Avg Growth
-    const revenueValues = Object.values(revenueByMonth);
+    const revenueValues = Object.values(revenueByMonth).map(e => e.value);
     let totalGrowthPct = 0;
     let growthMonths = 0;
     for (let i = 1; i < revenueValues.length; i++) {
@@ -275,11 +305,11 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
       paymentMethodsData,
       optimizationInsight,
       summary: {
-        totalProfit: `₹${totalProfit.toLocaleString('en-IN')}`,
+        totalProfit: `${currencySymbol}${totalProfit.toLocaleString('en-IN')}`,
         avgUtil: `${avgUtil.toFixed(1)}%`,
         serviceTickets: `${serviceTickets} Active`,
         avgRentalTerm: `${avgRentalTerm.toFixed(1)} Days`,
-        ytdRevenue: `YTD ₹${ytdRevenue.toLocaleString('en-IN')}`,
+        ytdRevenue: `YTD ${currencySymbol}${ytdRevenue.toLocaleString('en-IN')}`,
         avgMomGrowth: avgMomGrowthStr,
         trends
       }

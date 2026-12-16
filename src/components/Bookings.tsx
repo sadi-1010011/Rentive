@@ -36,11 +36,14 @@ import type { Booking, Customer, Asset } from '@/types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { downloadInvoice } from '@/utils/pdfGenerator';
+import { useAppStore } from '@/store/useAppStore';
+import { toast } from '@/hooks/useToast';
 
 export default function Bookings() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const { user } = useAppStore();
 
   const { data: bookings = [], isLoading: isLoadingBookings } = useQuery({
     queryKey: ['bookings'],
@@ -113,7 +116,15 @@ export default function Bookings() {
 
   const createBookingMutation = useMutation({
     mutationFn: (newBooking: any) => api.post('/bookings', newBooking),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['bookings'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('Booking created successfully!');
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.error || 'Failed to create booking.');
+    }
   });
 
   const updateBookingMutation = useMutation({
@@ -205,14 +216,34 @@ export default function Bookings() {
     }
     return assets.length > 0 ? [assets[0]] : [];
   });
+
+  useEffect(() => {
+    if (!selectedCustomer && customers.length > 0) {
+      setSelectedCustomer(customers[0]);
+    }
+  }, [customers, selectedCustomer]);
+
+  useEffect(() => {
+    if (selectedAssets.length === 0 && assets.length > 0) {
+      if (initialSubView.prefillAssetId) {
+        const asset = assets.find((a: Asset) => a.id === initialSubView.prefillAssetId);
+        if (asset) {
+          setSelectedAssets([asset]);
+          return;
+        }
+      }
+      setSelectedAssets([assets[0]]);
+    }
+  }, [assets, selectedAssets.length, initialSubView.prefillAssetId]);
   const [currentMonthView, setCurrentMonthView] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
   const [startDate, setStartDate] = useState(() => {
-    return new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return searchParams.get('startDate') || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   });
   const [endDate, setEndDate] = useState(() => {
+    if (searchParams.get('endDate')) return searchParams.get('endDate')!;
     const d = new Date();
     d.setDate(d.getDate() + 3);
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -348,14 +379,16 @@ export default function Bookings() {
   };
 
   const handleDownloadInvoice = (booking: Booking) => {
-    downloadInvoice(booking);
+    downloadInvoice(booking, user?.businessName || 'Rentive', user?.currency || 'INR');
   };
 
   // Helper pricing
   const getDuration = () => {
-    const start = parseInt(startDate.split(' ')[1]) || 12;
-    const end = parseInt(endDate.split(' ')[1]) || 15;
-    return Math.max(1, end - start + 1);
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return 1;
+    const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    return Math.max(1, diffDays);
   };
 
   const getDiscountAmount = (subtotal: number) => {
@@ -1738,6 +1771,21 @@ export default function Bookings() {
                       className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-[#735c00] hover:bg-[#5a4500] text-white font-bold text-sm transition-colors disabled:opacity-50"
                     >
                       Issue Item
+                    </button>
+                  )}
+                  {(viewingBooking.status === 'Active' || viewingBooking.status === 'Out for Delivery') && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateBookingMutation.mutate({
+                          id: viewingBooking.id,
+                          updates: { status: 'Completed' }
+                        });
+                      }}
+                      disabled={updateBookingMutation.isPending}
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-[#2e6b34] hover:bg-[#1a4a20] text-white font-bold text-sm transition-colors disabled:opacity-50"
+                    >
+                      Mark Returned
                     </button>
                   )}
                   <button

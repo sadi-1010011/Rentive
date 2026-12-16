@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
-import { Camera, ArrowRight, CheckCircle2, Rocket, Briefcase, Plus, ImageIcon } from 'lucide-react';
+import { Camera, ArrowRight, CheckCircle2, Rocket, Briefcase, Plus } from 'lucide-react';
+import { Button, Input, SelectInput } from '@/components/ui';
 import api from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 
@@ -40,16 +41,14 @@ export default function Onboarding() {
         setStep(2);
       } else if (step === 2) {
         if (assetName && assetRate && assetCategory) {
-          api.post('/assets', {
+          await api.post('/assets', {
             name: assetName,
-            category: assetCategory,
-            rate: parseFloat(assetRate),
-            image: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop',
+            category_id: null,
+            daily_rate: parseFloat(assetRate),
+            image_url: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop',
             sku: `NEW-${Math.floor(Math.random() * 9000) + 1000}`,
-            replacementValue: parseFloat(assetRate) * 100,
-            healthScore: 100,
+            replacement_value: parseFloat(assetRate) * 100,
             status: 'Available',
-            utilization: 0,
           }).catch(err => console.error(err));
         }
         setStep(3);
@@ -77,7 +76,7 @@ export default function Onboarding() {
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-[#d4af37]/10 blur-3xl opacity-50 pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-[#735c00]/5 blur-3xl opacity-50 pointer-events-none" />
 
-      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-xl shadow-[#1a1c1a]/5 border border-[#efeeeb] p-8 md:p-12 z-10 animate-slideUp">
+      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl shadow-[#1a1c1a]/5 border border-[#efeeeb] p-6 md:p-10 z-10 animate-slideUp">
         
         {/* Progress indicator */}
         <div className="flex items-center justify-center gap-2 mb-10">
@@ -110,47 +109,36 @@ export default function Onboarding() {
                 <span className="text-[10px] uppercase font-bold text-[#a39d91] tracking-widest">Upload Logo</span>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-                  Business Name
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                    <Briefcase className="h-5 w-5 text-[#a39d91]" />
-                  </div>
-                  <input
-                    type="text"
-                    value={businessName}
-                    onChange={(e) => setBusinessName(e.target.value)}
-                    className="w-full pl-11 pr-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none"
-                    placeholder="e.g. Pixel Perfect Rentals"
-                  />
-                </div>
-              </div>
+              <Input
+                label="Business Name"
+                type="text"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="e.g. Pixel Perfect Rentals"
+                icon={<Briefcase className="h-5 w-5" />}
+              />
 
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-                  Primary Industry
-                </label>
-                <select 
-                  value={businessType}
-                  onChange={(e) => setBusinessType(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none text-[#1a1c1a]"
-                >
-                  <option>Gaming & Tech</option>
-                  <option>Audio & Visual</option>
-                  <option>Properties & Real Estate</option>
-                  <option>Vehicles</option>
-                  <option>Other</option>
-                </select>
-              </div>
+              <SelectInput
+                label="Primary Industry"
+                value={businessType}
+                onChange={(e) => setBusinessType(e.target.value)}
+                options={[
+                  { value: 'Gaming & Tech', label: 'Gaming & Tech' },
+                  { value: 'Audio & Visual', label: 'Audio & Visual' },
+                  { value: 'Properties & Real Estate', label: 'Properties & Real Estate' },
+                  { value: 'Vehicles', label: 'Vehicles' },
+                  { value: 'Other', label: 'Other' },
+                ]}
+              />
 
-              <button
+              <Button
                 onClick={handleNext}
-                className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1a1c1a] text-white rounded-xl text-sm font-semibold hover:bg-[#2a2d2a] active:scale-[0.98] transition-all shadow-md shadow-[#1a1c1a]/10 mt-6 cursor-pointer"
+                loading={isSaving}
+                size="lg"
+                className="w-full mt-4"
               >
                 Continue <ArrowRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </div>
         )}

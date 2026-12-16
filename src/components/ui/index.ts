@@ -13,3 +13,4 @@ export type { ToastData, ToastType } from './Toast';
 export { SearchInput } from './SearchInput';
 export { ConfirmDialog } from './ConfirmDialog';
 export { StatusBadge } from './StatusBadge';
+export { PageHeader } from './PageHeader';

@@ -11,6 +11,20 @@ export function cn(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
 }
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  INR: '₹',
+  EUR: '€',
+  GBP: '£',
+  USD: '$',
+};
+
+/**
+ * Get currency symbol for a currency code (defaults to CURRENCY_SYMBOL).
+ */
+export function getCurrencySymbol(currency?: string): string {
+  return CURRENCY_SYMBOLS[currency || 'INR'] || CURRENCY_SYMBOL;
+}
+
 /**
  * Format a number as currency.
  */

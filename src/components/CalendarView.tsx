@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, ExternalLink } from 'lucide-react';
+import { PageHeader } from '@/components/ui';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 
@@ -23,7 +24,7 @@ export default function CalendarView() {
       rawStartDate: b.start_date,
       rawEndDate: b.end_date,
       status: b.status,
-      deliveryType: 'Pickup',
+      deliveryType: b.delivery_type || 'Pickup',
     }))
   });
 
@@ -121,16 +122,12 @@ export default function CalendarView() {
   const selectedItems = agendaItems.filter(item => item.date === selectedDate);
 
   return (
-    <div className="space-y-6 animate-fadeIn pb-24 md:pb-6">
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/dashboard')} className="p-2 bg-white rounded-full border border-[#efeeeb] hover:bg-gray-50 transition-colors cursor-pointer">
-          <ChevronLeft className="w-5 h-5 text-[#4d4635]" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-[#1a1c1a] tracking-tight">Calendar</h1>
-          <p className="text-sm text-[#4d4635]">Manage your daily agenda and schedules.</p>
-        </div>
-      </div>
+    <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        title="Calendar"
+        subtitle="Manage your daily agenda and schedules."
+        backTo="/"
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-[#efeeeb]">
@@ -196,7 +193,7 @@ export default function CalendarView() {
         <div className="bg-white rounded-2xl p-6 shadow-sm border border-[#efeeeb] h-fit">
           <h3 className="text-sm font-bold text-[#1a1c1a] mb-4 flex items-center gap-2">
             <CalendarIcon className="w-4 h-4 text-[#735c00]" />
-            Agenda for {new Date(selectedDate).toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })}
+            Agenda for {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })}
           </h3>
 
           <div className="space-y-3 max-h-150 overflow-y-auto pr-1">
@@ -219,10 +216,11 @@ export default function CalendarView() {
                   <div className="flex gap-2">
                     <button 
                       onClick={() => handleAgendaAction(item.id, item.bookingId, item.actionType)}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      disabled={item.isCompleted}
+                      className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
                         item.isCompleted 
-                          ? 'bg-[#efeeeb] text-[#5f5e5e]'
-                          : 'bg-[#111111] hover:bg-[#222222] text-white'
+                          ? 'bg-[#efeeeb] text-[#5f5e5e] cursor-default'
+                          : 'bg-[#111111] hover:bg-[#222222] text-white cursor-pointer'
                       }`}
                     >
                       {item.isCompleted ? item.actionCompletedText : item.actionText}

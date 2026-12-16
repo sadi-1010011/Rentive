@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { KeyRound, Mail, Lock, User, ArrowRight, Github, Chrome, ArrowLeft } from 'lucide-react';
-import { useAppStore } from '@/store/useAppStore';
+import { Button, Input } from '@/components/ui';
 
 import { supabase } from '@/lib/supabase';
 
@@ -19,7 +19,22 @@ export default function Auth({ onLogin }: AuthProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const { setUser } = useAppStore();
+  const handleOAuthLogin = async (provider: 'github' | 'google') => {
+    setError(null);
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
+    } catch (err: any) {
+      setError(err.message || `Failed to sign in with ${provider}`);
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +88,7 @@ export default function Auth({ onLogin }: AuthProps) {
       <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-[#d4af37]/10 blur-3xl opacity-50 pointer-events-none" />
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-[#735c00]/5 blur-3xl opacity-50 pointer-events-none" />
 
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-[#1a1c1a]/5 border border-[#efeeeb] p-8 md:p-10 z-10 animate-slideUp">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-[#1a1c1a]/5 border border-[#efeeeb] p-6 md:p-10 z-10 animate-slideUp">
         {/* Header / Logo */}
         <div className="flex flex-col items-center mb-8">
           <div className="w-14 h-14 rounded-full bg-[#faf9f6] flex items-center justify-center shadow-sm border border-[#e3e2e0] mb-4">
@@ -95,94 +110,71 @@ export default function Auth({ onLogin }: AuthProps) {
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-                Full Name
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <User className="h-5 w-5 text-[#a39d91]" />
-                </div>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none text-[#1a1c1a] placeholder-[#a39d91]"
-                  placeholder="John Doe"
-                />
-              </div>
-            </div>
+            <Input
+              label="Full Name"
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="John Doe"
+              icon={<User className="h-5 w-5" />}
+            />
           )}
 
-          <div className="space-y-1.5">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-              Email Address
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-[#a39d91]" />
-              </div>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-11 pr-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none text-[#1a1c1a] placeholder-[#a39d91]"
-                placeholder="name@company.com"
-                disabled={isResetSent && mode === 'forgotPassword'}
-              />
-            </div>
-          </div>
+          <Input
+            label="Email Address"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@company.com"
+            disabled={isResetSent && mode === 'forgotPassword'}
+            icon={<Mail className="h-5 w-5" />}
+          />
 
           {mode !== 'forgotPassword' && (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between ml-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663]">
-                  Password
-                </label>
+            <div className="space-y-1">
+              <div className="flex items-center justify-end">
                 {mode === 'login' && (
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => setMode('forgotPassword')}
-                    className="text-[11px] font-bold text-[#d4af37] hover:text-[#735c00] transition-colors cursor-pointer"
+                    className="text-[11px] font-bold text-[#735c00] hover:text-[#d4af37] transition-colors cursor-pointer"
                   >
                     Forgot password?
                   </button>
                 )}
               </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-[#a39d91]" />
-                </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none text-[#1a1c1a] placeholder-[#a39d91]"
-                  placeholder="••••••••"
-                />
-              </div>
+              <Input
+                label="Password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                icon={<Lock className="h-5 w-5" />}
+              />
             </div>
           )}
 
-            {error && (
-              <div className="p-3 bg-red-50 border border-red-100 text-red-600 text-sm rounded-xl mb-4">
-                {error}
-              </div>
-            )}
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
+              {error}
+            </div>
+          )}
 
-            {!(isResetSent && mode === 'forgotPassword') && (
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex items-center justify-center gap-2 py-3.5 bg-[#1a1c1a] text-white rounded-xl text-sm font-semibold hover:bg-[#2a2d2a] active:scale-[0.98] transition-all shadow-md shadow-[#1a1c1a]/10 mt-6 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? 'Processing...' : mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : 'Send Reset Link'}
-                {!loading && <ArrowRight className="w-4 h-4" />}
-              </button>
-            )}
+          {!(isResetSent && mode === 'forgotPassword') && (
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              loading={loading}
+              className="w-full mt-4"
+            >
+              {mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : 'Send Reset Link'}
+              {!loading && <ArrowRight className="w-4 h-4" />}
+            </Button>
+          )}
         </form>
 
         {mode !== 'forgotPassword' && (
@@ -194,11 +186,21 @@ export default function Auth({ onLogin }: AuthProps) {
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <button className="flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-[#efeeeb] rounded-xl text-sm font-semibold text-[#4d4635] hover:bg-[#faf9f6] transition-colors cursor-pointer">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleOAuthLogin('github')}
+                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-[#efeeeb] rounded-xl text-sm font-semibold text-[#4d4635] hover:bg-[#faf9f6] transition-colors cursor-pointer disabled:opacity-50"
+              >
                 <Github className="w-5 h-5" />
                 <span className="hidden sm:inline">GitHub</span>
               </button>
-              <button className="flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-[#efeeeb] rounded-xl text-sm font-semibold text-[#4d4635] hover:bg-[#faf9f6] transition-colors cursor-pointer">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleOAuthLogin('google')}
+                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-[#efeeeb] rounded-xl text-sm font-semibold text-[#4d4635] hover:bg-[#faf9f6] transition-colors cursor-pointer disabled:opacity-50"
+              >
                 <Chrome className="w-5 h-5 text-blue-500" />
                 <span className="hidden sm:inline">Google</span>
               </button>

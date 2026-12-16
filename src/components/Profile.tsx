@@ -6,9 +6,7 @@
 import React, { useState } from 'react';
 import { 
   User, 
-  Settings, 
   BellRing, 
-  Lock, 
   ShieldCheck, 
   KeyRound, 
   CheckCircle2, 
@@ -16,6 +14,8 @@ import {
   Coins,
   LogOut
 } from 'lucide-react';
+import { PageHeader, Button, Input, SelectInput, Card, CardContent } from '@/components/ui';
+import { toast } from '@/hooks/useToast';
 import { useAppStore } from '../store/useAppStore';
 import { supabase } from '../lib/supabase';
 import api from '../lib/api';
@@ -88,22 +88,23 @@ export default function Profile({ onLogout }: ProfileProps) {
       });
       
       setStatus('success');
+      toast.success('Profile preferences saved successfully!');
       setTimeout(() => setStatus('idle'), 3000);
     } catch (error: any) {
       console.error("Error saving profile:", error);
       setStatus('error');
-      setErrorMessage(error.response?.data?.error || "An unexpected error occurred while saving.");
+      const msg = error.response?.data?.error || "An unexpected error occurred while saving.";
+      setErrorMessage(msg);
+      toast.error(msg);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-24 md:pb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
-      {/* Header section */}
-      <div className="flex flex-col gap-1 border-b border-[#f4f3f1] pb-4">
-        <h1 className="text-2xl md:text-3xl font-black text-[#1a1c1a] tracking-tight">Global Workspace Hub</h1>
-        <p className="text-[#a39d91] font-medium text-sm md:text-base">Configure your merchant profile and core business settings</p>
-      </div>
+    <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        title="Global Workspace Hub"
+        subtitle="Configure your merchant profile and core business settings"
+      />
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Profile Card Summary */}
@@ -134,87 +135,51 @@ export default function Profile({ onLogout }: ProfileProps) {
         </section>
 
         {/* Basic Details Form */}
-        <section className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm space-y-4">
-          <h3 className="text-xs uppercase tracking-widest text-[#5f5e5e] font-bold border-b border-[#f4f3f1] pb-2">
-            Store Operator Information
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4d4635]">Full Name</label>
-              <input 
-                type="text" 
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] outline-none text-sm"
-              />
+        <Card>
+          <CardContent className="space-y-4">
+            <h3 className="text-xs uppercase tracking-widest text-[#7f7663] font-bold border-b border-[#efeeeb] pb-2">
+              Store Operator Information
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Input label="Full Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input label="Email Address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled />
+              <Input label="Phone Number" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input label="Company Name" value={company} onChange={(e) => setCompany(e.target.value)} />
             </div>
-            <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4d4635]">Email Address</label>
-              <input 
-                type="email" 
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled
-                className="w-full px-4 py-3 rounded-xl border border-[#efeeeb] bg-gray-50 text-gray-500 cursor-not-allowed outline-none text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4d4635]">Phone Number</label>
-              <input 
-                type="tel" 
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] outline-none text-sm"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4d4635]">Company Name</label>
-              <input 
-                type="text" 
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] outline-none text-sm"
-              />
-            </div>
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
         {/* Global Hub Preferences */}
-        <section className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm space-y-4">
-          <h3 className="text-xs uppercase tracking-widest text-[#5f5e5e] font-bold border-b border-[#f4f3f1] pb-2">
-            Rental Preferences
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
-                <Coins className="w-4 h-4 text-[#735c00]" /> Currency Module
-              </label>
-              <select 
+        <Card>
+          <CardContent className="space-y-4">
+            <h3 className="text-xs uppercase tracking-widest text-[#7f7663] font-bold border-b border-[#efeeeb] pb-2">
+              Rental Preferences
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <SelectInput
+                label="Currency Module"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white focus:ring-1 focus:border-[#735c00]"
-              >
-                <option value="INR">INR (₹) - Indian Rupee</option>
-                <option value="EUR">EUR (€) - Euro</option>
-                <option value="GBP">GBP (£) - British Pound</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className=" text-xs font-bold uppercase tracking-wider text-[#4d4635] flex items-center gap-1">
-                <Globe className="w-4 h-4 text-[#735c00]" /> Timezone Location
-              </label>
-              <select 
+                options={[
+                  { value: 'INR', label: 'INR (₹) - Indian Rupee' },
+                  { value: 'EUR', label: 'EUR (€) - Euro' },
+                  { value: 'GBP', label: 'GBP (£) - British Pound' },
+                  { value: 'USD', label: 'USD ($) - US Dollar' },
+                ]}
+              />
+              <SelectInput
+                label="Timezone Location"
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] text-sm bg-white focus:ring-1 focus:border-[#735c00]"
-              >
-                <option value="PST">PST - Los Angeles (UTC -8)</option>
-                <option value="EST">EST - New York (UTC -5)</option>
-                <option value="GMT">GMT - London (UTC +0)</option>
-              </select>
+                options={[
+                  { value: 'PST', label: 'PST - Los Angeles (UTC -8)' },
+                  { value: 'EST', label: 'EST - New York (UTC -5)' },
+                  { value: 'GMT', label: 'GMT - London (UTC +0)' },
+                ]}
+              />
             </div>
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
         {/* Notification Defaults toggles */}
         <section className="bg-white p-6 rounded-2xl border border-[#efeeeb] shadow-sm space-y-4">
@@ -267,36 +232,39 @@ export default function Profile({ onLogout }: ProfileProps) {
         </section>
 
         {/* Actions bar */}
-        <div className="flex flex-col gap-3">
-          <button 
-            type="submit"
-            disabled={status === 'loading'}
-            className="w-full bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98] cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            <KeyRound className="w-5 h-5" /> 
-            {status === 'loading' ? 'Saving...' : 'Save Profile Settings'}
-          </button>
-          
-          <button 
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
+          <Button
             type="button"
+            variant="ghost"
             onClick={onLogout}
-            className="w-1/2 self-center text-red-600 h-12 rounded-full font-bold flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer mt-1"
+            icon={<LogOut className="w-4 h-4" />}
+            className="text-[#ba1a1a] hover:bg-red-50 w-full sm:w-auto"
           >
-            <LogOut className="w-5 h-5" /> Logout
-          </button>
-          
-          {status === 'success' && (
-            <div className="p-3 bg-green-50 text-green-700 rounded-xl text-center text-sm font-bold flex items-center justify-center gap-2 border border-green-100 animate-pulse">
-              <CheckCircle2 className="w-5 h-5" /> All preferences saved successfully!
-            </div>
-          )}
-
-          {status === 'error' && (
-            <div className="p-3 bg-red-50 text-red-700 rounded-xl text-center text-sm font-bold flex items-center justify-center gap-2 border border-red-100">
-              {errorMessage}
-            </div>
-          )}
+            Logout
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            loading={status === 'loading'}
+            icon={<KeyRound className="w-4 h-4" />}
+            className="w-full sm:w-auto min-w-52"
+          >
+            Save Profile Settings
+          </Button>
         </div>
+
+        {status === 'success' && (
+          <div className="p-3 bg-green-50 text-green-700 rounded-xl text-center text-sm font-bold flex items-center justify-center gap-2 border border-green-100">
+            <CheckCircle2 className="w-5 h-5" /> All preferences saved successfully!
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="p-3 bg-red-50 text-red-700 rounded-xl text-center text-sm font-bold flex items-center justify-center gap-2 border border-red-100">
+            {errorMessage}
+          </div>
+        )}
       </form>
     </div>
   );

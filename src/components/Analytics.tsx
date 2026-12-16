@@ -8,15 +8,12 @@ import {
   TrendingUp, 
   ArrowUpRight, 
   ArrowDownRight, 
-  DollarSign, 
-  Calendar, 
   Download, 
-  Filter,
-  BarChart2,
-  PieChart,
   Percent,
   CheckCircle2
 } from 'lucide-react';
+import { PageHeader, Button, SkeletonMetric, SkeletonCard } from '@/components/ui';
+import { toast } from '@/hooks/useToast';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 
@@ -27,21 +24,53 @@ export default function Analytics() {
   const { data, isLoading } = useQuery({
     queryKey: ['analytics', timeframe],
     queryFn: async () => {
-      const response = await api.get('/analytics');
+      const response = await api.get('/analytics', { params: { timeframe } });
       return response.data;
     }
   });
 
   const handleExport = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Total Profit', data?.summary?.totalProfit || '0'],
+      ['Avg Utilization', data?.summary?.avgUtil || '0%'],
+      ['Service Tickets', data?.summary?.serviceTickets || '0 Active'],
+      ['Avg Rental Term', data?.summary?.avgRentalTerm || '0 Days'],
+      ['YTD Revenue', data?.summary?.ytdRevenue || '0'],
+      [],
+      ['Month', 'Revenue'],
+      ...revenueData.map((r: any) => [r.month, String(r.value)]),
+      [],
+      ['Top Asset', 'ID', 'Utilization', 'Earnings'],
+      ...topYieldingAssetsData.map((a: any) => [a.name, a.id, a.utilization, a.earnings]),
+    ];
+    const csv = rows.map(r => r.map((c: string) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rentive-analytics-${timeframe}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
     setDownloadSuccess(true);
+    toast.success(`Analytics report (${timeframe.toUpperCase()}) exported!`);
     setTimeout(() => setDownloadSuccess(false), 2000);
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center animate-pulse gap-4">
-        <div className="w-12 h-12 border-4 border-[#efeeeb] border-t-[#d4af37] rounded-full animate-spin"></div>
-        <p className="text-sm font-semibold text-[#5f5e5e] uppercase tracking-widest">Compiling Metrics...</p>
+      <div className="space-y-6 animate-fadeIn">
+        <PageHeader title="Analytics" subtitle="Deep insights into revenue performance and asset yield ratios." hideTitleOnMobile />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          <SkeletonMetric />
+          <SkeletonMetric />
+          <SkeletonMetric />
+          <SkeletonMetric />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       </div>
     );
   }
@@ -72,41 +101,33 @@ export default function Analytics() {
   const lastPoint = points.length > 0 ? points[points.length - 1].split(' ') : ['500', '200'];
 
   return (
-    <div className="space-y-8 pb-24 md:pb-6 animate-fadeIn">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className='hidden md:block'>
-          <h1 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Analytics</h1>
-          <p className="text-sm text-[#5f5e5e] mt-1">Deep insights into revenue performance and asset yield ratios.</p>
-        </div>
-        <div className="flex gap-2 w-full md:w-auto">
-          <button 
-            onClick={handleExport}
-            className="flex-1 md:flex-none h-11 px-4 border border-[#d0c5af] text-[#1a1c1a] text-xs font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-gray-50 transition-all bg-white cursor-pointer"
-          >
-            {downloadSuccess ? (
-              <>
-                <CheckCircle2 className="w-4 h-4 text-green-600 animate-pulse" />
-                <span>Exported CSV!</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-4 h-4 text-[#735c00]" />
-                <span>Export Reports</span>
-              </>
-            )}
-          </button>
-          <select 
-            value={timeframe}
-            onChange={(e: any) => setTimeframe(e.target.value)}
-            className="h-11 px-4 border border-[#d0c5af] text-xs font-bold rounded-xl bg-white outline-none"
-          >
-            <option value="7d">Last 7 Days</option>
-            <option value="30d">Last 30 Days</option>
-            <option value="ytd">Year To Date</option>
-          </select>
-        </div>
-      </div>
+    <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        title="Analytics"
+        subtitle="Deep insights into revenue performance and asset yield ratios."
+        hideTitleOnMobile
+        actions={
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handleExport}
+              icon={downloadSuccess ? <CheckCircle2 className="w-4 h-4 text-green-600" /> : <Download className="w-4 h-4" />}
+            >
+              {downloadSuccess ? 'Exported CSV!' : 'Export Reports'}
+            </Button>
+            <select
+              value={timeframe}
+              onChange={(e: any) => setTimeframe(e.target.value)}
+              className="h-10 px-3.5 border border-[#d0c5af] text-xs font-bold rounded-xl bg-white outline-none focus:border-[#735c00]"
+            >
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="ytd">Year To Date</option>
+            </select>
+          </div>
+        }
+      />
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
@@ -305,7 +326,7 @@ export default function Analytics() {
           <div className="mt-8 flex items-end justify-between h-44 gap-3">
             {momRevenueData.map((data: any, idx: number, arr: any[]) => {
               const max = Math.max(...arr.map((d: any) => d.revenue));
-              const height = (data.revenue / max) * 100;
+              const height = max > 0 ? (data.revenue / max) * 100 : 0;
               const isCurrent = idx === arr.length - 1;
               return (
                 <div key={idx} className="flex flex-col items-center flex-1 group cursor-default relative h-full justify-end">

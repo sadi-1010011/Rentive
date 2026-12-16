@@ -8,16 +8,17 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { 
-  ArrowLeft, 
   Plus, 
   MoreVertical, 
-  X, 
   Image as ImageIcon, 
   ArrowRight,
   AudioLines,
   Edit3,
-  Trash2
+  Trash2,
+  FolderTree
 } from 'lucide-react';
+import { PageHeader, Button, Input, ConfirmDialog, EmptyState, SkeletonCard } from '@/components/ui';
+import { toast } from '@/hooks/useToast';
 
 export default function Categories() {
   const navigate = useNavigate();
@@ -56,11 +57,16 @@ export default function Categories() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/categories/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categories'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+      toast.success('Category deleted');
+      setDeletingCategoryId(null);
+    }
   });
 
   const [showForm, setShowForm] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -106,9 +112,7 @@ export default function Categories() {
 
   const handleDeleteClick = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Are you sure you want to delete this category?')) {
-      deleteMutation.mutate(id);
-    }
+    setDeletingCategoryId(id);
     setOpenMenuId(null);
   };
 
@@ -118,32 +122,35 @@ export default function Categories() {
   };
 
   return (
-    <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn">
       {!showForm ? (
         <>
-          <header className="flex items-center justify-between gap-2 md:py-4 md:border-b border-[#efeeeb]">
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => navigate('/inventory')} 
-                className="p-2 -ml-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center text-[#735c00] cursor-pointer"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <h1 className="text-2xl font-bold text-[#735c00]">Manage Categories</h1>
-            </div>
-            <button 
-              onClick={() => setShowForm(true)}
-              className="bg-[#735c00] hover:bg-[#5a4500] text-white px-4 py-2.5 rounded-full text-sm font-semibold flex items-center gap-0.5 shadow-sm transition-all active:scale-95 duration-100 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              New
-            </button>
-          </header>
-
-          <p className="text-sm text-[#5f5e5e]">Organize and classify your luxury rental stock inventory.</p>
+          <PageHeader
+            title="Manage Categories"
+            subtitle="Organize and classify your rental stock inventory."
+            backTo="/inventory"
+            actions={
+              <Button variant="primary" size="md" onClick={() => setShowForm(true)} icon={<Plus className="w-4 h-4" />}>
+                New Category
+              </Button>
+            }
+          />
 
           {isLoading ? (
-            <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#735c00]"></div></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          ) : categories.length === 0 ? (
+            <EmptyState
+              icon={FolderTree}
+              title="No categories yet"
+              description="Create categories to organize your rental inventory."
+              actionLabel="Create Category"
+              onAction={() => setShowForm(true)}
+              className="bg-white rounded-2xl border border-dashed border-[#d0c5af]"
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {categories.map((cat: any) => (
@@ -206,31 +213,20 @@ export default function Categories() {
         </>
       ) : (
         <div className="space-y-6 max-w-2xl mx-auto animate-fadeIn">
-          <div className="flex justify-between items-center pb-4 border-b border-[#efeeeb]">
-            <h1 className="text-2xl font-bold text-[#1a1c1a]">{editingCategoryId ? 'Edit Category' : 'New Category'}</h1>
-            <button 
-              onClick={resetForm}
-              className="text-[#5f5e5e] hover:text-[#1a1c1a] p-2 hover:bg-[#efeeeb] rounded-full transition-colors flex items-center justify-center cursor-pointer"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
+          <PageHeader
+            title={editingCategoryId ? 'Edit Category' : 'New Category'}
+            onBack={resetForm}
+          />
 
           <form onSubmit={handleSubmit} className="space-y-6 bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#efeeeb]">
-            <div className="space-y-1">
-              <label className="block text-sm font-semibold text-[#4d4635]" htmlFor="cat-title">
-                Category Title
-              </label>
-              <input
-                id="cat-title"
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Field Audio"
-                className="w-full px-4 py-3 rounded-xl border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] outline-none text-sm transition-all bg-transparent"
-              />
-            </div>
+            <Input
+              label="Category Title"
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Field Audio"
+            />
 
             <div className="space-y-1">
               <label className="block text-sm font-semibold text-[#4d4635]">
@@ -275,25 +271,33 @@ export default function Categories() {
             </div>
 
             <div className="pt-4 border-t border-[#efeeeb] flex flex-col-reverse md:flex-row md:justify-end gap-3">
-              <button
-                type="button"
-                onClick={resetForm}
-                className="w-full md:w-auto px-6 py-3 border border-[#5f5e5e] text-[#5f5e5e] rounded-full text-sm font-semibold hover:bg-gray-50 transition-colors"
-              >
+              <Button type="button" variant="secondary" onClick={resetForm} className="w-full md:w-auto">
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
-                disabled={createMutation.isPending || updateMutation.isPending}
-                className="w-full md:w-auto px-6 py-3 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                variant="primary"
+                loading={createMutation.isPending || updateMutation.isPending}
+                className="w-full md:w-auto"
               >
                 {editingCategoryId ? 'Update Category' : 'Create Category'}
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingCategoryId)}
+        onClose={() => setDeletingCategoryId(null)}
+        onConfirm={() => deletingCategoryId && deleteMutation.mutate(deletingCategoryId)}
+        title="Delete Category"
+        message="Are you sure you want to delete this category? Assets in this category will become uncategorized."
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }

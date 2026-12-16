@@ -9,7 +9,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import type { Category, Booking, Asset } from '@/types';
 import { 
-  Search, 
   SlidersHorizontal, 
   MoreVertical, 
   Trash2, 
@@ -22,9 +21,10 @@ import {
   FolderPlus,
   Calendar,
   X,
-  Layers,
-  ArrowLeft
+  Layers
 } from 'lucide-react';
+import { PageHeader, SearchInput, StatusBadge, EmptyState, ConfirmDialog, Button } from '@/components/ui';
+import { toast } from '@/hooks/useToast';
 
 export default function Inventory() {
   const navigate = useNavigate();
@@ -85,13 +85,18 @@ export default function Inventory() {
 
   const deleteAssetMutation = useMutation({
     mutationFn: (id: string) => api.delete(`/assets/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['assets'] })
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      toast.success('Asset deleted from inventory');
+      setDeletingAssetId(null);
+    }
   });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'All Items');
   const [showAddForm, setShowAddForm] = useState(searchParams.get('openAddForm') === 'true');
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
+  const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
   const [swipedAssetId, setSwipedAssetId] = useState<string | null>(null);
   const [showFilterPopup, setShowFilterPopup] = useState(false);
   const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') || 'All');
@@ -170,9 +175,7 @@ export default function Inventory() {
   };
 
   const handleDeleteAsset = (id: string) => {
-    if (window.confirm('Delete this asset?')) {
-      deleteAssetMutation.mutate(id);
-    }
+    setDeletingAssetId(id);
   };
 
   // Filter list
@@ -190,17 +193,15 @@ export default function Inventory() {
 
   return (
     <>
-      <div className="space-y-6 pb-24 md:pb-6 animate-fadeIn">
+      <div className="space-y-6 animate-fadeIn">
         {/* Conditionally render List vs Add Form */}
       {!showAddForm ? (
         <>
-          {/* Header & Title */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 -mt-6 md:mt-0">
-            <div className='hidden md:block'>
-              <h2 className="text-3xl font-semibold text-[#1a1c1a] tracking-tight">Inventory</h2>
-              <p className="text-sm text-[#5f5e5e] mt-1">Manage and track your full rental equipment.</p>
-            </div>
-          </div>
+          <PageHeader
+            title="Inventory"
+            subtitle="Manage and track your full rental equipment."
+            hideTitleOnMobile
+          />
 
           {/* Availability Check Bar */}
           {showAvailabilityCheck && (
@@ -264,16 +265,12 @@ export default function Inventory() {
 
           {/* Search & Filter Controls */}
           <div className="flex gap-3 w-full">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5f5e5e] w-5 h-5" />
-              <input 
-                type="text"
-                placeholder="Search equipment, IDs, SKUs..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-12 pl-11 pr-4 rounded-xl border border-[#d0c5af] bg-white focus:border-[#735c00] focus:ring-1 focus:ring-[#735c00] outline-none transition-all text-sm shadow-sm"
-              />
-            </div>
+            <SearchInput
+              value={searchQuery}
+              onSearch={setSearchQuery}
+              placeholder="Search equipment, IDs, SKUs..."
+              className="flex-1"
+            />
             <div className="relative">
               <button 
                 onClick={() => setShowFilterPopup(!showFilterPopup)}
@@ -351,16 +348,14 @@ export default function Inventory() {
           {/* Inventory List */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredAssets.length === 0 ? (
-              <div className="col-span-full py-16 text-center text-[#5f5e5e] bg-white rounded-2xl border border-dashed border-[#d0c5af] flex flex-col items-center justify-center">
-                <Info className="w-12 h-12 text-[#7f7663]/40 mb-2" />
-                <p className="text-sm font-semibold">No equipment found matching those filters.</p>
-                <button 
-                  onClick={() => { setSearchQuery(''); setSelectedCategory('All Items'); }}
-                  className="mt-3 text-[#735c00] text-xs font-bold underline hover:text-[#d4af37]"
-                >
-                  Clear all filters
-                </button>
-              </div>
+              <EmptyState
+                icon={Info}
+                title="No equipment found"
+                description="No equipment found matching those filters."
+                actionLabel="Clear all filters"
+                onAction={() => { setSearchQuery(''); setSelectedCategory('All Items'); setStatusFilter('All'); }}
+                className="col-span-full bg-white rounded-2xl border border-dashed border-[#d0c5af]"
+              />
             ) : (
               filteredAssets.map(asset => {
                 const totalUnits = assets.filter(a => a.name === asset.name).length;
@@ -369,14 +364,15 @@ export default function Inventory() {
                 return (
                 <div 
                   key={asset.id}
-                  className="relative overflow-hidden rounded-[20px] bg-white shadow-sm border border-[#efeeeb] group"
+                  className="relative overflow-hidden rounded-2xl bg-white shadow-sm border border-[#efeeeb] group"
                 >
                   {/* Slide actions behind */}
                   <div className="absolute inset-0 bg-[#f4f3f1] flex justify-end z-0">
                     <button 
                       onClick={() => {
+                        setEditingAssetId(asset.id);
                         setNewName(asset.name);
-                        setNewCategory(asset.category);
+                        setNewCategory((asset as any).categoryId || '');
                         setNewSku(asset.sku);
                         setNewRate(String(asset.rate));
                         setNewReplacement(String(asset.replacementValue));
@@ -436,20 +432,8 @@ export default function Inventory() {
 
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          {asset.status === 'Available' ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-green-50 text-green-700 text-xs font-semibold">
-                              <span className="w-2 h-2 rounded-full bg-green-500"></span> Available
-                            </span>
-                          ) : asset.status === 'Rented' ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ffdfa0] text-[#5c4300] text-xs font-semibold">
-                              <span className="w-2 h-2 rounded-full bg-[#795900]"></span> Rented
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ffdad6] text-[#93000a] text-xs font-semibold">
-                              <span className="w-2 h-2 rounded-full bg-[#ba1a1a]"></span> Maintenance
-                            </span>
-                          )}
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-[#f4f3f1] text-[#5f5e5e]">
+                          <StatusBadge status={asset.status} type="asset" />
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f4f3f1] text-[#5f5e5e]">
                             Health: {asset.healthScore}%
                           </span>
                         </div>
@@ -474,16 +458,10 @@ export default function Inventory() {
         
         /* Add New Asset Page */
         <div className="space-y-8 max-w-2xl mx-auto">
-          {/* Top Header */}
-          <div className="flex items-center border-b border-[#efeeeb] pb-4">
-            <button 
-              onClick={() => setShowAddForm(false)}
-              className="p-2 mr-3 hover:bg-[#efeeeb] transition-colors rounded-full active:scale-95 flex items-center justify-center text-[#735c00]"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <h1 className="text-2xl font-semibold text-[#735c00]">Add New Asset</h1>
-          </div>
+          <PageHeader
+            title={editingAssetId ? 'Edit Asset' : 'Add New Asset'}
+            onBack={resetForm}
+          />
 
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* Section 1: Basic Information */}
@@ -605,25 +583,40 @@ export default function Inventory() {
 
             {/* Bottom Actions */}
             <div className="flex gap-4 pt-4">
-              <button 
+              <Button
                 type="button"
-                onClick={() => setShowAddForm(false)}
-                className="flex-1 py-4 border border-[#5f5e5e] hover:bg-[#efeeeb] text-[#5f5e5e] rounded-full text-sm font-semibold transition-colors"
+                variant="secondary"
+                size="lg"
+                onClick={resetForm}
+                className="flex-1"
               >
                 Cancel
-              </button>
-              <button 
+              </Button>
+              <Button
                 type="submit"
-                className="flex-2 py-4 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-full text-sm font-bold shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                variant="primary"
+                size="lg"
+                icon={<PlusCircle className="w-5 h-5" />}
+                className="flex-2"
               >
-                <PlusCircle className="w-5 h-5" />
-                Add Asset to Inventory
-              </button>
+                {editingAssetId ? 'Save Changes' : 'Add Asset to Inventory'}
+              </Button>
             </div>
           </form>
         </div>
       )}
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingAssetId)}
+        onClose={() => setDeletingAssetId(null)}
+        onConfirm={() => deletingAssetId && deleteAssetMutation.mutate(deletingAssetId)}
+        title="Delete Asset"
+        message="Are you sure you want to delete this asset? This action cannot be undone."
+        confirmLabel="Delete"
+        variant="danger"
+        loading={deleteAssetMutation.isPending}
+      />
 
       {!showAddForm && (
         <button 

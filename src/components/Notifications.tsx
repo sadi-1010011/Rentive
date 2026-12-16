@@ -5,10 +5,9 @@ import {
   AlertTriangle, 
   Info, 
   Package, 
-  Check, 
-  ChevronLeft,
-  ArrowLeft
+  Check
 } from 'lucide-react';
+import { PageHeader, Button, EmptyState, SkeletonRow } from '@/components/ui';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
@@ -79,39 +78,31 @@ export default function Notifications() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center p-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#735c00]"></div>
+      <div className="space-y-6">
+        <PageHeader title="Notifications" subtitle="Stay updated with your workspace activities" icon={<Bell className="w-6 h-6 text-[#735c00]" />} />
+        <div className="space-y-3">
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pb-24 md:pb-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
-      <div className="flex items-center justify-between border-b border-[#f4f3f1] pb-4">
-        <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full hover:bg-gray-100 transition-colors text-gray-500 md:hidden cursor-pointer">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-black text-[#1a1c1a] tracking-tight flex items-center gap-2">
-              <Bell className="w-7 h-7 text-[#735c00]" />
-              Notifications
-            </h1>
-            <p className="text-[#a39d91] font-medium text-sm md:text-base">Stay updated with your workspace activities</p>
-          </div>
-        </div>
-        
-        {unreadCount > 0 && (
-          <button 
-            onClick={handleMarkAllAsRead}
-            className="text-sm font-bold text-[#735c00] hover:text-[#5a4500] flex items-center gap-1 bg-[#fff8e7] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
-          >
-            <Check className="w-4 h-4" /> 
-            <span className="hidden sm:inline">Mark all read</span>
-          </button>
-        )}
-      </div>
+    <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        title="Notifications"
+        subtitle="Stay updated with your workspace activities"
+        icon={<Bell className="w-6 h-6 text-[#735c00]" />}
+        actions={
+          unreadCount > 0 ? (
+            <Button variant="secondary" size="sm" onClick={handleMarkAllAsRead} icon={<Check className="w-4 h-4" />}>
+              Mark all read
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div className="flex gap-2 mb-4">
         <button 
@@ -135,11 +126,12 @@ export default function Notifications() {
 
       <div className="space-y-3">
         {filteredNotifications.length === 0 ? (
-          <div className="text-center py-12 bg-gray-50 rounded-2xl border border-dashed border-gray-200">
-            <Bell className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-            <p className="text-gray-500 font-medium">You're all caught up!</p>
-            <p className="text-sm text-gray-400">No new notifications at this time.</p>
-          </div>
+          <EmptyState
+            icon={Bell}
+            title="You're all caught up!"
+            description="No new notifications at this time."
+            className="bg-white rounded-2xl border border-dashed border-[#d0c5af]"
+          />
         ) : (
           filteredNotifications.map((notification: any) => (
             <div 

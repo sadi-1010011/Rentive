@@ -4,27 +4,20 @@
  */
 
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import {
-  ArrowLeft,
-  Share2,
-  MoreVertical,
   Wrench,
   CheckCircle,
   Clock,
   Calendar as CalendarIcon,
-  QrCode,
   CalendarDays,
   ChevronRight,
-  ChevronLeft,
-  TrendingUp,
-  Heart
+  ChevronLeft
 } from 'lucide-react';
-import type { MaintenanceLog } from '@/types';
-import { INITIAL_LOGS } from '@/data/maintenance';
+import { PageHeader, Modal, Button, StatusBadge, SkeletonCard } from '@/components/ui';
+import { toast } from '@/hooks/useToast';
 
 export default function AssetDetails() {
   const { assetId } = useParams<{ assetId: string }>();
@@ -65,6 +58,7 @@ export default function AssetDetails() {
       customerName: b.customers?.name || 'Unknown',
       assetName: b.booking_assets?.[0]?.assets?.name || 'Multiple Items',
       assetId: b.booking_assets?.[0]?.assets?.id,
+      assetIds: b.booking_assets?.map((ba: any) => ba.assets?.id).filter(Boolean) || [],
       startDate: new Date(b.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       endDate: new Date(b.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       rawStartDate: b.start_date,
@@ -97,6 +91,14 @@ export default function AssetDetails() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['maintenance_logs', assetId] })
   });
 
+  const completeMaintenanceMutation = useMutation({
+    mutationFn: (logId: string) => api.put(`/maintenance/${logId}`, { status: 'Completed' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['maintenance_logs', assetId] });
+      queryClient.invalidateQueries({ queryKey: ['asset', assetId] });
+    }
+  });
+
   const [activeTab, setActiveTab] = useState<'Overview' | 'Calendar' | 'Maintenance' | 'History'>('Overview');
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
@@ -110,8 +112,12 @@ export default function AssetDetails() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center p-12">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#735c00]"></div>
+      <div className="space-y-6 animate-fadeIn">
+        <PageHeader title="Asset Details" backTo="/inventory" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       </div>
     );
   }
@@ -125,7 +131,7 @@ export default function AssetDetails() {
     );
   }
 
-  const assetBookings = bookings.filter((b: any) => b.assetId === assetId && b.status !== 'Cancelled');
+  const assetBookings = bookings.filter((b: any) => (b.assetIds?.includes(assetId) || b.assetId === assetId) && b.status !== 'Cancelled');
 
   const getDateStatus = (day: number) => {
     const checkDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), day);
@@ -198,6 +204,7 @@ export default function AssetDetails() {
       status: 'Pending'
     });
 
+    toast.success('Maintenance scheduled');
     setShowScheduleModal(false);
   };
   
@@ -222,7 +229,13 @@ export default function AssetDetails() {
 
   return (
     <>
-      <div className="max-w-4xl mx-auto space-y-6 md:pb-24 pb-24 mb-10 md:mb-0 animate-fadeIn">
+      <div className="space-y-6 pb-24 animate-fadeIn">
+        <PageHeader
+          title={asset.name}
+          subtitle={`SKU: ${asset.sku} • ${asset.category}`}
+          backTo="/inventory"
+          actions={<StatusBadge status={asset.status} type="asset" />}
+        />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           {/* Left column: Hero Image Section */}
           <div className="space-y-4">
@@ -398,6 +411,18 @@ export default function AssetDetails() {
                               Technician: <strong className="text-[#1a1c1a] font-semibold">{log.technician}</strong> • Cost:{' '}
                               <strong className="text-[#1a1c1a] font-semibold">₹{Number(log.cost).toFixed(2)}</strong>
                             </p>
+                            {log.status !== 'Completed' && (
+                              <div className="pt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => completeMaintenanceMutation.mutate(log.id)}
+                                  disabled={completeMaintenanceMutation.isPending}
+                                  className="px-3 py-1.5 rounded-lg bg-[#2e6b34] hover:bg-[#1a4a20] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  Mark Completed
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -548,7 +573,11 @@ export default function AssetDetails() {
                         </div>
                         <button 
                           onClick={() => {
-                            navigate(`/bookings?openWizard=true&prefillAssetId=${asset.id}`);
+                            const sorted = [...selectedDates].sort((a, b) => a - b);
+                            const startObj = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), sorted[0]);
+                            const endObj = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), sorted[sorted.length - 1]);
+                            const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                            navigate(`/bookings?openWizard=true&prefillAssetId=${asset.id}&startDate=${encodeURIComponent(fmt(startObj))}&endDate=${encodeURIComponent(fmt(endObj))}`);
                             setSelectedDates([]);
                           }}
                           className="bg-[#1a1c1a] hover:bg-black text-white px-6 py-2.5 rounded-full font-bold text-sm shadow-sm transition-all active:scale-95 cursor-pointer"
@@ -589,126 +618,126 @@ export default function AssetDetails() {
       </div>
 
       {/* Bottom Actions Fixed Footer */}
-      <footer className="fixed bottom-14 md:bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md p-4 flex gap-4 items-center border-t border-[#efeeeb] z-40 shadow-lg rounded-t-2xl">
-        <button
+      <footer className="fixed bottom-16 md:bottom-4 left-4 right-4 md:left-auto md:right-8 max-w-md md:w-96 mx-auto bg-white/95 backdrop-blur-md p-3.5 flex gap-3 items-center border border-[#efeeeb] z-30 shadow-xl rounded-2xl">
+        <Button
+          variant="primary"
+          size="lg"
           onClick={() => navigate(`/bookings?openWizard=true&prefillAssetId=${asset.id}`)}
-          className="flex-1 bg-[#735c00] hover:bg-[#5a4500] text-white h-14 rounded-full font-bold flex items-center justify-center gap-2 shadow-md transition-all active:scale-95 text-sm cursor-pointer"
+          icon={<CalendarIcon className="w-4.5 h-4.5" />}
+          className="flex-1"
         >
-          <CalendarIcon className="w-4.5 h-4.5" />
           Book Now
-        </button>
-        <button 
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
           onClick={() => setShowAvailabilityModal(true)}
-          className="flex-1 border border-[#d0c5af] bg-white hover:bg-[#f4f3f1] h-14 rounded-full font-bold flex items-center justify-center gap-2 text-[#1a1c1a] active:bg-[#efeeeb] transition-colors shadow-sm cursor-pointer text-sm"
+          icon={<CalendarDays className="w-4.5 h-4.5" />}
+          className="flex-1"
         >
-          <CalendarDays className="w-4.5 h-4.5" />
           Availability
-        </button>
+        </Button>
       </footer>
 
       {/* Interactive Schedule Maintenance Modal */}
-      {showScheduleModal && createPortal(
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slideUp">
-            <div className="p-6 border-b border-[#efeeeb] bg-[#faf9f6]">
-              <h3 className="text-lg font-bold text-[#735c00] flex items-center gap-2">
-                <Wrench className="w-5 h-5" /> Schedule Maintenance Task
-              </h3>
-            </div>
-            <form onSubmit={handleScheduleMaintenance} className="p-6 space-y-4">
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-[#4d4635] uppercase">Service / Task Title</label>
-                <input
-                  name="title"
-                  required
-                  placeholder="e.g. Laser Alignment, Shutter Tuning"
-                  className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] outline-none text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-[#4d4635] uppercase">Technician</label>
-                <input
-                  name="technician"
-                  placeholder="e.g. Alex Rivera"
-                  className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] outline-none text-sm"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-[#4d4635] uppercase">Target Date</label>
-                <input
-                  name="date"
-                  type="date"
-                  required
-                  className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] outline-none text-sm"
-                />
-              </div>
-              <div className="flex gap-2 justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowScheduleModal(false)}
-                  className="px-4 py-2 border border-[#d0c5af] text-[#5f5e5e] text-xs rounded-lg hover:bg-gray-50 font-bold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#735c00] hover:bg-[#5a4500] text-white text-xs rounded-lg font-bold shadow-sm"
-                >
-                  Confirm Schedule
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={showScheduleModal}
+        onClose={() => setShowScheduleModal(false)}
+        title="Schedule Maintenance Task"
+        size="md"
+      >
+        <form onSubmit={handleScheduleMaintenance} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663]">Service / Task Title</label>
+            <input
+              name="title"
+              required
+              placeholder="e.g. Laser Alignment, Shutter Tuning"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border border-[#efeeeb] focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] outline-none text-sm"
+            />
           </div>
-        </div>,
-        document.body
-      )}
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663]">Technician</label>
+            <input
+              name="technician"
+              placeholder="e.g. Alex Rivera"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border border-[#efeeeb] focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] outline-none text-sm"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663]">Target Date</label>
+            <input
+              name="date"
+              type="date"
+              required
+              className="w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border border-[#efeeeb] focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] outline-none text-sm"
+            />
+          </div>
+          <div className="flex gap-2 justify-end pt-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setShowScheduleModal(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" loading={createMaintenanceMutation.isPending}>
+              Confirm Schedule
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Availability Checking Modal */}
-      {showAvailabilityModal && createPortal(
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-slideUp">
-            <div className="p-6 border-b border-[#efeeeb] bg-[#faf9f6]">
-              <h3 className="text-lg font-bold text-[#1a1c1a] flex items-center gap-2">
-                <CalendarDays className="w-5 h-5 text-[#735c00]" /> Availability Schedule
-              </h3>
+      <Modal
+        isOpen={showAvailabilityModal}
+        onClose={() => setShowAvailabilityModal(false)}
+        title="Availability Schedule"
+        size="md"
+        footer={
+          <Button variant="secondary" className="w-full" onClick={() => setShowAvailabilityModal(false)}>
+            Close
+          </Button>
+        }
+      >
+        <div className="space-y-6">
+          {asset.status === 'Available' ? (
+            <div className="bg-[#f8fdf8] p-4 rounded-xl border border-[#e2f0e3]">
+              <h4 className="font-semibold text-[#1a4a20] flex items-center gap-1.5"><CheckCircle className="w-4 h-4" /> Currently Available</h4>
+              <p className="text-sm text-[#2e6b34] mt-1">{asset.name} is ready for immediate rental booking.</p>
             </div>
-            <div className="p-6 space-y-6">
-              <div className="bg-[#f8fdf8] p-4 rounded-xl border border-[#e2f0e3]">
-                 <h4 className="font-semibold text-[#1a4a20] flex items-center gap-1.5"><CheckCircle className="w-4 h-4" /> Currently Available</h4>
-                 <p className="text-sm text-[#2e6b34] mt-1">There are 12 units available for immediate rental today across all depot locations.</p>
-              </div>
-              
-              <div>
-                <h4 className="font-bold text-[#1a1c1a] mb-3 text-sm">Upcoming Return Dates</h4>
-                <div className="space-y-0">
-                  <div className="flex justify-between items-center text-sm border-b border-[#efeeeb] py-3">
-                    <span className="text-[#5f5e5e]">Tomorrow (Before 12:00 PM)</span>
-                    <strong className="text-[#1a1c1a] bg-[#f4f3f1] px-2 py-1 rounded-md text-xs">+2 units</strong>
-                  </div>
-                  <div className="flex justify-between items-center text-sm border-b border-[#efeeeb] py-3">
-                    <span className="text-[#5f5e5e]">Oct 28, 2024</span>
-                    <strong className="text-[#1a1c1a] bg-[#f4f3f1] px-2 py-1 rounded-md text-xs">+1 unit</strong>
-                  </div>
-                  <div className="flex justify-between items-center text-sm py-3">
-                    <span className="text-[#5f5e5e]">Nov 02, 2024</span>
-                    <strong className="text-[#1a1c1a] bg-[#f4f3f1] px-2 py-1 rounded-md text-xs">+2 units</strong>
-                  </div>
-                </div>
-              </div>
+          ) : asset.status === 'Rented' ? (
+            <div className="bg-[#fffbf2] p-4 rounded-xl border border-[#f3ead3]">
+              <h4 className="font-semibold text-[#5c4007] flex items-center gap-1.5"><Clock className="w-4 h-4" /> Currently Rented</h4>
+              <p className="text-sm text-[#7a5910] mt-1">{asset.name} is currently out on an active rental.</p>
+            </div>
+          ) : (
+            <div className="bg-[#fff5f5] p-4 rounded-xl border border-[#fbe0e0]">
+              <h4 className="font-semibold text-[#6b1e1e] flex items-center gap-1.5"><Wrench className="w-4 h-4" /> Under Maintenance</h4>
+              <p className="text-sm text-[#912f2f] mt-1">{asset.name} is temporarily unavailable due to scheduled maintenance.</p>
+            </div>
+          )}
 
-              <div className="pt-2">
-                <button 
-                  onClick={() => setShowAvailabilityModal(false)}
-                  className="w-full px-4 py-3 border border-[#d0c5af] text-[#1a1c1a] bg-[#f4f3f1] rounded-xl hover:bg-[#efeeeb] font-bold transition-colors cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
+          <div>
+            <h4 className="font-bold text-[#1a1c1a] mb-3 text-sm">Upcoming Scheduled Bookings</h4>
+            <div className="space-y-0">
+              {assetBookings.filter((b: any) => !['Completed', 'Cancelled'].includes(b.status)).length === 0 ? (
+                <p className="text-sm text-gray-500 py-3">No upcoming bookings scheduled for this asset.</p>
+              ) : (
+                assetBookings
+                  .filter((b: any) => !['Completed', 'Cancelled'].includes(b.status))
+                  .sort((a: any, b: any) => new Date(a.rawEndDate).getTime() - new Date(b.rawEndDate).getTime())
+                  .slice(0, 5)
+                  .map((b: any) => (
+                    <div key={b.id} className="flex justify-between items-center text-sm border-b border-[#efeeeb] py-3 last:border-b-0">
+                      <div>
+                        <span className="text-[#1a1c1a] font-semibold block">{b.customerName}</span>
+                        <span className="text-xs text-[#5f5e5e]">{b.startDate} → {b.endDate}</span>
+                      </div>
+                      <StatusBadge status={b.status} type="booking" />
+                    </div>
+                  ))
+              )}
             </div>
           </div>
-        </div>,
-        document.body
-      )}
+        </div>
+      </Modal>
     </>
   );
 }
