@@ -6,53 +6,67 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'motion/react';
 import api from '@/lib/api';
-import { 
-  Plus, 
-  MoreVertical, 
-  Image as ImageIcon, 
+import type { Category } from '@/types';
+import type { ApiCategory, CreateCategoryPayload, UpdateCategoryPayload } from '@/types/api';
+import { EASE_OUT_EXPO } from '@/lib/motion';
+import {
+  Plus,
+  MoreVertical,
+  Image as ImageIcon,
   ArrowRight,
   AudioLines,
   Edit3,
   Trash2,
-  FolderTree
+  FolderTree,
 } from 'lucide-react';
-import { PageHeader, Button, Input, ConfirmDialog, EmptyState, SkeletonCard } from '@/components/ui';
+import {
+  PageHeader,
+  Button,
+  Input,
+  ConfirmDialog,
+  EmptyState,
+  SkeletonCard,
+} from '@/components/ui';
 import { toast } from '@/hooks/useToast';
 
 export default function Categories() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: categories = [], isLoading } = useQuery({
+  const { data: categories = [], isLoading } = useQuery<ApiCategory[], Error, Category[]>({
     queryKey: ['categories'],
     queryFn: async () => {
-      const { data } = await api.get('/categories');
+      const { data } = await api.get<ApiCategory[]>('/categories');
       return data || [];
     },
-    select: (data) => data.map((c: any) => ({
-      id: c.id,
-      title: c.name,
-      description: '', // Not in DB currently
-      image: c.image_url,
-      itemCount: c.assets ? c.assets[0]?.count : 0,
-    }))
+    select: (data) =>
+      data.map((c: ApiCategory) => ({
+        id: c.id,
+        title: c.name,
+        description: '', // Not in DB currently
+        image: c.image_url || '',
+        itemCount: c.assets ? c.assets[0]?.count || 0 : 0,
+      })),
   });
 
   const createMutation = useMutation({
-    mutationFn: (newCategory: any) => api.post('/categories', { name: newCategory.title, image_url: newCategory.image }),
+    mutationFn: (newCategory: CreateCategoryPayload) =>
+      api.post('/categories', { name: newCategory.title, image_url: newCategory.image }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       resetForm();
-    }
+    },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...updated }: any) => api.put(`/categories/${id}`, { name: updated.title, image_url: updated.image }),
+    mutationFn: ({ id, ...updated }: UpdateCategoryPayload) =>
+      api.put(`/categories/${id}`, { name: updated.title, image_url: updated.image }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       resetForm();
-    }
+    },
   });
 
   const deleteMutation = useMutation({
@@ -61,7 +75,7 @@ export default function Categories() {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       toast.success('Category deleted');
       setDeletingCategoryId(null);
-    }
+    },
   });
 
   const [showForm, setShowForm] = useState(false);
@@ -69,15 +83,11 @@ export default function Categories() {
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [simulatedUpload, setSimulatedUpload] = useState(false);
 
   const resetForm = () => {
     setTitle('');
-    setDescription('');
     setImageUrl('');
-    setSimulatedUpload(false);
     setShowForm(false);
     setEditingCategoryId(null);
   };
@@ -90,20 +100,23 @@ export default function Categories() {
       updateMutation.mutate({
         id: editingCategoryId,
         title,
-        image: imageUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
+        image:
+          imageUrl ||
+          'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
       });
     } else {
       createMutation.mutate({
         title,
-        image: imageUrl || 'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
+        image:
+          imageUrl ||
+          'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
       });
     }
   };
 
-  const handleEditClick = (cat: any, e: React.MouseEvent) => {
+  const handleEditClick = (cat: Category, e: React.MouseEvent) => {
     e.stopPropagation();
     setTitle(cat.title);
-    setDescription(cat.description || '');
     setImageUrl(cat.image || '');
     setEditingCategoryId(cat.id);
     setOpenMenuId(null);
@@ -117,12 +130,13 @@ export default function Categories() {
   };
 
   const handleSimulatedUploadClick = () => {
-    setSimulatedUpload(true);
-    setImageUrl('https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8');
+    setImageUrl(
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuAANKEobNPf3-r8YyOUdRX-36QF9ml7QDVY3lWXjkKcVS5awlRWU1LKsNq-N2FG8S7ewSqeH1YpYGz9c8y57FRlPIWBqNrH8kFpMbXPxLAmx1sqk6yfW6EBFBnejYRVYA1UaNW5ulSc8mnJmU9i7RPokA44HEYX9ZklQxI9bPjv6lSbqRnmzFTcFhqWA9hZbEAVVYVt3nDWFpNs193V3J_C4zzIWDtqtn27UjCaDLVzKzaD20szwOd8',
+    );
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="animate-fadeIn space-y-6">
       {!showForm ? (
         <>
           <PageHeader
@@ -130,14 +144,19 @@ export default function Categories() {
             subtitle="Organize and classify your rental stock inventory."
             backTo="/inventory"
             actions={
-              <Button variant="primary" size="md" onClick={() => setShowForm(true)} icon={<Plus className="w-4 h-4" />}>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => setShowForm(true)}
+                icon={<Plus className="h-4 w-4" />}
+              >
                 New Category
               </Button>
             }
           />
 
           {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
@@ -149,76 +168,90 @@ export default function Categories() {
               description="Create categories to organize your rental inventory."
               actionLabel="Create Category"
               onAction={() => setShowForm(true)}
-              className="bg-white rounded-2xl border border-dashed border-[#d0c5af]"
+              className="bg-surface border-edge-strong rounded-2xl border border-dashed"
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {categories.map((cat: any) => (
-                <div 
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {categories.map((cat: Category, index: number) => (
+                <motion.div
                   key={cat.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.25,
+                    delay: Math.min(index * 0.04, 0.2),
+                    ease: EASE_OUT_EXPO,
+                  }}
+                  whileTap={{ scale: 0.985 }}
                   onClick={() => navigate(`/inventory?category=${encodeURIComponent(cat.title)}`)}
-                  className="bg-white rounded-2xl shadow-sm border border-[#efeeeb] overflow-hidden group hover:shadow-md transition-all duration-300 flex flex-col cursor-pointer relative"
+                  className="bg-surface border-edge group hover:border-edge-strong relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border shadow-sm transition-all duration-300 hover:shadow-md"
                 >
-                  <div className="h-48 w-full relative overflow-hidden bg-[#f4f3f1]">
+                  <div className="bg-surface-muted relative h-48 w-full overflow-hidden">
                     {cat.image ? (
-                      <img 
-                        src={cat.image} 
-                        alt={cat.title} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                      <img
+                        src={cat.image}
+                        alt={cat.title}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-[#7f7663] bg-linear-to-br from-[#efeeeb] to-[#dbdad7]">
-                        <AudioLines className="w-12 h-12 stroke-[1.5]" />
+                      <div className="text-ink-muted from-edge dark:from-surface-muted dark:to-surface-subtle flex h-full w-full flex-col items-center justify-center bg-linear-to-br to-[#dbdad7]">
+                        <AudioLines className="h-12 w-12 stroke-[1.5]" />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-linear-to-t from-black/40 to-transparent" />
                     <div className="absolute top-3 right-3 z-10">
-                      <button 
+                      <button
                         onClick={(e) => {
                           e.stopPropagation();
                           setOpenMenuId(openMenuId === cat.id ? null : cat.id);
                         }}
-                        className="bg-white/80 backdrop-blur-sm p-2 rounded-full text-[#1a1c1a] hover:bg-white transition-colors shadow-sm relative"
+                        className="bg-surface/85 text-ink hover:bg-surface relative cursor-pointer rounded-full p-2 shadow-sm backdrop-blur-sm transition-colors"
                       >
-                        <MoreVertical className="w-4 h-4" />
+                        <MoreVertical className="h-4 w-4" />
                       </button>
                       {openMenuId === cat.id && (
-                        <div className="absolute right-0 mt-2 w-40 bg-white border border-[#efeeeb] rounded-xl shadow-xl z-20 py-1 overflow-hidden">
-                          <button 
+                        <div className="bg-surface border-edge absolute right-0 z-20 mt-2 w-40 overflow-hidden rounded-xl border py-1 shadow-xl">
+                          <button
                             onClick={(e) => handleEditClick(cat, e)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-[#1a1c1a] hover:bg-gray-50 flex items-center gap-2 transition-colors cursor-pointer"
+                            className="text-ink dark:hover:bg-surface-muted flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold transition-colors hover:bg-gray-50"
                           >
-                            <Edit3 className="w-4 h-4 text-[#735c00]" /> Edit
+                            <Edit3 className="text-brand h-4 w-4" /> Edit
                           </button>
-                          <button 
+                          <button
                             onClick={(e) => handleDeleteClick(cat.id, e)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 transition-colors cursor-pointer"
+                            className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50"
                           >
-                            <Trash2 className="w-4 h-4" /> Delete
+                            <Trash2 className="h-4 w-4" /> Delete
                           </button>
                         </div>
                       )}
                     </div>
                   </div>
-                  <div className="p-5 flex-1 flex flex-col">
-                    <div className="flex justify-between items-start mb-2">
-                      <h2 className="text-lg font-bold text-[#735c00]">{cat.title}</h2>
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="mb-1 flex items-center justify-between">
+                      <h2 className="text-brand text-lg font-bold">{cat.title}</h2>
+                      <span className="bg-surface-muted dark:bg-surface-subtle text-ink-secondary rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+                        {cat.itemCount || 0} items
+                      </span>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           )}
         </>
       ) : (
-        <div className="space-y-6 max-w-2xl mx-auto animate-fadeIn">
+        <div className="animate-fadeIn mx-auto max-w-2xl space-y-6">
           <PageHeader
             title={editingCategoryId ? 'Edit Category' : 'New Category'}
             onBack={resetForm}
           />
 
-          <form onSubmit={handleSubmit} className="space-y-6 bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-[#efeeeb]">
+          <form
+            onSubmit={handleSubmit}
+            className="bg-surface border-edge space-y-6 rounded-2xl border p-6 shadow-sm md:p-8"
+          >
             <Input
               label="Category Title"
               type="text"
@@ -229,49 +262,52 @@ export default function Categories() {
             />
 
             <div className="space-y-1">
-              <label className="block text-sm font-semibold text-[#4d4635]">
-                Cover Image
-              </label>
-              <div 
-                className="relative rounded-2xl w-full h-48 md:h-64 border-2 border-dashed border-[#d0c5af] hover:border-[#735c00] flex flex-col items-center justify-center overflow-hidden bg-[#f4f3f1] transition-all group"
-              >
-                <input 
-                  type="text" 
+              <label className="text-ink-secondary block text-sm font-semibold">Cover Image</label>
+              <div className="border-edge-strong hover:border-brand bg-surface-muted group relative flex h-48 w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition-all md:h-64">
+                <input
+                  type="text"
                   placeholder="Enter image URL..."
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute inset-x-4 bottom-4 z-10 px-3 py-2 text-xs border border-[#d0c5af] rounded-lg bg-white/90 backdrop-blur-sm outline-none focus:border-[#735c00]"
+                  className="border-edge-strong bg-surface/90 text-ink focus:border-brand absolute inset-x-4 bottom-4 z-10 rounded-lg border px-3 py-2 text-xs backdrop-blur-sm outline-none"
                 />
                 {!imageUrl ? (
-                  <div 
+                  <div
                     onClick={handleSimulatedUploadClick}
-                    className="flex flex-col items-center text-center p-4 cursor-pointer w-full h-full justify-center"
+                    className="flex h-full w-full cursor-pointer flex-col items-center justify-center p-4 text-center"
                   >
-                    <ImageIcon className="text-[#7f7663] w-10 h-10 mb-2 group-hover:scale-110 transition-transform" />
-                    <p className="text-sm text-[#4d4635] font-semibold">Click to upload or paste URL below</p>
+                    <ImageIcon className="text-ink-muted mb-2 h-10 w-10 transition-transform group-hover:scale-110" />
+                    <p className="text-ink-secondary text-sm font-semibold">
+                      Click to upload or paste URL below
+                    </p>
                   </div>
                 ) : (
                   <>
-                    <img 
-                      src={imageUrl} 
-                      alt="Category Preview" 
-                      className="absolute inset-0 w-full h-full object-cover brightness-90 cursor-pointer"
+                    <img
+                      src={imageUrl}
+                      alt="Category Preview"
+                      className="absolute inset-0 h-full w-full cursor-pointer object-cover brightness-90"
                       onClick={handleSimulatedUploadClick}
                     />
-                    <div 
+                    <div
                       onClick={handleSimulatedUploadClick}
-                      className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-sm font-semibold gap-2 cursor-pointer"
+                      className="absolute inset-0 flex cursor-pointer items-center justify-center gap-2 bg-black/40 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
                     >
-                      <ImageIcon className="w-5 h-5" /> Edit Image
+                      <ImageIcon className="h-5 w-5" /> Edit Image
                     </div>
                   </>
                 )}
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[#efeeeb] flex flex-col-reverse md:flex-row md:justify-end gap-3">
-              <Button type="button" variant="secondary" onClick={resetForm} className="w-full md:w-auto">
+            <div className="border-edge flex flex-col-reverse gap-3 border-t pt-4 md:flex-row md:justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={resetForm}
+                className="w-full md:w-auto"
+              >
                 Cancel
               </Button>
               <Button
@@ -281,7 +317,7 @@ export default function Categories() {
                 className="w-full md:w-auto"
               >
                 {editingCategoryId ? 'Update Category' : 'Create Category'}
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           </form>

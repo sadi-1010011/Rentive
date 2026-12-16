@@ -3,10 +3,7 @@ import type { IPaymentRepository } from '@/repositories/interfaces';
 import { LocalStorageBase } from './BaseRepository';
 import { STORAGE_KEYS } from '@/constants';
 
-export class PaymentRepository
-  extends LocalStorageBase<Payment>
-  implements IPaymentRepository
-{
+export class PaymentRepository extends LocalStorageBase<Payment> implements IPaymentRepository {
   constructor() {
     super(STORAGE_KEYS.PAYMENTS);
   }

@@ -19,19 +19,19 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-[#735c00] hover:bg-[#5c4a00] text-white shadow-sm border border-[#735c00] active:scale-[0.98]',
+    'bg-brand hover:bg-brand-hover text-brand-contrast shadow-sm border border-brand active:scale-[0.98]',
   secondary:
-    'bg-white hover:bg-[#f4f3f1] text-[#735c00] border border-[#d0c5af] shadow-sm active:scale-[0.98]',
+    'bg-surface dark:bg-surface-muted hover:bg-surface-muted dark:hover:bg-surface-subtle text-brand dark:text-brand-hover border border-edge-strong shadow-sm active:scale-[0.98]',
   ghost:
-    'bg-transparent hover:bg-[#f4f3f1] text-[#4d4635] active:scale-[0.98]',
+    'bg-transparent hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink-secondary active:scale-[0.98]',
   danger:
-    'bg-[#ba1a1a] hover:bg-[#93000a] text-white shadow-sm border border-[#ba1a1a] active:scale-[0.98]',
+    'bg-danger hover:bg-[#93000a] text-white shadow-sm border border-danger active:scale-[0.98]',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-xs rounded-lg gap-1.5',
-  md: 'px-4 py-2.5 text-sm rounded-xl gap-2',
-  lg: 'px-6 py-3 text-sm rounded-xl gap-2.5',
+  sm: 'px-3 py-1.5 text-xs rounded-lg gap-1.5 min-h-9',
+  md: 'px-4 py-2.5 text-sm rounded-xl gap-2 min-h-11',
+  lg: 'px-6 py-3 text-sm rounded-xl gap-2.5 min-h-12',
 };
 
 export function Button({
@@ -47,10 +47,10 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center font-semibold transition-all duration-150 cursor-pointer',
+        'focus-visible:ring-brand-accent/60 inline-flex cursor-pointer items-center justify-center font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none',
         variantStyles[variant],
         sizeStyles[size],
-        (disabled || loading) && 'opacity-50 cursor-not-allowed pointer-events-none',
+        (disabled || loading) && 'pointer-events-none cursor-not-allowed opacity-50',
         className,
       )}
       disabled={disabled || loading}
@@ -63,7 +63,14 @@ export function Button({
           fill="none"
           viewBox="0 0 24 24"
         >
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          />
           <path
             className="opacity-75"
             fill="currentColor"

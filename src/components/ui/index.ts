@@ -14,3 +14,6 @@ export { SearchInput } from './SearchInput';
 export { ConfirmDialog } from './ConfirmDialog';
 export { StatusBadge } from './StatusBadge';
 export { PageHeader } from './PageHeader';
+export { Tabs } from './Tabs';
+export type { TabOption } from './Tabs';
+export { ThemeSwitcher } from './ThemeSwitcher';

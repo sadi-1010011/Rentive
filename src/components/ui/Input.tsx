@@ -50,14 +50,18 @@ export function Input({
     <div className={cn('space-y-1.5', className)}>
       <label
         htmlFor={inputId}
-        className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-0.5"
+        className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase"
       >
         {label}
-        {required && <span className="ml-0.5 text-[#ba1a1a]" aria-hidden="true">*</span>}
+        {required && (
+          <span className="text-danger ml-0.5" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       <div className="relative">
         {icon && (
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#a39d91]">
+          <div className="text-ink-faint pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
             {icon}
           </div>
         )}
@@ -77,18 +81,18 @@ export function Input({
           aria-invalid={!!error}
           aria-describedby={error ? `${inputId}-error` : undefined}
           className={cn(
-            'w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border text-sm font-medium text-[#1a1c1a] placeholder-[#a39d91] transition-all',
-            'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] focus:bg-white',
+            'bg-surface-field text-ink placeholder-ink-faint w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
+            'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
             Boolean(icon) && 'pl-11',
-            error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
-            disabled && 'opacity-50 cursor-not-allowed bg-[#f4f3f1]',
+            error ? 'border-danger' : 'border-edge',
+            disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
             inputClassName,
           )}
           {...registration}
         />
       </div>
       {error && (
-        <p id={`${inputId}-error`} className="text-xs text-[#ba1a1a] mt-1" role="alert">
+        <p id={`${inputId}-error`} className="text-danger mt-1 text-xs" role="alert">
           {error.message}
         </p>
       )}
@@ -129,10 +133,14 @@ export function SelectInput({
     <div className={cn('space-y-1.5', className)}>
       <label
         htmlFor={inputId}
-        className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-0.5"
+        className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase"
       >
         {label}
-        {required && <span className="ml-0.5 text-[#ba1a1a]" aria-hidden="true">*</span>}
+        {required && (
+          <span className="text-danger ml-0.5" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       <select
         id={inputId}
@@ -144,10 +152,10 @@ export function SelectInput({
         aria-required={required}
         aria-invalid={!!error}
         className={cn(
-          'w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border text-sm font-medium text-[#1a1c1a] transition-all',
-          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] focus:bg-white',
-          error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
-          disabled && 'opacity-50 cursor-not-allowed bg-[#f4f3f1]',
+          'bg-surface-field text-ink w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
+          'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
+          error ? 'border-danger' : 'border-edge',
+          disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
         )}
         {...registration}
       >
@@ -163,7 +171,7 @@ export function SelectInput({
         ))}
       </select>
       {error && (
-        <p className="text-xs text-[#ba1a1a] mt-1" role="alert">
+        <p className="text-danger mt-1 text-xs" role="alert">
           {error.message}
         </p>
       )}
@@ -204,10 +212,14 @@ export function Textarea({
     <div className={cn('space-y-1.5', className)}>
       <label
         htmlFor={inputId}
-        className="block text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-0.5"
+        className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase"
       >
         {label}
-        {required && <span className="ml-0.5 text-[#ba1a1a]" aria-hidden="true">*</span>}
+        {required && (
+          <span className="text-danger ml-0.5" aria-hidden="true">
+            *
+          </span>
+        )}
       </label>
       <textarea
         id={inputId}
@@ -221,15 +233,15 @@ export function Textarea({
         aria-required={required}
         aria-invalid={!!error}
         className={cn(
-          'w-full px-4 py-2.5 rounded-xl bg-[#faf9f6] border text-sm font-medium text-[#1a1c1a] placeholder-[#a39d91] transition-all resize-none',
-          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] focus:bg-white',
-          error ? 'border-[#ba1a1a]' : 'border-[#efeeeb]',
-          disabled && 'opacity-50 cursor-not-allowed bg-[#f4f3f1]',
+          'bg-surface-field text-ink placeholder-ink-faint w-full resize-none rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
+          'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
+          error ? 'border-danger' : 'border-edge',
+          disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
         )}
         {...registration}
       />
       {error && (
-        <p className="text-xs text-[#ba1a1a] mt-1" role="alert">
+        <p className="text-danger mt-1 text-xs" role="alert">
           {error.message}
         </p>
       )}

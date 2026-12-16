@@ -69,15 +69,20 @@ export const downloadInvoice = (booking: Booking, businessName = 'Rentive', curr
             </tr>
           </thead>
           <tbody>
-            ${booking.rentedAssets && booking.rentedAssets.length > 0 
-              ? booking.rentedAssets.map(a => `
+            ${
+              booking.rentedAssets && booking.rentedAssets.length > 0
+                ? booking.rentedAssets
+                    .map(
+                      (a) => `
                 <tr>
                   <td class="info-value">${a.name}<br><span style="font-size: 11px; color: #7f7663; font-weight: 400; font-family: monospace;">${a.id}</span></td>
                   <td style="font-weight: 600;">1</td>
                   <td class="amount">${sym}${a.rate?.toFixed(2) || '0.00'} / day</td>
                 </tr>
-              `).join('')
-              : `
+              `,
+                    )
+                    .join('')
+                : `
                 <tr>
                   <td class="info-value">${booking.assetName}</td>
                   <td style="font-weight: 600;">1</td>
@@ -91,62 +96,95 @@ export const downloadInvoice = (booking: Booking, businessName = 'Rentive', curr
 
       <div class="section">
         <div class="totals">
-          ${booking.subtotal !== undefined ? `
+          ${
+            booking.subtotal !== undefined
+              ? `
             <div class="total-row">
               <span>Rental Subtotal</span>
               <span>${sym}${booking.subtotal.toFixed(2)}</span>
             </div>
-          ` : ''}
-          ${booking.deliveryType === 'Delivery' ? `
+          `
+              : ''
+          }
+          ${
+            booking.deliveryType === 'Delivery'
+              ? `
             <div class="total-row">
               <span>Delivery Fee</span>
               <span>${sym}50.00</span>
             </div>
-          ` : ''}
-          ${booking.insuranceType !== 'None' ? `
+          `
+              : ''
+          }
+          ${
+            booking.insuranceType !== 'None'
+              ? `
             <div class="total-row">
               <span>Protection (${booking.insuranceType})</span>
               <span>${sym}${(() => {
                 const s = new Date(booking.startDate).getTime();
                 const e = new Date(booking.endDate).getTime();
-                const days = (!isNaN(s) && !isNaN(e)) ? Math.max(1, Math.round((e - s) / 86400000) + 1) : 1;
+                const days =
+                  !isNaN(s) && !isNaN(e) ? Math.max(1, Math.round((e - s) / 86400000) + 1) : 1;
                 const assetCount = booking.rentedAssets?.length || 1;
-                return (booking.insuranceType === 'Premium' ? 25 * days * assetCount : 10 * days * assetCount).toFixed(2);
+                return (
+                  booking.insuranceType === 'Premium'
+                    ? 25 * days * assetCount
+                    : 10 * days * assetCount
+                ).toFixed(2);
               })()}</span>
             </div>
-          ` : ''}
-          ${(booking.discount || 0) > 0 ? `
+          `
+              : ''
+          }
+          ${
+            (booking.discount || 0) > 0
+              ? `
             <div class="total-row" style="color: #006837;">
               <span style="font-weight: 600;">Discount Applied</span>
               <span style="color: #006837;">-${sym}${booking.discount?.toFixed(2)}</span>
             </div>
-          ` : ''}
+          `
+              : ''
+          }
           
           <div class="total-row grand-total">
             <span>Total Invoice</span>
             <span>${sym}${booking.total.toFixed(2)}</span>
           </div>
 
-          ${(booking.advancePaid || booking.securityDeposit) ? `
+          ${
+            booking.advancePaid || booking.securityDeposit
+              ? `
             <div style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed #d0c5af;">
-              ${(booking.advancePaid || 0) > 0 ? `
+              ${
+                (booking.advancePaid || 0) > 0
+                  ? `
                 <div class="total-row">
                   <span>Advance Paid Upfront</span>
                   <span style="color: #006837;">-${sym}${booking.advancePaid?.toFixed(2)}</span>
                 </div>
-              ` : ''}
-              ${(booking.securityDeposit || 0) > 0 ? `
+              `
+                  : ''
+              }
+              ${
+                (booking.securityDeposit || 0) > 0
+                  ? `
                 <div class="total-row">
                   <span>Refundable Deposit</span>
                   <span>${sym}${booking.securityDeposit?.toFixed(2)}</span>
                 </div>
-              ` : ''}
+              `
+                  : ''
+              }
               <div class="total-row" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #efeeeb;">
                 <span style="font-weight: 700; color: #93000a;">Balance Rent Pending</span>
                 <span style="font-weight: 800; color: #93000a; font-size: 16px;">${sym}${Math.max(0, booking.total - (booking.advancePaid || 0)).toFixed(2)}</span>
               </div>
             </div>
-          ` : ''}
+          `
+              : ''
+          }
         </div>
       </div>
 
@@ -157,12 +195,12 @@ export const downloadInvoice = (booking: Booking, businessName = 'Rentive', curr
     </div>
   `;
 
-  const opt: any = {
-    margin:       0.5,
-    filename:     `Invoice-${booking.id}.pdf`,
-    image:        { type: 'jpeg', quality: 0.98 },
-    html2canvas:  { scale: 2 },
-    jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+  const opt = {
+    margin: 0.5,
+    filename: `Invoice-${booking.id}.pdf`,
+    image: { type: 'jpeg' as const, quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' as const },
   };
 
   html2pdf().set(opt).from(invoiceHtml).save();

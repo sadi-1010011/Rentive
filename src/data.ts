@@ -33,7 +33,7 @@ export const INITIAL_CATEGORIES: Category[] = [
     description: 'Ergonomic gaming chairs, racing wheels, and flight simulator setups.',
     itemCount: 31,
     image: '/gaming_chair_1785199692217.png',
-  }
+  },
 ];
 
 export const INITIAL_ASSETS: Asset[] = [
@@ -47,7 +47,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 45000,
     healthScore: 98,
     status: 'Available',
-    utilization: 84
+    utilization: 84,
   },
   {
     id: 'CHR-044',
@@ -59,7 +59,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 12000,
     healthScore: 92,
     status: 'Rented',
-    utilization: 78
+    utilization: 78,
   },
   {
     id: 'SIM-921',
@@ -71,7 +71,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 25000,
     healthScore: 65,
     status: 'Maintenance',
-    utilization: 40
+    utilization: 40,
   },
   {
     id: 'MON-840',
@@ -83,7 +83,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 18000,
     healthScore: 100,
     status: 'Available',
-    utilization: 92
+    utilization: 92,
   },
   {
     id: 'CTR-001',
@@ -95,7 +95,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 25000,
     healthScore: 92,
     status: 'Available',
-    utilization: 78
+    utilization: 78,
   },
   {
     id: 'AUD-001',
@@ -107,7 +107,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 8000,
     healthScore: 95,
     status: 'Available',
-    utilization: 60
+    utilization: 60,
   },
   {
     id: 'PS5-002',
@@ -119,7 +119,7 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 45000,
     healthScore: 100,
     status: 'Available',
-    utilization: 10
+    utilization: 10,
   },
   {
     id: 'CTR-002',
@@ -131,8 +131,8 @@ export const INITIAL_ASSETS: Asset[] = [
     replacementValue: 25000,
     healthScore: 98,
     status: 'Available',
-    utilization: 25
-  }
+    utilization: 25,
+  },
 ];
 
 export const INITIAL_BOOKINGS: Booking[] = [
@@ -140,7 +140,8 @@ export const INITIAL_BOOKINGS: Booking[] = [
     id: 'B-2001',
     customerName: 'Sarah Jenkins',
     customerEmail: 'sarah.j@residential.net',
-    customerAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDDQScfmIEjDaMYloO30CD79q3eNKb0xrSY72IeRk_vHdNFMvp16v3IGKrNGcuTSe2kp_qg_TDAqUrZ_KYdcmREH_ixthta7j5f7EKaMlF5thH6kpYYMkkg4dB2aV2v9ae_GYwPaVx-9mnp8eL3dHxWamXn3LoYWA8W5gP8WyXLqktmjb93QM7O0FxgmtxFSIRB0iy-mR_ssFT2f9w11-ZYCYsTJgx7nS5XbonwkLszFdjY1GM9Np_h',
+    customerAvatar:
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuDDQScfmIEjDaMYloO30CD79q3eNKb0xrSY72IeRk_vHdNFMvp16v3IGKrNGcuTSe2kp_qg_TDAqUrZ_KYdcmREH_ixthta7j5f7EKaMlF5thH6kpYYMkkg4dB2aV2v9ae_GYwPaVx-9mnp8eL3dHxWamXn3LoYWA8W5gP8WyXLqktmjb93QM7O0FxgmtxFSIRB0iy-mR_ssFT2f9w11-ZYCYsTJgx7nS5XbonwkLszFdjY1GM9Np_h',
     customerTier: 'Premium',
     assetName: 'PlayStation 5 Console',
     startDate: 'Oct 15, 2024',
@@ -149,13 +150,14 @@ export const INITIAL_BOOKINGS: Booking[] = [
     details: 'Customer requested an extra controller. Make sure it is packed.',
     total: 12500,
     deliveryType: 'Pickup',
-    insuranceType: 'Premium'
+    insuranceType: 'Premium',
   },
   {
     id: 'B-2002',
     customerName: 'Michael Chang',
     customerEmail: 'm.chang@corporate.com',
-    customerAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBr_ORzYE84s-5Yte9vUKTDr7YTmVqQY6eXUhRDh5iviGFCCIbc7XoANw_g1cgu1cnBoFC702-ycJppuRq6Y-c8nLSnDpc4TiFnNs3WNEnIw3hR3U483bGfHo9xVfCnfKQ0V8oJ7kW-zSfTGj-zRkIS_q1r4LCxoxNX9xDX6opMQlDAQk1WH9JRpehYKzfpOk-GQuT-dLX5cqtR5zx2nlMUkKqwCupZWi8uNU-2T6xynNSNDF6tZsDu',
+    customerAvatar:
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuBr_ORzYE84s-5Yte9vUKTDr7YTmVqQY6eXUhRDh5iviGFCCIbc7XoANw_g1cgu1cnBoFC702-ycJppuRq6Y-c8nLSnDpc4TiFnNs3WNEnIw3hR3U483bGfHo9xVfCnfKQ0V8oJ7kW-zSfTGj-zRkIS_q1r4LCxoxNX9xDX6opMQlDAQk1WH9JRpehYKzfpOk-GQuT-dLX5cqtR5zx2nlMUkKqwCupZWi8uNU-2T6xynNSNDF6tZsDu',
     customerTier: 'Standard',
     assetName: 'Racing Steering Wheel',
     startDate: 'Oct 18, 2024',
@@ -164,13 +166,14 @@ export const INITIAL_BOOKINGS: Booking[] = [
     details: 'Awaiting final deposit confirmation for the racing setup.',
     total: 34000,
     deliveryType: 'Delivery',
-    insuranceType: 'Basic'
+    insuranceType: 'Basic',
   },
   {
     id: 'B-2003',
     customerName: 'Elena & David',
     customerEmail: 'elena.david@lifestyle.com',
-    customerAvatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBzOisOVyXFT9TN29FAx8kiTeF5i1bWT6GyuXPsztZqAVkaFqnBZTfxuH9wCi1GY6FSYr3v9S_wqEh69C543Qgxqeo45Lp4gTPlcfOk8GXxfqNXROTN8_XFB9dSnEGot0apQSaEnofvpifRpNqG73Uu65j48LTV2KkC5lSVHMsKt_Kj8ctHiThAEvYFKjAAU2lTHh8-T-eugmfo3oehMIbQhFwcagJae6HvZtLoi8a5AmlwIl8OAIWH',
+    customerAvatar:
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuBzOisOVyXFT9TN29FAx8kiTeF5i1bWT6GyuXPsztZqAVkaFqnBZTfxuH9wCi1GY6FSYr3v9S_wqEh69C543Qgxqeo45Lp4gTPlcfOk8GXxfqNXROTN8_XFB9dSnEGot0apQSaEnofvpifRpNqG73Uu65j48LTV2KkC5lSVHMsKt_Kj8ctHiThAEvYFKjAAU2lTHh8-T-eugmfo3oehMIbQhFwcagJae6HvZtLoi8a5AmlwIl8OAIWH',
     customerTier: 'VIP Gold',
     assetName: 'Curved Gaming Monitor',
     startDate: 'Oct 20, 2024',
@@ -179,8 +182,8 @@ export const INITIAL_BOOKINGS: Booking[] = [
     details: 'Fragile delivery requested.',
     total: 19530,
     deliveryType: 'Delivery',
-    insuranceType: 'Premium'
-  }
+    insuranceType: 'Premium',
+  },
 ];
 
 export const INITIAL_CUSTOMERS: Customer[] = [
@@ -189,28 +192,31 @@ export const INITIAL_CUSTOMERS: Customer[] = [
     name: 'Eleanor Vance',
     email: 'eleanor.vance@studio.com',
     phone: '+1 (555) 294-8110',
-    avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBPefIuXhWlDtj3O3uF9bfFF0xK1WfL17hLxfc2ZtoksRkNPuncfJN6H4roeX25mkeHIn-MjEQD3a5QxpMZx6HarXYE59niZz1WJ0vRZSG8KDJ2xTRXHx5h5UK2LZglGKVHC54E5Cefz0ALd6b3ip-sebzIDf2aR_nzpbRH3xMaJ1z35JZc3wuyTqvSSf87sntJ3hbYujWCKarGlwRTSCNYAYjNgEUSG3x2gu5vTSFO2ZCEznJjjHqS',
+    avatar:
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuBPefIuXhWlDtj3O3uF9bfFF0xK1WfL17hLxfc2ZtoksRkNPuncfJN6H4roeX25mkeHIn-MjEQD3a5QxpMZx6HarXYE59niZz1WJ0vRZSG8KDJ2xTRXHx5h5UK2LZglGKVHC54E5Cefz0ALd6b3ip-sebzIDf2aR_nzpbRH3xMaJ1z35JZc3wuyTqvSSf87sntJ3hbYujWCKarGlwRTSCNYAYjNgEUSG3x2gu5vTSFO2ZCEznJjjHqS',
     tier: 'VIP Gold',
-    dob: '1982-05-14'
+    dob: '1982-05-14',
   },
   {
     id: 'C-02',
     name: 'Marcus Chen',
     email: 'm.chen@logistics.com',
     phone: '+1 (555) 302-1849',
-    avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAsRVzNuw1ijBhkL6fBNMw_HaQdd0nHwRMLdO2WFqA0NKggVPeKRmKA1kU7eG54hJAMt1jum1MGPhkfL8ZHDeCHdxhTntiPIXcgC4X7yXF0Oj6QYUAl35so-7e8jwrDOGp8CVX6RTiCmm4vK5nCKYMDQ70MeqKSuNyKQkpiu9AuWuTK4fBWfqsoJamSHbz0m2kltv04q98DMBS_1b_xgkcvU_GRQVDdda-fJf0RHd3D4um9MbokYbVl',
+    avatar:
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuAsRVzNuw1ijBhkL6fBNMw_HaQdd0nHwRMLdO2WFqA0NKggVPeKRmKA1kU7eG54hJAMt1jum1MGPhkfL8ZHDeCHdxhTntiPIXcgC4X7yXF0Oj6QYUAl35so-7e8jwrDOGp8CVX6RTiCmm4vK5nCKYMDQ70MeqKSuNyKQkpiu9AuWuTK4fBWfqsoJamSHbz0m2kltv04q98DMBS_1b_xgkcvU_GRQVDdda-fJf0RHd3D4um9MbokYbVl',
     tier: 'Standard',
-    dob: '1991-11-23'
+    dob: '1991-11-23',
   },
   {
     id: 'C-03',
     name: 'Sarah Jenkins',
     email: 'sarah.j@residential.net',
     phone: '+1 (555) 123-4567',
-    avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDDQScfmIEjDaMYloO30CD79q3eNKb0xrSY72IeRk_vHdNFMvp16v3IGKrNGcuTSe2kp_qg_TDAqUrZ_KYdcmREH_ixthta7j5f7EKaMlF5thH6kpYYMkkg4dB2aV2v9ae_GYwPaVx-9mnp8eL3dHxWamXn3LoYWA8W5gP8WyXLqktmjb93QM7O0FxgmtxFSIRB0iy-mR_ssFT2f9w11-ZYCYsTJgx7nS5XbonwkLszFdjY1GM9Np_h',
+    avatar:
+      'https://lh3.googleusercontent.com/aida-public/AB6AXuDDQScfmIEjDaMYloO30CD79q3eNKb0xrSY72IeRk_vHdNFMvp16v3IGKrNGcuTSe2kp_qg_TDAqUrZ_KYdcmREH_ixthta7j5f7EKaMlF5thH6kpYYMkkg4dB2aV2v9ae_GYwPaVx-9mnp8eL3dHxWamXn3LoYWA8W5gP8WyXLqktmjb93QM7O0FxgmtxFSIRB0iy-mR_ssFT2f9w11-ZYCYsTJgx7nS5XbonwkLszFdjY1GM9Np_h',
     tier: 'Premium',
-    dob: '1988-08-08'
-  }
+    dob: '1988-08-08',
+  },
 ];
 
 export const INITIAL_LOGS: MaintenanceLog[] = [
@@ -220,8 +226,8 @@ export const INITIAL_LOGS: MaintenanceLog[] = [
     date: 'Oct 5, 2024',
     status: 'Completed',
     technician: 'Alex Rivera',
-    cost: 1200.00,
-    description: 'Replaced both analog sticks due to stick drift.'
+    cost: 1200.0,
+    description: 'Replaced both analog sticks due to stick drift.',
   },
   {
     id: 'L-02',
@@ -229,8 +235,8 @@ export const INITIAL_LOGS: MaintenanceLog[] = [
     date: 'Aug 12, 2024',
     status: 'Completed',
     technician: 'Internal',
-    cost: 0.00,
-    description: 'Updated system core firmware to v2.0 for higher video stability.'
+    cost: 0.0,
+    description: 'Updated system core firmware to v2.0 for higher video stability.',
   },
   {
     id: 'L-03',
@@ -238,7 +244,7 @@ export const INITIAL_LOGS: MaintenanceLog[] = [
     date: 'Jun 15, 2024',
     status: 'Completed',
     technician: 'Alex Rivera',
-    cost: 450.00,
-    description: 'Internal dusting and cleaning to prevent overheating.'
-  }
+    cost: 450.0,
+    description: 'Internal dusting and cleaning to prevent overheating.',
+  },
 ];

@@ -40,37 +40,35 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-[#efeeeb]',
+        'border-edge flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center',
         hideTitleOnMobile && !actions ? 'hidden md:flex' : 'flex',
         hideTitleOnMobile ? 'justify-end md:justify-between' : 'justify-between',
         className,
       )}
     >
-      <div className={cn('items-center gap-3 min-w-0', hideTitleOnMobile ? 'hidden md:flex' : 'flex')}>
+      <div
+        className={cn('min-w-0 items-center gap-3', hideTitleOnMobile ? 'hidden md:flex' : 'flex')}
+      >
         {(backTo || onBack) && (
           <button
             type="button"
             onClick={handleBack}
-            className="p-2 -ml-1 rounded-xl bg-white border border-[#efeeeb] hover:bg-[#f4f3f1] text-[#4d4635] transition-colors shrink-0 cursor-pointer"
+            className="bg-surface border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink-secondary -ml-1 shrink-0 cursor-pointer rounded-xl border p-2 transition-colors"
             aria-label="Go back"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="h-5 w-5" />
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-bold text-[#1a1c1a] tracking-tight flex items-center gap-2.5 truncate">
+          <h1 className="text-ink flex items-center gap-2.5 truncate text-2xl font-bold tracking-tight md:text-3xl">
             {icon}
             <span className="truncate">{title}</span>
           </h1>
-          {subtitle && (
-            <p className="text-sm text-[#7f7663] mt-1 font-medium">{subtitle}</p>
-          )}
+          {subtitle && <p className="text-ink-muted mt-1 text-sm font-medium">{subtitle}</p>}
         </div>
       </div>
 
-      {actions && (
-        <div className="flex items-center gap-2.5 shrink-0">{actions}</div>
-      )}
+      {actions && <div className="flex shrink-0 items-center gap-2.5">{actions}</div>}
     </header>
   );
 }

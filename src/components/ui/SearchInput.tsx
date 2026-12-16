@@ -54,24 +54,24 @@ export function SearchInput({
 
   return (
     <div className={cn('relative', className)}>
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#7f7663]" />
+      <Search className="text-ink-muted absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
       <input
         type="text"
         value={localValue}
         onChange={handleChange}
         placeholder={placeholder}
         className={cn(
-          'w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#f4f3f1] border border-[#efeeeb] text-sm text-[#1a1c1a] placeholder-[#999]',
-          'focus:outline-none focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-colors',
+          'bg-surface border-edge text-ink placeholder-ink-faint w-full rounded-xl border py-2.5 pr-9 pl-10 text-sm',
+          'focus:ring-brand-accent/30 focus:border-brand-accent shadow-xs transition-colors focus:ring-2 focus:outline-none',
         )}
       />
       {localValue && (
         <button
           onClick={handleClear}
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-md hover:bg-[#efeeeb] text-[#7f7663] cursor-pointer"
+          className="hover:bg-surface-subtle text-ink-muted absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-md p-0.5"
           aria-label="Clear search"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="h-3.5 w-3.5" />
         </button>
       )}
     </div>

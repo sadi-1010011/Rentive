@@ -1,0 +1,238 @@
+import type { BookingStatus, CustomerTier } from './index';
+
+// ─── Raw Backend API DTOs (snake_case from Supabase/Express) ────────────────────
+
+export interface ApiCategory {
+  id: string;
+  name: string;
+  image_url?: string | null;
+  assets?: Array<{ count: number }>;
+}
+
+export interface ApiAsset {
+  id: string;
+  name: string;
+  category_id: string | null;
+  categories?: { name?: string } | null;
+  sku: string;
+  image_url: string;
+  daily_rate: number;
+  replacement_value: number;
+  health_score: number;
+  status: 'Available' | 'Rented' | 'Maintenance';
+}
+
+export interface ApiBookingAsset {
+  asset_id?: string;
+  assets?: {
+    id: string;
+    name: string;
+    daily_rate: number;
+  } | null;
+}
+
+export interface ApiBooking {
+  id: string;
+  customer_id?: string;
+  customers?: {
+    name?: string;
+    email?: string;
+    avatar_url?: string;
+    tier?: CustomerTier;
+  } | null;
+  booking_assets?: ApiBookingAsset[];
+  asset_id?: string;
+  start_date: string;
+  end_date: string;
+  created_at?: string;
+  status: BookingStatus;
+  notes?: string;
+  total_amount?: number;
+  subtotal?: number;
+  discount?: number;
+  advance_paid?: number;
+  security_deposit?: number;
+  payment_method?: 'Cash' | 'UPI' | 'Card' | 'Bank' | null;
+  discount_type?: 'Percentage' | 'Rupees' | null;
+  discount_value?: number | null;
+  delivery_type?: 'Delivery' | 'Pickup';
+  insurance_type?: 'Premium' | 'Basic' | 'None';
+  cancellation_reason?: string;
+}
+
+export interface ApiCustomer {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  dob?: string;
+  avatar_url?: string;
+  tier?: CustomerTier;
+  id_document_url?: string;
+}
+
+export interface ApiNotification {
+  id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'warning' | 'success' | 'alert';
+  created_at: string;
+  is_read: boolean;
+  link?: string;
+}
+
+export interface ApiMaintenanceLog {
+  id: string;
+  asset_id: string;
+  description?: string;
+  date: string;
+  status: 'Pending' | 'Completed';
+  technician?: string;
+  cost?: number;
+}
+
+// ─── Analytics Response DTO ──────────────────────────────────────────────────────
+
+export interface AnalyticsTrendItem {
+  value: string;
+  positive: boolean;
+}
+
+export interface AnalyticsRevenuePoint {
+  month: string;
+  value: number;
+}
+
+export interface AnalyticsCategoryAllocation {
+  name: string;
+  percentage: number;
+  color: string;
+}
+
+export interface AnalyticsPaymentMethodItem {
+  method: string;
+  amount: string;
+  percentage: number;
+  color: string;
+}
+
+export interface AnalyticsMomRevenueItem {
+  month: string;
+  revenue: number;
+  label?: string;
+}
+
+export interface AnalyticsTopAsset {
+  id: string;
+  name: string;
+  image: string;
+  utilization: string;
+  insurance: string;
+  earnings: string;
+}
+
+export interface AnalyticsReportDto {
+  summary?: {
+    totalProfit?: string;
+    avgUtil?: string;
+    serviceTickets?: string;
+    avgRentalTerm?: string;
+    ytdRevenue?: string;
+    avgMomGrowth?: string;
+    trends?: {
+      profit?: AnalyticsTrendItem;
+      utilization?: AnalyticsTrendItem;
+      serviceTickets?: AnalyticsTrendItem;
+      avgRentalTerm?: AnalyticsTrendItem;
+    };
+  };
+  revenueData?: AnalyticsRevenuePoint[];
+  categoryUtilization?: AnalyticsCategoryAllocation[];
+  paymentMethodsData?: AnalyticsPaymentMethodItem[];
+  momRevenueData?: AnalyticsMomRevenueItem[];
+  topYieldingAssetsData?: AnalyticsTopAsset[];
+  optimizationInsight?: string;
+}
+
+// ─── API Payloads & Error Narrowing ─────────────────────────────────────────────
+
+export interface CreateCategoryPayload {
+  title: string;
+  image: string;
+}
+
+export interface UpdateCategoryPayload extends CreateCategoryPayload {
+  id: string;
+}
+
+export interface CreateAssetPayload {
+  name: string;
+  sku: string;
+  category_id: string;
+  daily_rate: number;
+  replacement_value: number;
+  image_url: string;
+}
+
+export interface UpdateAssetPayload extends Partial<CreateAssetPayload> {
+  id: string;
+}
+
+export interface CreateCustomerPayload {
+  name: string;
+  email: string;
+  phone: string;
+  dob?: string | null;
+  tier: CustomerTier;
+  id_document_url?: string | null;
+}
+
+export interface CreateBookingPayload {
+  customer_id: string;
+  asset_ids: string[];
+  start_date: string;
+  end_date: string;
+  status: BookingStatus;
+  notes?: string;
+  total_amount: number;
+  subtotal: number;
+  discount: number;
+  advance_paid: number;
+  security_deposit: number;
+  payment_method: 'Cash' | 'UPI' | 'Card' | 'Bank' | null;
+  discount_type: 'Percentage' | 'Rupees' | null;
+  discount_value: number | null;
+  delivery_type: 'Delivery' | 'Pickup';
+  insurance_type: 'Premium' | 'Basic' | 'None';
+}
+
+export interface UpdateBookingPayload {
+  status?: BookingStatus;
+  cancellation_reason?: string;
+  advance_paid?: number;
+}
+
+export interface CreateMaintenancePayload {
+  asset_id: string;
+  description: string;
+  date: string;
+  technician?: string;
+  cost?: number;
+  status?: 'Pending' | 'Completed';
+}
+
+export function getErrorMessage(
+  error: unknown,
+  fallback = 'An unexpected error occurred.',
+): string {
+  if (error && typeof error === 'object') {
+    const maybeAxios = error as { response?: { data?: { error?: string } }; message?: string };
+    if (maybeAxios.response?.data?.error) {
+      return maybeAxios.response.data.error;
+    }
+    if (maybeAxios.message) {
+      return maybeAxios.message;
+    }
+  }
+  return fallback;
+}

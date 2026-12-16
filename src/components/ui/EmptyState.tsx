@@ -25,16 +25,16 @@ export function EmptyState({
   className,
 }: EmptyStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center py-16 px-6 text-center', className)}>
+    <div
+      className={cn('flex flex-col items-center justify-center px-6 py-16 text-center', className)}
+    >
       {Icon && (
-        <div className="w-16 h-16 rounded-2xl bg-[#f4f3f1] flex items-center justify-center mb-5">
-          <Icon className="w-8 h-8 text-[#7f7663]" />
+        <div className="bg-surface-muted mb-5 flex h-16 w-16 items-center justify-center rounded-2xl">
+          <Icon className="text-ink-muted h-8 w-8" />
         </div>
       )}
-      <h3 className="text-lg font-bold text-[#1a1c1a] mb-2">{title}</h3>
-      {description && (
-        <p className="text-sm text-[#7f7663] max-w-sm mb-6">{description}</p>
-      )}
+      <h3 className="text-ink mb-2 text-lg font-bold">{title}</h3>
+      {description && <p className="text-ink-muted mb-6 max-w-sm text-sm">{description}</p>}
       {actionLabel && onAction && (
         <Button onClick={onAction} variant="primary" size="md">
           {actionLabel}

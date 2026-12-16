@@ -32,29 +32,19 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="sm" showCloseButton={false}>
-      <div className="text-center space-y-4">
-        <div className="mx-auto w-12 h-12 rounded-full bg-[#ffdad6] flex items-center justify-center">
-          <AlertTriangle className="w-6 h-6 text-[#ba1a1a]" />
+      <div className="space-y-4 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ffdad6] dark:bg-red-950/60">
+          <AlertTriangle className="text-danger h-6 w-6 dark:text-red-400" />
         </div>
         <div>
-          <h3 className="text-lg font-bold text-[#1a1c1a] mb-1">{title}</h3>
-          <p className="text-sm text-[#7f7663]">{message}</p>
+          <h3 className="text-ink mb-1 text-lg font-bold">{title}</h3>
+          <p className="text-ink-muted text-sm">{message}</p>
         </div>
         <div className="flex gap-3 pt-2">
-          <Button
-            variant="secondary"
-            className="flex-1"
-            onClick={onClose}
-            disabled={loading}
-          >
+          <Button variant="secondary" className="flex-1" onClick={onClose} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button
-            variant={variant}
-            className="flex-1"
-            onClick={onConfirm}
-            loading={loading}
-          >
+          <Button variant={variant} className="flex-1" onClick={onConfirm} loading={loading}>
             {confirmLabel}
           </Button>
         </div>

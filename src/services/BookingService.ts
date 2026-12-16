@@ -32,9 +32,7 @@ export class BookingService {
   }
 
   getActive(): Booking[] {
-    return this.getAll().filter(
-      (b) => b.status === 'Out for Delivery' || b.status === 'Active',
-    );
+    return this.getAll().filter((b) => b.status === 'Out for Delivery' || b.status === 'Active');
   }
 
   getCompleted(): Booking[] {
@@ -98,7 +96,12 @@ export class BookingService {
   /**
    * Check if an asset has conflicting bookings for a given date range.
    */
-  hasConflict(assetId: string, startDate: string, endDate: string, excludeBookingId?: string): boolean {
+  hasConflict(
+    assetId: string,
+    startDate: string,
+    endDate: string,
+    excludeBookingId?: string,
+  ): boolean {
     const bookings = this.getAll().filter(
       (b) =>
         b.assetId === assetId &&
@@ -122,12 +125,7 @@ export class BookingService {
    */
   getBookedDatesForAsset(assetId: string): Array<{ start: string; end: string }> {
     return this.getAll()
-      .filter(
-        (b) =>
-          b.assetId === assetId &&
-          b.status !== 'Completed' &&
-          b.status !== 'Cancelled',
-      )
+      .filter((b) => b.assetId === assetId && b.status !== 'Completed' && b.status !== 'Cancelled')
       .map((b) => ({ start: b.startDate, end: b.endDate }));
   }
 

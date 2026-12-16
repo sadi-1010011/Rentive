@@ -10,14 +10,7 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className }: SkeletonProps) {
-  return (
-    <div
-      className={cn(
-        'animate-pulse rounded-xl bg-[#efeeeb]',
-        className,
-      )}
-    />
-  );
+  return <div className={cn('bg-surface-subtle animate-pulse rounded-xl', className)} />;
 }
 
 /**
@@ -25,9 +18,11 @@ export function Skeleton({ className }: SkeletonProps) {
  */
 export function SkeletonCard({ className }: SkeletonProps) {
   return (
-    <div className={cn('bg-white rounded-2xl border border-[#efeeeb] shadow-sm p-5 space-y-4', className)}>
+    <div
+      className={cn('bg-surface border-edge space-y-4 rounded-2xl border p-5 shadow-sm', className)}
+    >
       <div className="flex items-center gap-3">
-        <Skeleton className="w-12 h-12 rounded-xl" />
+        <Skeleton className="h-12 w-12 rounded-xl" />
         <div className="flex-1 space-y-2">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/3" />
@@ -35,7 +30,7 @@ export function SkeletonCard({ className }: SkeletonProps) {
       </div>
       <Skeleton className="h-3 w-full" />
       <Skeleton className="h-3 w-4/5" />
-      <div className="flex justify-between items-center pt-2">
+      <div className="flex items-center justify-between pt-2">
         <Skeleton className="h-6 w-20" />
         <Skeleton className="h-8 w-24 rounded-lg" />
       </div>
@@ -49,7 +44,7 @@ export function SkeletonCard({ className }: SkeletonProps) {
 export function SkeletonRow({ className }: SkeletonProps) {
   return (
     <div className={cn('flex items-center gap-4 py-3', className)}>
-      <Skeleton className="w-10 h-10 rounded-full" />
+      <Skeleton className="h-10 w-10 rounded-full" />
       <div className="flex-1 space-y-2">
         <Skeleton className="h-4 w-1/2" />
         <Skeleton className="h-3 w-1/4" />
@@ -64,7 +59,9 @@ export function SkeletonRow({ className }: SkeletonProps) {
  */
 export function SkeletonMetric({ className }: SkeletonProps) {
   return (
-    <div className={cn('bg-white rounded-2xl border border-[#efeeeb] shadow-sm p-5 space-y-3', className)}>
+    <div
+      className={cn('bg-surface border-edge space-y-3 rounded-2xl border p-5 shadow-sm', className)}
+    >
       <Skeleton className="h-3 w-24" />
       <Skeleton className="h-8 w-32" />
       <Skeleton className="h-3 w-16" />

@@ -37,35 +37,66 @@ export const INSURANCE_RATES: Record<string, number> = {
 // ─── Status Colors ──────────────────────────────────────────────────────────────
 
 export const ASSET_STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
-  Available: { bg: 'bg-green-50', text: 'text-green-700', dot: 'bg-green-500' },
-  Rented: { bg: 'bg-[#ffdfa0]', text: 'text-[#5c4300]', dot: 'bg-[#795900]' },
-  Maintenance: { bg: 'bg-[#ffdad6]', text: 'text-[#93000a]', dot: 'bg-[#ba1a1a]' },
+  Available: {
+    bg: 'bg-green-50 dark:bg-green-950/60',
+    text: 'text-green-700 dark:text-green-300',
+    dot: 'bg-green-500',
+  },
+  Rented: {
+    bg: 'bg-[#ffdfa0] dark:bg-amber-950/60',
+    text: 'text-[#5c4300] dark:text-amber-300',
+    dot: 'bg-[#795900] dark:bg-amber-400',
+  },
+  Maintenance: {
+    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
+    text: 'text-[#93000a] dark:text-red-300',
+    dot: 'bg-danger dark:bg-red-400',
+  },
 };
 
-export const BOOKING_STATUS_STYLES: Record<
-  string,
-  { bg: string; text: string }
-> = {
-  'Ready for Pickup': { bg: 'bg-[#fff8e7]', text: 'text-[#735c00]' },
-  'Overdue Payment': { bg: 'bg-[#ffdad6]', text: 'text-[#93000a]' },
-  'Out for Delivery': { bg: 'bg-[#e8eeff]', text: 'text-[#1a43e5]' },
-  Active: { bg: 'bg-blue-50', text: 'text-blue-700' },
-  Completed: { bg: 'bg-green-50', text: 'text-green-700' },
-  Cancelled: { bg: 'bg-gray-100', text: 'text-gray-500' },
+export const BOOKING_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
+  'Ready for Pickup': {
+    bg: 'bg-brand-tint dark:bg-amber-950/60',
+    text: 'text-brand dark:text-amber-300',
+  },
+  'Overdue Payment': {
+    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
+    text: 'text-[#93000a] dark:text-red-300',
+  },
+  'Out for Delivery': {
+    bg: 'bg-[#e8eeff] dark:bg-blue-950/60',
+    text: 'text-[#1a43e5] dark:text-blue-300',
+  },
+  Active: { bg: 'bg-blue-50 dark:bg-blue-950/60', text: 'text-blue-700 dark:text-blue-300' },
+  Completed: { bg: 'bg-green-50 dark:bg-green-950/60', text: 'text-green-700 dark:text-green-300' },
+  Cancelled: { bg: 'bg-gray-100 dark:bg-stone-800', text: 'text-gray-500 dark:text-stone-400' },
+  Draft: {
+    bg: 'bg-surface-muted dark:bg-stone-800',
+    text: 'text-ink-secondary dark:text-stone-300',
+  },
 };
 
 export const CUSTOMER_TIER_STYLES: Record<string, { bg: string; text: string }> = {
-  'VIP Gold': { bg: 'bg-[#ffe088]', text: 'text-[#554300]' },
-  Premium: { bg: 'bg-[#e4e2e1]', text: 'text-[#1b1c1c]' },
-  Standard: { bg: 'bg-[#f4f3f1]', text: 'text-[#5f5e5e]' },
+  'VIP Gold': {
+    bg: 'bg-[#ffe088] dark:bg-amber-950/70',
+    text: 'text-[#554300] dark:text-amber-200',
+  },
+  Premium: { bg: 'bg-[#e4e2e1] dark:bg-stone-800', text: 'text-[#1b1c1c] dark:text-stone-200' },
+  Standard: {
+    bg: 'bg-surface-muted dark:bg-stone-800/80',
+    text: 'text-ink-subtle dark:text-stone-300',
+  },
 };
 
 export const PAYMENT_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
-  Paid: { bg: 'bg-green-50', text: 'text-green-700' },
-  Pending: { bg: 'bg-[#fff8e7]', text: 'text-[#735c00]' },
-  Overdue: { bg: 'bg-[#ffdad6]', text: 'text-[#93000a]' },
-  Refunded: { bg: 'bg-blue-50', text: 'text-blue-600' },
-  Partial: { bg: 'bg-orange-50', text: 'text-orange-700' },
+  Paid: { bg: 'bg-green-50 dark:bg-green-950/60', text: 'text-green-700 dark:text-green-300' },
+  Pending: { bg: 'bg-brand-tint dark:bg-amber-950/60', text: 'text-brand dark:text-amber-300' },
+  Overdue: { bg: 'bg-[#ffdad6] dark:bg-red-950/60', text: 'text-[#93000a] dark:text-red-300' },
+  Refunded: { bg: 'bg-blue-50 dark:bg-blue-950/60', text: 'text-blue-600 dark:text-blue-300' },
+  Partial: {
+    bg: 'bg-orange-50 dark:bg-orange-950/60',
+    text: 'text-orange-700 dark:text-orange-300',
+  },
 };
 
 // ─── Local Storage Keys ─────────────────────────────────────────────────────────

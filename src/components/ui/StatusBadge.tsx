@@ -36,8 +36,8 @@ export function StatusBadge({ status, type, className }: StatusBadgeProps) {
       break;
   }
 
-  const bg = styles?.bg || 'bg-[#f4f3f1]';
-  const text = styles?.text || 'text-[#4d4635]';
+  const bg = styles?.bg || 'bg-surface-muted';
+  const text = styles?.text || 'text-ink-secondary';
 
   return (
     <Badge bg={bg} text={text} className={className}>

@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAppStore } from '@/store/useAppStore';
 import { Camera, ArrowRight, CheckCircle2, Rocket, Briefcase, Plus } from 'lucide-react';
 import { Button, Input, SelectInput } from '@/components/ui';
+import { EASE_OUT_EXPO, SPRING_SNAPPY } from '@/lib/motion';
 import api from '@/lib/api';
 import { supabase } from '@/lib/supabase';
+import { toast } from '@/hooks/useToast';
 
 export default function Onboarding() {
   const { user, updateUser } = useAppStore();
   const [step, setStep] = useState(1);
-  
+
   // Step 1 State
   const [businessName, setBusinessName] = useState('');
   const [businessType, setBusinessType] = useState('Gaming & Tech');
-  
+
   // Step 2 State
   const [assetName, setAssetName] = useState('');
   const [assetRate, setAssetRate] = useState('');
@@ -23,16 +26,16 @@ export default function Onboarding() {
   const handleNext = async () => {
     if (!user?.id) return;
     setIsSaving(true);
-    
+
     try {
       if (step === 1) {
         const finalBusinessName = businessName || `${user.name?.split(' ')[0]}'s Rentals`;
         await supabase.from('profiles').upsert({
           id: user.id,
           business_name: finalBusinessName,
-          industry: businessType
+          industry: businessType,
         });
-        
+
         updateUser({
           businessName: finalBusinessName,
           businessType,
@@ -41,26 +44,32 @@ export default function Onboarding() {
         setStep(2);
       } else if (step === 2) {
         if (assetName && assetRate && assetCategory) {
-          await api.post('/assets', {
-            name: assetName,
-            category_id: null,
-            daily_rate: parseFloat(assetRate),
-            image_url: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop',
-            sku: `NEW-${Math.floor(Math.random() * 9000) + 1000}`,
-            replacement_value: parseFloat(assetRate) * 100,
-            status: 'Available',
-          }).catch(err => console.error(err));
+          await api
+            .post('/assets', {
+              name: assetName,
+              category_id: null,
+              daily_rate: parseFloat(assetRate),
+              image_url:
+                'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop',
+              sku: `NEW-${Math.floor(Math.random() * 9000) + 1000}`,
+              replacement_value: parseFloat(assetRate) * 100,
+              status: 'Available',
+            })
+            .catch(() => toast.error('Could not create initial asset; you can add it later.'));
         }
         setStep(3);
       } else if (step === 3) {
-        await supabase.from('profiles').update({
-          onboarding_completed: true
-        }).eq('id', user.id);
-        
+        await supabase
+          .from('profiles')
+          .update({
+            onboarding_completed: true,
+          })
+          .eq('id', user.id);
+
         updateUser({ hasCompletedOnboarding: true });
       }
-    } catch (err) {
-      console.error('Error saving onboarding state:', err);
+    } catch {
+      toast.error('Failed to save onboarding settings. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -71,176 +80,205 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#1a1c1a] font-sans flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
       {/* Decorative Background Elements */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-[#d4af37]/10 blur-3xl opacity-50 pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-[#735c00]/5 blur-3xl opacity-50 pointer-events-none" />
+      <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
+      <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
 
-      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl shadow-[#1a1c1a]/5 border border-[#efeeeb] p-6 md:p-10 z-10 animate-slideUp">
-        
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+        className="bg-surface shadow-ink/5 border-edge z-10 w-full max-w-2xl overflow-hidden rounded-2xl border p-6 shadow-xl md:p-10"
+      >
         {/* Progress indicator */}
-        <div className="flex items-center justify-center gap-2 mb-10">
+        <div className="mb-8 flex items-center justify-center gap-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-2">
-              <div className={`w-8 h-1 rounded-full transition-colors ${step >= i ? 'bg-[#d4af37]' : 'bg-[#efeeeb]'}`} />
+            <div key={i} className="bg-surface-subtle h-1.5 w-10 overflow-hidden rounded-full">
+              <motion.div
+                initial={false}
+                animate={{ width: step >= i ? '100%' : '0%' }}
+                transition={SPRING_SNAPPY}
+                className="bg-brand-accent h-full rounded-full"
+              />
             </div>
           ))}
         </div>
 
-        {step === 1 && (
-          <div className="animate-fadeIn">
-            <div className="flex flex-col items-center mb-10">
-              <div className="w-16 h-16 rounded-full bg-[#faf9f6] flex items-center justify-center shadow-sm border border-[#e3e2e0] mb-4">
-                <Rocket className="text-[#d4af37] w-8 h-8 stroke-[1.5]" />
-              </div>
-              <h1 className="font-display text-3xl font-bold text-[#1a1c1a] tracking-tight text-center">
-                Welcome to Rentive
-              </h1>
-              <p className="text-sm text-[#7f7663] mt-3 text-center max-w-sm mx-auto leading-relaxed">
-                Let's set up your workspace. What's the name of your rental business?
-              </p>
-            </div>
-
-            <div className="space-y-6 max-w-sm mx-auto">
-              <div className="flex flex-col items-center justify-center space-y-3 mb-4">
-                <div className="w-20 h-20 rounded-full bg-[#faf9f6] border border-dashed border-[#d0c5af] flex items-center justify-center hover:bg-gray-50 transition-colors cursor-pointer group">
-                  <Camera className="w-6 h-6 text-[#a39d91] group-hover:text-[#735c00]" />
+        <AnimatePresence mode="wait">
+          {step === 1 && (
+            <motion.div
+              key="step-1"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+            >
+              <div className="mb-10 flex flex-col items-center">
+                <div className="bg-surface-field border-edge mb-4 flex h-16 w-16 items-center justify-center rounded-full border shadow-sm">
+                  <Rocket className="text-brand-accent h-8 w-8 stroke-[1.5]" />
                 </div>
-                <span className="text-[10px] uppercase font-bold text-[#a39d91] tracking-widest">Upload Logo</span>
+                <h1 className="font-display text-ink text-center text-3xl font-bold tracking-tight">
+                  Welcome to Rentive
+                </h1>
+                <p className="text-ink-muted mx-auto mt-3 max-w-sm text-center text-sm leading-relaxed">
+                  Let's set up your workspace. What's the name of your rental business?
+                </p>
               </div>
 
-              <Input
-                label="Business Name"
-                type="text"
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                placeholder="e.g. Pixel Perfect Rentals"
-                icon={<Briefcase className="h-5 w-5" />}
-              />
+              <div className="mx-auto max-w-sm space-y-6">
+                <div className="mb-4 flex flex-col items-center justify-center space-y-3">
+                  <div className="bg-surface-field border-edge-strong hover:bg-surface-muted group flex h-20 w-20 cursor-pointer items-center justify-center rounded-full border border-dashed transition-colors">
+                    <Camera className="text-ink-faint group-hover:text-brand h-6 w-6" />
+                  </div>
+                  <span className="text-ink-faint text-[10px] font-bold tracking-widest uppercase">
+                    Upload Logo
+                  </span>
+                </div>
 
-              <SelectInput
-                label="Primary Industry"
-                value={businessType}
-                onChange={(e) => setBusinessType(e.target.value)}
-                options={[
-                  { value: 'Gaming & Tech', label: 'Gaming & Tech' },
-                  { value: 'Audio & Visual', label: 'Audio & Visual' },
-                  { value: 'Properties & Real Estate', label: 'Properties & Real Estate' },
-                  { value: 'Vehicles', label: 'Vehicles' },
-                  { value: 'Other', label: 'Other' },
-                ]}
-              />
-
-              <Button
-                onClick={handleNext}
-                loading={isSaving}
-                size="lg"
-                className="w-full mt-4"
-              >
-                Continue <ArrowRight className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="animate-fadeIn">
-            <div className="flex flex-col items-center mb-8">
-              <div className="w-16 h-16 rounded-full bg-[#fff8e7] flex items-center justify-center shadow-sm border border-[#f3ead3] mb-4">
-                <Plus className="text-[#735c00] w-8 h-8 stroke-[1.5]" />
-              </div>
-              <h1 className="font-display text-3xl font-bold text-[#1a1c1a] tracking-tight text-center">
-                Add your first asset
-              </h1>
-              <p className="text-sm text-[#7f7663] mt-3 text-center max-w-sm mx-auto leading-relaxed">
-                Start building your inventory right away. What's the first thing you want to rent out?
-              </p>
-            </div>
-
-            <div className="space-y-4 max-w-sm mx-auto">
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-                  Asset Name
-                </label>
-                <input
+                <Input
+                  label="Business Name"
                   type="text"
-                  value={assetName}
-                  onChange={(e) => setAssetName(e.target.value)}
-                  className="w-full px-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none"
-                  placeholder="e.g. Sony A7 III Camera"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="e.g. Pixel Perfect Rentals"
+                  icon={<Briefcase className="h-5 w-5" />}
                 />
+
+                <SelectInput
+                  label="Primary Industry"
+                  value={businessType}
+                  onChange={(e) => setBusinessType(e.target.value)}
+                  options={[
+                    { value: 'Gaming & Tech', label: 'Gaming & Tech' },
+                    { value: 'Audio & Visual', label: 'Audio & Visual' },
+                    { value: 'Properties & Real Estate', label: 'Properties & Real Estate' },
+                    { value: 'Vehicles', label: 'Vehicles' },
+                    { value: 'Other', label: 'Other' },
+                  ]}
+                />
+
+                <Button onClick={handleNext} loading={isSaving} size="lg" className="mt-4 w-full">
+                  Continue <ArrowRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </motion.div>
+          )}
+
+          {step === 2 && (
+            <motion.div
+              key="step-2"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+            >
+              <div className="mb-8 flex flex-col items-center">
+                <div className="bg-brand-tint mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#f3ead3] shadow-sm">
+                  <Plus className="text-brand h-8 w-8 stroke-[1.5]" />
+                </div>
+                <h1 className="font-display text-ink text-center text-3xl font-bold tracking-tight">
+                  Add your first asset
+                </h1>
+                <p className="text-ink-muted mx-auto mt-3 max-w-sm text-center text-sm leading-relaxed">
+                  Start building your inventory right away. What's the first thing you want to rent
+                  out?
+                </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="mx-auto max-w-sm space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-                    Daily Rate (₹)
-                  </label>
-                  <input
-                    type="number"
-                    value={assetRate}
-                    onChange={(e) => setAssetRate(e.target.value)}
-                    className="w-full px-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none"
-                    placeholder="e.g. 1500"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-[#7f7663] ml-1">
-                    Category
+                  <label className="text-ink-muted ml-1 text-[11px] font-bold tracking-wider uppercase">
+                    Asset Name
                   </label>
                   <input
                     type="text"
-                    value={assetCategory}
-                    onChange={(e) => setAssetCategory(e.target.value)}
-                    className="w-full px-4 py-3 bg-[#faf9f6] border border-[#efeeeb] rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#d4af37]/30 focus:border-[#d4af37] transition-all outline-none"
-                    placeholder="e.g. Cameras"
+                    value={assetName}
+                    onChange={(e) => setAssetName(e.target.value)}
+                    className="bg-surface-field border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-3 text-sm font-medium transition-all outline-none focus:ring-2"
+                    placeholder="e.g. Sony A7 III Camera"
                   />
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-ink-muted ml-1 text-[11px] font-bold tracking-wider uppercase">
+                      Daily Rate (₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={assetRate}
+                      onChange={(e) => setAssetRate(e.target.value)}
+                      className="bg-surface-field border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-3 text-sm font-medium transition-all outline-none focus:ring-2"
+                      placeholder="e.g. 1500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-ink-muted ml-1 text-[11px] font-bold tracking-wider uppercase">
+                      Category
+                    </label>
+                    <input
+                      type="text"
+                      value={assetCategory}
+                      onChange={(e) => setAssetCategory(e.target.value)}
+                      className="bg-surface-field border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-3 text-sm font-medium transition-all outline-none focus:ring-2"
+                      placeholder="e.g. Cameras"
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-8 flex gap-3">
+                  <button
+                    onClick={skipAsset}
+                    className="bg-surface border-edge text-ink-secondary hover:bg-surface-alt flex flex-1 cursor-pointer items-center justify-center rounded-xl border py-3.5 text-sm font-semibold transition-all active:scale-[0.98]"
+                  >
+                    Skip for now
+                  </button>
+                  <button
+                    onClick={handleNext}
+                    disabled={!assetName || !assetRate || !assetCategory}
+                    className="bg-ink text-surface shadow-ink/10 flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold shadow-md transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Add Asset
+                  </button>
+                </div>
               </div>
+            </motion.div>
+          )}
 
-              <div className="flex gap-3 mt-8">
-                <button
-                  onClick={skipAsset}
-                  className="flex-1 flex items-center justify-center py-3.5 bg-white border border-[#efeeeb] text-[#4d4635] rounded-xl text-sm font-semibold hover:bg-[#faf9f6] active:scale-[0.98] transition-all cursor-pointer"
-                >
-                  Skip for now
-                </button>
-                <button
-                  onClick={handleNext}
-                  disabled={!assetName || !assetRate || !assetCategory}
-                  className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-[#1a1c1a] text-white rounded-xl text-sm font-semibold hover:bg-[#2a2d2a] active:scale-[0.98] transition-all shadow-md shadow-[#1a1c1a]/10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  Add Asset
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="animate-fadeIn text-center space-y-6 py-6">
-            <div className="w-24 h-24 rounded-full bg-[#f8fdf8] flex items-center justify-center mx-auto shadow-sm border border-[#e2f0e3]">
-              <CheckCircle2 className="w-12 h-12 text-[#2e6b34] stroke-[1.5]" />
-            </div>
-            
-            <div>
-              <h1 className="font-display text-3xl font-bold text-[#1a1c1a] tracking-tight">
-                You're all set!
-              </h1>
-              <p className="text-sm text-[#7f7663] mt-3 max-w-sm mx-auto leading-relaxed">
-                Your workspace is ready. Let's head over to your dashboard and start managing your rentals.
-              </p>
-            </div>
-
-            <button
-              onClick={handleNext}
-              className="flex items-center justify-center mx-auto gap-2 px-10 py-3.5 bg-[#735c00] text-white rounded-xl text-sm font-semibold hover:bg-[#5a4500] active:scale-[0.98] transition-all shadow-md shadow-[#735c00]/20 cursor-pointer"
+          {step === 3 && (
+            <motion.div
+              key="step-3"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+              className="space-y-6 py-6 text-center"
             >
-              Go to Dashboard <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-      </div>
+              <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-[#e2f0e3] bg-[#f8fdf8] shadow-sm">
+                <CheckCircle2 className="text-success h-12 w-12 stroke-[1.5]" />
+              </div>
+
+              <div>
+                <h1 className="font-display text-ink text-3xl font-bold tracking-tight">
+                  You're all set!
+                </h1>
+                <p className="text-ink-muted mx-auto mt-3 max-w-sm text-sm leading-relaxed">
+                  Your workspace is ready. Let's head over to your dashboard and start managing your
+                  rentals.
+                </p>
+              </div>
+
+              <button
+                onClick={handleNext}
+                className="bg-brand text-brand-contrast hover:bg-brand-hover shadow-brand/20 mx-auto flex cursor-pointer items-center justify-center gap-2 rounded-xl px-10 py-3.5 text-sm font-semibold shadow-md transition-all active:scale-[0.98]"
+              >
+                Go to Dashboard <ArrowRight className="h-4 w-4" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
     </div>
   );
 }

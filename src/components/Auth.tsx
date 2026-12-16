@@ -1,8 +1,22 @@
 import React, { useState } from 'react';
-import { KeyRound, Mail, Lock, User, ArrowRight, Github, Chrome, ArrowLeft } from 'lucide-react';
-import { Button, Input } from '@/components/ui';
+import { motion } from 'motion/react';
+import {
+  KeyRound,
+  Mail,
+  Lock,
+  User,
+  ArrowRight,
+  Github,
+  Chrome,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
+import { Button, Input, ThemeSwitcher } from '@/components/ui';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 
 import { supabase } from '@/lib/supabase';
+import { getErrorMessage } from '@/types/api';
 
 interface AuthProps {
   onLogin: () => void;
@@ -15,6 +29,7 @@ export default function Auth({ onLogin }: AuthProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isResetSent, setIsResetSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -30,8 +45,8 @@ export default function Auth({ onLogin }: AuthProps) {
         },
       });
       if (error) throw error;
-    } catch (err: any) {
-      setError(err.message || `Failed to sign in with ${provider}`);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, `Failed to sign in with ${provider}`));
       setLoading(false);
     }
   };
@@ -48,21 +63,21 @@ export default function Auth({ onLogin }: AuthProps) {
         setIsResetSent(true);
         return;
       }
-      
+
       if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { full_name: name }
-          }
+            data: { full_name: name },
+          },
         });
         if (error) throw error;
-        
+
         if (data.session) {
           onLogin();
         } else {
-          setError("Check your email for the confirmation link.");
+          setError('Check your email for the confirmation link.');
         }
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -75,35 +90,49 @@ export default function Auth({ onLogin }: AuthProps) {
           onLogin();
         }
       }
-    } catch (err: any) {
-      setError(err.message || "An error occurred");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'An error occurred'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#1a1c1a] font-sans flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Decorative Background Elements */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-[#d4af37]/10 blur-3xl opacity-50 pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-[#735c00]/5 blur-3xl opacity-50 pointer-events-none" />
+    <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
+      {/* Top-right theme switcher */}
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeSwitcher compact layoutId="authThemeSwitcher" />
+      </div>
 
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-[#1a1c1a]/5 border border-[#efeeeb] p-6 md:p-10 z-10 animate-slideUp">
+      {/* Decorative Background Elements */}
+      <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
+      <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
+
+      <motion.div
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+        className="bg-surface shadow-ink/5 border-edge z-10 w-full max-w-md rounded-2xl border p-6 shadow-xl md:p-10"
+      >
         {/* Header / Logo */}
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-full bg-[#faf9f6] flex items-center justify-center shadow-sm border border-[#e3e2e0] mb-4">
-            <KeyRound className="text-[#d4af37] w-7 h-7 stroke-[1.5]" />
+        <div className="mb-8 flex flex-col items-center">
+          <div className="bg-surface-field border-edge mb-4 flex h-14 w-14 items-center justify-center rounded-full border shadow-sm">
+            <KeyRound className="text-brand-accent h-7 w-7 stroke-[1.5]" />
           </div>
-          <h1 className="font-display text-2xl font-bold text-[#1a1c1a] tracking-tight text-center">
+          <h1 className="font-display text-ink text-center text-2xl font-bold tracking-tight">
             {mode === 'login' && 'Welcome back'}
             {mode === 'signup' && 'Create an account'}
             {mode === 'forgotPassword' && 'Reset your password'}
           </h1>
-          <p className="text-sm text-[#7f7663] mt-2 text-center">
+          <p className="text-ink-muted mt-2 text-center text-sm">
             {mode === 'login' && 'Enter your details to access your workspace.'}
             {mode === 'signup' && 'Join Rentive to manage your rentals seamlessly.'}
-            {mode === 'forgotPassword' && !isResetSent && "Enter your email and we'll send you a link to reset your password."}
-            {mode === 'forgotPassword' && isResetSent && "If an account exists, a password reset link has been sent."}
+            {mode === 'forgotPassword' &&
+              !isResetSent &&
+              "Enter your email and we'll send you a link to reset your password."}
+            {mode === 'forgotPassword' &&
+              isResetSent &&
+              'If an account exists, a password reset link has been sent.'}
           </p>
         </div>
 
@@ -139,26 +168,41 @@ export default function Auth({ onLogin }: AuthProps) {
                   <button
                     type="button"
                     onClick={() => setMode('forgotPassword')}
-                    className="text-[11px] font-bold text-[#735c00] hover:text-[#d4af37] transition-colors cursor-pointer"
+                    className="text-brand hover:text-brand-accent cursor-pointer text-[11px] font-bold transition-colors"
                   >
                     Forgot password?
                   </button>
                 )}
               </div>
-              <Input
-                label="Password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                icon={<Lock className="h-5 w-5" />}
-              />
+              <div className="relative">
+                <Input
+                  label="Password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  inputClassName="pr-11"
+                  icon={<Lock className="h-5 w-5" />}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="text-ink-muted hover:text-ink absolute right-3 bottom-2.5 cursor-pointer p-1 transition-colors"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4.5 w-4.5" />
+                  ) : (
+                    <Eye className="h-4.5 w-4.5" />
+                  )}
+                </button>
+              </div>
             </div>
           )}
 
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {error}
             </div>
           )}
@@ -169,10 +213,14 @@ export default function Auth({ onLogin }: AuthProps) {
               variant="primary"
               size="lg"
               loading={loading}
-              className="w-full mt-4"
+              className="mt-4 w-full"
             >
-              {mode === 'login' ? 'Sign In' : mode === 'signup' ? 'Create Account' : 'Send Reset Link'}
-              {!loading && <ArrowRight className="w-4 h-4" />}
+              {mode === 'login'
+                ? 'Sign In'
+                : mode === 'signup'
+                  ? 'Create Account'
+                  : 'Send Reset Link'}
+              {!loading && <ArrowRight className="h-4 w-4" />}
             </Button>
           )}
         </form>
@@ -180,9 +228,9 @@ export default function Auth({ onLogin }: AuthProps) {
         {mode !== 'forgotPassword' && (
           <>
             <div className="mt-8 flex items-center justify-between">
-              <hr className="w-full border-[#efeeeb]" />
-              <span className="p-2 text-xs font-medium text-[#a39d91] bg-white">or</span>
-              <hr className="w-full border-[#efeeeb]" />
+              <hr className="border-edge w-full" />
+              <span className="text-ink-faint bg-surface p-2 text-xs font-medium">or</span>
+              <hr className="border-edge w-full" />
             </div>
 
             <div className="mt-6 grid grid-cols-2 gap-3">
@@ -190,28 +238,28 @@ export default function Auth({ onLogin }: AuthProps) {
                 type="button"
                 disabled={loading}
                 onClick={() => handleOAuthLogin('github')}
-                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-[#efeeeb] rounded-xl text-sm font-semibold text-[#4d4635] hover:bg-[#faf9f6] transition-colors cursor-pointer disabled:opacity-50"
+                className="bg-surface dark:bg-surface-muted border-edge text-ink-secondary hover:bg-surface-alt dark:hover:bg-surface-subtle flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50"
               >
-                <Github className="w-5 h-5" />
+                <Github className="h-5 w-5" />
                 <span className="hidden sm:inline">GitHub</span>
               </button>
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => handleOAuthLogin('google')}
-                className="flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-[#efeeeb] rounded-xl text-sm font-semibold text-[#4d4635] hover:bg-[#faf9f6] transition-colors cursor-pointer disabled:opacity-50"
+                className="bg-surface dark:bg-surface-muted border-edge text-ink-secondary hover:bg-surface-alt dark:hover:bg-surface-subtle flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-50"
               >
-                <Chrome className="w-5 h-5 text-blue-500" />
+                <Chrome className="h-5 w-5 text-blue-500" />
                 <span className="hidden sm:inline">Google</span>
               </button>
             </div>
 
             {/* Toggle Mode */}
-            <p className="mt-8 text-center text-sm text-[#7f7663]">
-              {mode === 'login' ? "Don't have an account? " : "Already have an account? "}
+            <p className="text-ink-muted mt-8 text-center text-sm">
+              {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
               <button
                 onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
-                className="font-bold text-[#d4af37] hover:text-[#735c00] transition-colors cursor-pointer underline-offset-4 hover:underline"
+                className="text-brand-accent hover:text-brand dark:hover:text-brand-hover cursor-pointer font-bold underline-offset-4 transition-colors hover:underline"
               >
                 {mode === 'login' ? 'Sign up' : 'Log in'}
               </button>
@@ -226,14 +274,14 @@ export default function Auth({ onLogin }: AuthProps) {
                 setMode('login');
                 setIsResetSent(false);
               }}
-              className="inline-flex items-center gap-1.5 font-bold text-[#4d4635] hover:text-[#1a1c1a] transition-colors cursor-pointer text-sm group"
+              className="text-ink-secondary hover:text-ink group inline-flex cursor-pointer items-center gap-1.5 text-sm font-bold transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
+              <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
               Back to login
             </button>
           </div>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

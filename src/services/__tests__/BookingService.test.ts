@@ -152,28 +152,14 @@ describe('BookingService', () => {
 
   describe('hasConflict', () => {
     it('detects overlapping bookings for same asset', () => {
-      service.create(
-        mockCustomer,
-        mockAsset,
-        '2024-10-15',
-        '2024-10-22',
-        'Pickup',
-        'None',
-      );
+      service.create(mockCustomer, mockAsset, '2024-10-15', '2024-10-22', 'Pickup', 'None');
 
       // Overlapping range
       expect(service.hasConflict('CAM-001', '2024-10-20', '2024-10-25')).toBe(true);
     });
 
     it('allows non-overlapping booking', () => {
-      service.create(
-        mockCustomer,
-        mockAsset,
-        '2024-10-15',
-        '2024-10-22',
-        'Pickup',
-        'None',
-      );
+      service.create(mockCustomer, mockAsset, '2024-10-15', '2024-10-22', 'Pickup', 'None');
 
       // After existing booking
       expect(service.hasConflict('CAM-001', '2024-10-25', '2024-10-30')).toBe(false);

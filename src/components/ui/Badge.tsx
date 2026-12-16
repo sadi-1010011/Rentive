@@ -12,11 +12,16 @@ interface BadgeProps {
   className?: string;
 }
 
-export function Badge({ children, bg = 'bg-[#f4f3f1]', text = 'text-[#4d4635]', className }: BadgeProps) {
+export function Badge({
+  children,
+  bg = 'bg-surface-muted dark:bg-surface-subtle',
+  text = 'text-ink-secondary',
+  className,
+}: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider',
+        'inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase',
         bg,
         text,
         className,

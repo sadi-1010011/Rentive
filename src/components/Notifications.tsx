@@ -1,44 +1,48 @@
 import React from 'react';
-import { 
-  Bell, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Info, 
-  Package, 
-  Check
-} from 'lucide-react';
-import { PageHeader, Button, EmptyState, SkeletonRow } from '@/components/ui';
+import { Bell, CheckCircle2, AlertTriangle, Info, Package, Check } from 'lucide-react';
+import { PageHeader, Button, EmptyState, SkeletonRow, Tabs } from '@/components/ui';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { ApiNotification } from '@/types/api';
+
+interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: ApiNotification['type'];
+  time: string;
+  isRead: boolean;
+  link?: string;
+}
 
 export default function Notifications() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filter, setFilter] = React.useState<'All' | 'Unread'>('All');
 
-  const { data: notifications = [], isLoading } = useQuery({
+  const { data: notifications = [], isLoading } = useQuery<NotificationItem[]>({
     queryKey: ['notifications'],
     queryFn: async () => {
-      const { data } = await api.get('/notifications');
-      return data.map((n: any) => ({
+      const { data } = await api.get<ApiNotification[]>('/notifications');
+      return data.map((n: ApiNotification) => ({
         id: n.id,
         title: n.title,
         message: n.message,
         type: n.type,
         time: new Date(n.created_at).toLocaleString(),
         isRead: n.is_read,
-        link: n.link
+        link: n.link,
       }));
-    }
+    },
   });
 
   const markAsReadMutation = useMutation({
     mutationFn: (id: string) => api.put(`/notifications/${id}/read`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
-  const unreadCount = notifications.filter((n: any) => !n.isRead).length;
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const handleMarkAllAsRead = () => {
     markAsReadMutation.mutate('all');
@@ -51,35 +55,47 @@ export default function Notifications() {
     }
   };
 
-  const filteredNotifications = notifications.filter((n: any) => {
+  const filteredNotifications = notifications.filter((n) => {
     if (filter === 'Unread') return !n.isRead;
     return true;
   });
 
   const getIcon = (type: string) => {
     switch (type) {
-      case 'success': return <CheckCircle2 className="w-5 h-5 text-green-600" />;
-      case 'warning': return <Package className="w-5 h-5 text-orange-500" />;
-      case 'alert': return <AlertTriangle className="w-5 h-5 text-red-500" />;
+      case 'success':
+        return <CheckCircle2 className="h-5 w-5 text-green-600" />;
+      case 'warning':
+        return <Package className="h-5 w-5 text-orange-500" />;
+      case 'alert':
+        return <AlertTriangle className="h-5 w-5 text-red-500" />;
       case 'info':
-      default: return <Info className="w-5 h-5 text-blue-500" />;
+      default:
+        return <Info className="h-5 w-5 text-blue-500" />;
     }
   };
 
   const getBgColor = (type: string) => {
     switch (type) {
-      case 'success': return 'bg-green-50';
-      case 'warning': return 'bg-orange-50';
-      case 'alert': return 'bg-red-50';
+      case 'success':
+        return 'bg-green-50 dark:bg-green-950/60';
+      case 'warning':
+        return 'bg-orange-50 dark:bg-orange-950/60';
+      case 'alert':
+        return 'bg-red-50 dark:bg-red-950/60';
       case 'info':
-      default: return 'bg-blue-50';
+      default:
+        return 'bg-blue-50 dark:bg-blue-950/60';
     }
   };
 
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Notifications" subtitle="Stay updated with your workspace activities" icon={<Bell className="w-6 h-6 text-[#735c00]" />} />
+        <PageHeader
+          title="Notifications"
+          subtitle="Stay updated with your workspace activities"
+          icon={<Bell className="text-brand h-6 w-6" />}
+        />
         <div className="space-y-3">
           <SkeletonRow />
           <SkeletonRow />
@@ -90,39 +106,34 @@ export default function Notifications() {
   }
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="animate-fadeIn space-y-6">
       <PageHeader
         title="Notifications"
         subtitle="Stay updated with your workspace activities"
-        icon={<Bell className="w-6 h-6 text-[#735c00]" />}
+        icon={<Bell className="text-brand h-6 w-6" />}
         actions={
           unreadCount > 0 ? (
-            <Button variant="secondary" size="sm" onClick={handleMarkAllAsRead} icon={<Check className="w-4 h-4" />}>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleMarkAllAsRead}
+              icon={<Check className="h-4 w-4" />}
+            >
               Mark all read
             </Button>
           ) : undefined
         }
       />
 
-      <div className="flex gap-2 mb-4">
-        <button 
-          onClick={() => setFilter('All')}
-          className={`px-4 py-2 rounded-full text-sm font-bold transition-colors cursor-pointer ${filter === 'All' ? 'bg-[#1a1c1a] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-        >
-          All
-        </button>
-        <button 
-          onClick={() => setFilter('Unread')}
-          className={`px-4 py-2 rounded-full text-sm font-bold transition-colors flex items-center gap-2 cursor-pointer ${filter === 'Unread' ? 'bg-[#1a1c1a] text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
-        >
-          Unread
-          {unreadCount > 0 && (
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${filter === 'Unread' ? 'bg-[#735c00] text-white' : 'bg-[#735c00] text-white'}`}>
-              {unreadCount}
-            </span>
-          )}
-        </button>
-      </div>
+      <Tabs
+        layoutId="notificationsFilterTabs"
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { value: 'All', label: 'All' },
+          { value: 'Unread', label: 'Unread', badge: unreadCount },
+        ]}
+      />
 
       <div className="space-y-3">
         {filteredNotifications.length === 0 ? (
@@ -130,39 +141,45 @@ export default function Notifications() {
             icon={Bell}
             title="You're all caught up!"
             description="No new notifications at this time."
-            className="bg-white rounded-2xl border border-dashed border-[#d0c5af]"
+            className="bg-surface border-edge-strong rounded-2xl border border-dashed"
           />
         ) : (
-          filteredNotifications.map((notification: any) => (
-            <div 
+          filteredNotifications.map((notification) => (
+            <div
               key={notification.id}
               onClick={() => handleNotificationClick(notification.id, notification.link)}
-              className={`p-4 rounded-xl border transition-all cursor-pointer flex gap-4 ${
-                notification.isRead 
-                  ? 'bg-white border-gray-100 hover:border-gray-200 opacity-70' 
-                  : 'bg-white border-[#d0c5af] hover:border-[#735c00] shadow-sm'
+              className={`flex cursor-pointer gap-4 rounded-xl border p-4 transition-all ${
+                notification.isRead
+                  ? 'bg-surface dark:border-edge dark:hover:border-edge-strong border-gray-100 opacity-70 hover:border-gray-200'
+                  : 'bg-surface border-edge-strong dark:border-brand-accent/40 hover:border-brand shadow-sm'
               }`}
             >
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${getBgColor(notification.type)}`}>
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${getBgColor(notification.type)}`}
+              >
                 {getIcon(notification.type)}
               </div>
-              
+
               <div className="flex-1">
-                <div className="flex justify-between items-start mb-1">
-                  <h3 className={`text-sm font-bold ${notification.isRead ? 'text-gray-700' : 'text-[#1a1c1a]'}`}>
+                <div className="mb-1 flex items-start justify-between">
+                  <h3
+                    className={`text-sm font-bold ${notification.isRead ? 'dark:text-ink-secondary text-gray-700' : 'text-ink'}`}
+                  >
                     {notification.title}
                   </h3>
-                  <span className="text-xs text-gray-400 whitespace-nowrap ml-2">
+                  <span className="dark:text-ink-muted ml-2 text-xs whitespace-nowrap text-gray-400">
                     {notification.time}
                   </span>
                 </div>
-                <p className={`text-sm ${notification.isRead ? 'text-gray-500' : 'text-[#4d4635]'}`}>
+                <p
+                  className={`text-sm ${notification.isRead ? 'dark:text-ink-muted text-gray-500' : 'text-ink-secondary'}`}
+                >
                   {notification.message}
                 </p>
               </div>
-              
+
               {!notification.isRead && (
-                <div className="w-2.5 h-2.5 rounded-full bg-[#735c00] mt-2 shrink-0"></div>
+                <div className="bg-brand mt-2 h-2.5 w-2.5 shrink-0 rounded-full"></div>
               )}
             </div>
           ))

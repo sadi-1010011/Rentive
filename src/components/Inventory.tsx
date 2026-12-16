@@ -6,14 +6,22 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
 import api from '@/lib/api';
-import type { Category, Booking, Asset } from '@/types';
-import { 
-  SlidersHorizontal, 
-  MoreVertical, 
-  Trash2, 
-  Edit3, 
-  Plus, 
+import type { Asset } from '@/types';
+import type {
+  ApiAsset,
+  ApiBooking,
+  ApiCategory,
+  CreateAssetPayload,
+  UpdateAssetPayload,
+} from '@/types/api';
+import {
+  SlidersHorizontal,
+  MoreVertical,
+  Trash2,
+  Edit3,
+  Plus,
   Info,
   Image as ImageIcon,
   DollarSign,
@@ -21,37 +29,46 @@ import {
   FolderPlus,
   Calendar,
   X,
-  Layers
+  Layers,
 } from 'lucide-react';
-import { PageHeader, SearchInput, StatusBadge, EmptyState, ConfirmDialog, Button } from '@/components/ui';
+import {
+  PageHeader,
+  SearchInput,
+  StatusBadge,
+  EmptyState,
+  ConfirmDialog,
+  Button,
+  SkeletonCard,
+} from '@/components/ui';
 import { toast } from '@/hooks/useToast';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 
 export default function Inventory() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const { data: categories = [] } = useQuery<Category[]>({
+  const { data: categories = [] } = useQuery<ApiCategory[]>({
     queryKey: ['categories'],
     queryFn: async () => {
-      const { data } = await api.get('/categories');
+      const { data } = await api.get<ApiCategory[]>('/categories');
       return data;
-    }
+    },
   });
 
-  const { data: bookings = [] } = useQuery<Booking[]>({
+  const { data: bookings = [] } = useQuery<ApiBooking[]>({
     queryKey: ['bookings'],
     queryFn: async () => {
-      const { data } = await api.get('/bookings');
+      const { data } = await api.get<ApiBooking[]>('/bookings');
       return data;
-    }
+    },
   });
 
   const { data: assets = [], isLoading: isLoadingAssets } = useQuery<Asset[]>({
     queryKey: ['assets'],
     queryFn: async () => {
-      const { data } = await api.get('/assets');
-      return data.map((a: any) => ({
+      const { data } = await api.get<ApiAsset[]>('/assets');
+      return data.map((a: ApiAsset) => ({
         id: a.id,
         name: a.name,
         category: a.categories?.name || 'Uncategorized',
@@ -64,23 +81,23 @@ export default function Inventory() {
         status: a.status,
         utilization: 0,
       }));
-    }
+    },
   });
 
   const createAssetMutation = useMutation({
-    mutationFn: (newAsset: any) => api.post('/assets', newAsset),
+    mutationFn: (newAsset: CreateAssetPayload) => api.post('/assets', newAsset),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
       resetForm();
-    }
+    },
   });
 
   const updateAssetMutation = useMutation({
-    mutationFn: ({ id, ...updated }: any) => api.put(`/assets/${id}`, updated),
+    mutationFn: ({ id, ...updated }: UpdateAssetPayload) => api.put(`/assets/${id}`, updated),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
       resetForm();
-    }
+    },
   });
 
   const deleteAssetMutation = useMutation({
@@ -89,11 +106,13 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
       toast.success('Asset deleted from inventory');
       setDeletingAssetId(null);
-    }
+    },
   });
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'All Items');
+  const [selectedCategory, setSelectedCategory] = useState(
+    searchParams.get('category') || 'All Items',
+  );
   const [showAddForm, setShowAddForm] = useState(searchParams.get('openAddForm') === 'true');
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
   const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
@@ -101,7 +120,9 @@ export default function Inventory() {
   const [showFilterPopup, setShowFilterPopup] = useState(false);
   const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') || 'All');
 
-  const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(searchParams.get('checkAvailability') === 'true');
+  const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(
+    searchParams.get('checkAvailability') === 'true',
+  );
   const [availabilityFrom, setAvailabilityFrom] = useState('');
   const [availabilityTo, setAvailabilityTo] = useState('');
 
@@ -119,18 +140,23 @@ export default function Inventory() {
     if (!availabilityFrom || !availabilityTo) return new Set();
     const start = new Date(availabilityFrom).getTime();
     const end = new Date(availabilityTo).getTime();
-    
+
     if (start > end) return new Set();
 
-    return new Set(bookings
-      .filter((b: any) => b.status !== 'Completed' && b.status !== 'Cancelled')
-      .filter((b: any) => {
-         const bStart = new Date(b.start_date || b.startDate).getTime();
-         const bEnd = new Date(b.end_date || b.endDate).getTime();
-         return bStart <= end && bEnd >= start;
-      })
-      .map((b: any) => b.booking_assets?.map((ba: any) => ba.asset_id) || [b.assetId])
-      .flat()
+    return new Set(
+      bookings
+        .filter((b: ApiBooking) => b.status !== 'Completed' && b.status !== 'Cancelled')
+        .filter((b: ApiBooking) => {
+          const bStart = new Date(b.start_date).getTime();
+          const bEnd = new Date(b.end_date).getTime();
+          return bStart <= end && bEnd >= start;
+        })
+        .map(
+          (b: ApiBooking) =>
+            b.booking_assets?.map((ba) => ba.asset_id).filter((id): id is string => Boolean(id)) ||
+            (b.asset_id ? [b.asset_id] : []),
+        )
+        .flat(),
     );
   }, [availabilityFrom, availabilityTo, bookings]);
 
@@ -164,7 +190,9 @@ export default function Inventory() {
       category_id: newCategory,
       daily_rate: Number(newRate),
       replacement_value: Number(newReplacement) || Number(newRate) * 20,
-      image_url: newImageUrl || 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+      image_url:
+        newImageUrl ||
+        'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
     };
 
     if (editingAssetId) {
@@ -179,13 +207,15 @@ export default function Inventory() {
   };
 
   // Filter list
-  const filteredAssets = assets.filter((asset: any) => {
-    const matchesSearch = asset.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          asset.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          asset.id.toLowerCase().includes(searchQuery.toLowerCase());
-    
+  const filteredAssets = assets.filter((asset: Asset) => {
+    const matchesSearch =
+      asset.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      asset.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      asset.id.toLowerCase().includes(searchQuery.toLowerCase());
+
     const matchesStatus = statusFilter === 'All' ? true : asset.status === statusFilter;
-    const matchesCategory = selectedCategory === 'All Items' ? true : asset.category === selectedCategory;
+    const matchesCategory =
+      selectedCategory === 'All Items' ? true : asset.category === selectedCategory;
     const isAvailableByDate = conflictingAssetIds.size === 0 || !conflictingAssetIds.has(asset.id);
 
     return matchesSearch && matchesStatus && matchesCategory && isAvailableByDate;
@@ -193,418 +223,512 @@ export default function Inventory() {
 
   return (
     <>
-      <div className="space-y-6 animate-fadeIn">
+      <div className="animate-fadeIn space-y-6">
         {/* Conditionally render List vs Add Form */}
-      {!showAddForm ? (
-        <>
-          <PageHeader
-            title="Inventory"
-            subtitle="Manage and track your full rental equipment."
-            hideTitleOnMobile
-          />
-
-          {/* Availability Check Bar */}
-          {showAvailabilityCheck && (
-            <div ref={availabilityRef} className="bg-white border border-[#efeeeb] rounded-2xl p-5 shadow-sm mb-6 animate-fadeIn relative overflow-hidden mt-4">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-linear-to-bl from-[#d4af37]/10 to-transparent rounded-full blur-2xl pointer-events-none transform translate-x-1/3 -translate-y-1/3" />
-              
-              <button 
-                onClick={() => {
-                  setShowAvailabilityCheck(false);
-                  setAvailabilityFrom('');
-                  setAvailabilityTo('');
-                }}
-                className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors z-10"
-                title="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-10 h-10 rounded-full bg-[#fff8e7] text-[#735c00] flex items-center justify-center shadow-inner">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-[#1a1c1a] text-sm">Check Asset Availability</h3>
-                  <p className="text-[11px] text-gray-500 font-semibold mt-0.5">Filter out assets that are booked during this period</p>
-                </div>
-              </div>
-              
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#efeeeb] hover:border-[#735c00] transition-colors flex gap-4 relative z-10">
-                <div className="flex-1 flex flex-col gap-1 relative">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-[#5f5e5e]">Start Date</label>
-                  <div className="flex items-center gap-2 text-[#1a1c1a] font-semibold text-sm">
-                    <Calendar className="w-4 h-4 text-[#735c00]" />
-                    <span className={availabilityFrom ? "" : "text-gray-400 font-normal"}>{availabilityFrom ? new Date(availabilityFrom).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "Select Date"}</span>
-                  </div>
-                  <input 
-                    type="date"
-                    value={availabilityFrom}
-                    onChange={(e) => setAvailabilityFrom(e.target.value)}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                </div>
-                <div className="w-px bg-[#efeeeb]" />
-                <div className="flex-1 flex flex-col gap-1 relative">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-[#5f5e5e]">End Date</label>
-                  <div className="flex items-center gap-2 text-[#1a1c1a] font-semibold text-sm">
-                    <Calendar className="w-4 h-4 text-[#735c00]" />
-                    <span className={availabilityTo ? "" : "text-gray-400 font-normal"}>{availabilityTo ? new Date(availabilityTo).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "Select Date"}</span>
-                  </div>
-                  <input 
-                    type="date"
-                    value={availabilityTo}
-                    min={availabilityFrom}
-                    onChange={(e) => setAvailabilityTo(e.target.value)}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Search & Filter Controls */}
-          <div className="flex gap-3 w-full">
-            <SearchInput
-              value={searchQuery}
-              onSearch={setSearchQuery}
-              placeholder="Search equipment, IDs, SKUs..."
-              className="flex-1"
+        {!showAddForm ? (
+          <>
+            <PageHeader
+              title="Inventory"
+              subtitle="Manage and track your full rental equipment."
+              hideTitleOnMobile
             />
-            <div className="relative">
-              <button 
-                onClick={() => setShowFilterPopup(!showFilterPopup)}
-                className={`h-12 px-4 rounded-xl border border-[#d0c5af] ${showFilterPopup || statusFilter !== 'All' ? 'bg-[#f4f3f1]' : 'bg-white'} text-[#1a1c1a] flex items-center justify-center gap-1 hover:bg-[#f4f3f1] transition-colors shadow-sm cursor-pointer relative`}
-                title="Filters"
-              >
-                <SlidersHorizontal className="w-5 h-5" />
-                {statusFilter !== 'All' && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-[#735c00] text-white w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shadow-sm">
-                    1
-                  </span>
-                )}
-              </button>
-              
-              {showFilterPopup && (
-                <div className="absolute right-0 top-14 w-48 bg-white border border-[#efeeeb] rounded-xl shadow-xl z-20 p-4 animate-slideUp">
-                  <h3 className="text-sm font-bold text-[#1a1c1a] mb-3">Filter by Status</h3>
-                  <div className="space-y-3">
-                    {['All', 'Available', 'Rented', 'Maintenance'].map(status => (
-                      <label key={status} className="flex items-center gap-2 cursor-pointer">
-                        <input 
-                          type="radio" 
-                          name="statusFilter"
-                          value={status}
-                          checked={statusFilter === status}
-                          onChange={(e) => setStatusFilter(e.target.value)}
-                          className="w-4 h-4 text-[#735c00] focus:ring-[#735c00]"
-                        />
-                        <span className="text-sm text-[#4d4635]">{status}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-[#efeeeb] flex justify-end">
-                    <button 
-                      onClick={() => {
-                        setStatusFilter('All');
-                        setShowFilterPopup(false);
-                      }}
-                      className="text-xs text-[#735c00] hover:underline font-semibold"
-                    >
-                      Clear Filter
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
 
-          {/* Categories Horizontal Scroll */}
-          <div className="overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0">
-            <div className="flex gap-2 w-max items-center">
-              {['All Items', ...categories.map(c => (c as any).name || c.title)].map(cat => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`h-10 px-5 rounded-full text-xs font-semibold tracking-wide transition-all ${
-                    selectedCategory === cat 
-                      ? 'bg-[#d4af37] text-[#554300] shadow-sm'
-                      : 'bg-white border border-[#d0c5af] text-[#4d4635] hover:bg-[#f4f3f1]'
-                  } whitespace-nowrap`}
+            {/* Availability Check Bar */}
+            <AnimatePresence>
+              {showAvailabilityCheck && (
+                <motion.div
+                  ref={availabilityRef}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+                  className="overflow-hidden"
                 >
-                  {cat}
-                </button>
-              ))}
-              <button
-                onClick={() => navigate('/categories')}
-                className="h-10 px-4 rounded-full text-xs font-semibold bg-[#efeeeb] text-[#4d4635] hover:bg-[#e3e2e0] flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-                Manage Categories
-              </button>
-            </div>
-          </div>
+                  <div className="bg-surface border-edge relative mb-2 overflow-hidden rounded-2xl border p-5 shadow-sm">
+                    <div className="from-brand-accent/10 pointer-events-none absolute top-0 right-0 h-32 w-32 translate-x-1/3 -translate-y-1/3 transform rounded-full bg-linear-to-bl to-transparent blur-2xl" />
 
-          {/* Inventory List */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredAssets.length === 0 ? (
-              <EmptyState
-                icon={Info}
-                title="No equipment found"
-                description="No equipment found matching those filters."
-                actionLabel="Clear all filters"
-                onAction={() => { setSearchQuery(''); setSelectedCategory('All Items'); setStatusFilter('All'); }}
-                className="col-span-full bg-white rounded-2xl border border-dashed border-[#d0c5af]"
-              />
-            ) : (
-              filteredAssets.map(asset => {
-                const totalUnits = assets.filter(a => a.name === asset.name).length;
-                const availableUnits = assets.filter(a => a.name === asset.name && a.status === 'Available').length;
-                
-                return (
-                <div 
-                  key={asset.id}
-                  className="relative overflow-hidden rounded-2xl bg-white shadow-sm border border-[#efeeeb] group"
-                >
-                  {/* Slide actions behind */}
-                  <div className="absolute inset-0 bg-[#f4f3f1] flex justify-end z-0">
-                    <button 
+                    <button
                       onClick={() => {
-                        setEditingAssetId(asset.id);
-                        setNewName(asset.name);
-                        setNewCategory((asset as any).categoryId || '');
-                        setNewSku(asset.sku);
-                        setNewRate(String(asset.rate));
-                        setNewReplacement(String(asset.replacementValue));
-                        setNewImageUrl(asset.image);
-                        setShowAddForm(true);
+                        setShowAvailabilityCheck(false);
+                        setAvailabilityFrom('');
+                        setAvailabilityTo('');
                       }}
-                      className="w-20 bg-[#e3e2e0] text-[#1a1c1a] flex flex-col items-center justify-center gap-1 hover:bg-[#d0c5af] transition-colors"
+                      className="dark:text-ink-muted dark:hover:text-ink absolute top-4 right-4 z-10 cursor-pointer text-gray-400 transition-colors hover:text-gray-600"
+                      title="Close"
                     >
-                      <Edit3 className="w-5 h-5" />
-                      <span className="text-[10px] font-bold uppercase">Edit</span>
+                      <X className="h-5 w-5" />
                     </button>
-                    <button 
-                      onClick={() => handleDeleteAsset(asset.id)}
-                      className="w-20 bg-[#ffdad6] text-[#93000a] flex flex-col items-center justify-center gap-1 hover:bg-red-200 transition-colors"
-                    >
-                      <Trash2 className="w-5 h-5" />
-                      <span className="text-[10px] font-bold uppercase">Delete</span>
-                    </button>
-                  </div>
 
-                  {/* Swipe Content */}
-                  <div 
-                    className={`relative z-10 bg-white p-4 flex gap-4 transition-transform duration-300 ${
-                      swipedAssetId === asset.id ? '-translate-x-40' : 'translate-x-0'
-                    }`}
-                  >
-                    <div 
-                      className="w-24 h-24 rounded-lg overflow-hidden bg-[#f4f3f1] shrink-0 cursor-pointer"
-                      onClick={() => navigate(`/inventory/asset/${asset.id}`)}
-                    >
-                      <img 
-                        src={asset.image} 
-                        alt={asset.name} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                    
-                    <div className="flex-1 flex flex-col justify-between">
-                      <div>
-                        <div className="flex justify-between items-start mb-1">
-                          <h3 
-                            className="font-semibold text-[#1a1c1a] text-lg leading-tight line-clamp-1 hover:text-[#735c00] cursor-pointer"
-                            onClick={() => navigate(`/inventory/asset/${asset.id}`)}
-                          >
-                            {asset.name}
-                          </h3>
-                          <button 
-                            onClick={() => setSwipedAssetId(prev => prev === asset.id ? null : asset.id)}
-                            className="text-[#5f5e5e] hover:text-[#1a1c1a]"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-                        </div>
-                        <p className="text-xs text-[#5f5e5e] mb-2 font-mono">ID: {asset.sku}</p>
+                    <div className="mb-5 flex items-center gap-3">
+                      <div className="bg-brand-tint text-brand flex h-10 w-10 items-center justify-center rounded-full shadow-inner">
+                        <Calendar className="h-5 w-5" />
                       </div>
+                      <div>
+                        <h3 className="text-ink text-sm font-bold">Check Asset Availability</h3>
+                        <p className="dark:text-ink-muted mt-0.5 text-[11px] font-semibold text-gray-500">
+                          Filter out assets that are booked during this period
+                        </p>
+                      </div>
+                    </div>
 
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <StatusBadge status={asset.status} type="asset" />
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#f4f3f1] text-[#5f5e5e]">
-                            Health: {asset.healthScore}%
+                    <div className="bg-surface dark:bg-surface-muted border-edge hover:border-brand relative z-10 flex gap-4 rounded-2xl border p-4 shadow-sm transition-colors">
+                      <div className="relative flex flex-1 flex-col gap-1">
+                        <label className="text-ink-subtle text-[10px] font-bold tracking-wider uppercase">
+                          Start Date
+                        </label>
+                        <div className="text-ink flex items-center gap-2 text-sm font-semibold">
+                          <Calendar className="text-brand h-4 w-4" />
+                          <span
+                            className={
+                              availabilityFrom
+                                ? ''
+                                : 'dark:text-ink-muted font-normal text-gray-400'
+                            }
+                          >
+                            {availabilityFrom
+                              ? new Date(availabilityFrom).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })
+                              : 'Select Date'}
                           </span>
                         </div>
-
-                        <div className={`flex items-center gap-1 ${availableUnits === 0 ? 'text-red-600' : 'text-[#735c00]'}`}>
-                          <Layers className="w-4 h-4" />
-                          <span className="text-xs font-bold">{availableUnits}/{totalUnits}</span>
+                        <input
+                          type="date"
+                          value={availabilityFrom}
+                          onChange={(e) => setAvailabilityFrom(e.target.value)}
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        />
+                      </div>
+                      <div className="bg-edge w-px" />
+                      <div className="relative flex flex-1 flex-col gap-1">
+                        <label className="text-ink-subtle text-[10px] font-bold tracking-wider uppercase">
+                          End Date
+                        </label>
+                        <div className="text-ink flex items-center gap-2 text-sm font-semibold">
+                          <Calendar className="text-brand h-4 w-4" />
+                          <span
+                            className={
+                              availabilityTo ? '' : 'dark:text-ink-muted font-normal text-gray-400'
+                            }
+                          >
+                            {availabilityTo
+                              ? new Date(availabilityTo).toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })
+                              : 'Select Date'}
+                          </span>
                         </div>
+                        <input
+                          type="date"
+                          value={availabilityTo}
+                          min={availabilityFrom}
+                          onChange={(e) => setAvailabilityTo(e.target.value)}
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        />
                       </div>
                     </div>
                   </div>
-                </div>
-                );
-              })
-            )}
-          </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-          {/* FAB moved outside the animated container */}
-        </>
-      ) : (
-
-        
-        /* Add New Asset Page */
-        <div className="space-y-8 max-w-2xl mx-auto">
-          <PageHeader
-            title={editingAssetId ? 'Edit Asset' : 'Add New Asset'}
-            onBack={resetForm}
-          />
-
-          <form onSubmit={handleSubmit} className="space-y-8">
-            {/* Section 1: Basic Information */}
-            <section className="space-y-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Info className="text-[#735c00] w-5 h-5" />
-                <h2 className="text-xs font-bold uppercase tracking-widest text-[#5f5e5e]">Basic Information</h2>
-              </div>
-              <div className="bg-white p-6 rounded-xl shadow-sm border border-[#efeeeb] grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="col-span-1 md:col-span-2 space-y-1">
-                  <label className="block text-sm font-semibold text-[#4d4635]">Asset Name</label>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="e.g. Sony A7IV"
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-transparent text-sm transition-all"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-sm font-semibold text-[#4d4635]">Category</label>
-                  <select 
-                    required
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full px-4 py-3 h-11 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-white text-sm transition-all"
-                  >
-                    {categories.length === 0 ? (
-                      <option value="" disabled>No categories available - Please create one first</option>
-                    ) : (
-                      <option value="">Select Category</option>
-                    )}
-                    {categories.map((cat: any) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name || cat.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-sm font-semibold text-[#4d4635]">Serial Number / SKU</label>
-                  <input 
-                    type="text" 
-                    required
-                    placeholder="e.g. SN-8293-XP"
-                    value={newSku}
-                    onChange={(e) => setNewSku(e.target.value)}
-                    className="w-full px-4 py-3 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-transparent text-sm transition-all"
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Section 2: Asset Visuals */}
-            <section className="space-y-4">
-              <div className="flex items-center gap-2 mb-2">
-                <ImageIcon className="text-[#735c00] w-5 h-5" />
-                <h2 className="text-xs font-bold uppercase tracking-widest text-[#5f5e5e]">Asset Visuals</h2>
-              </div>
-              <div className="bg-white p-6 rounded-xl shadow-sm border border-[#efeeeb] space-y-4">
-                <div className="relative w-full aspect-21/9 rounded-lg border-2 border-dashed border-[#d0c5af] hover:border-[#735c00] transition-all cursor-pointer flex flex-col items-center justify-center group overflow-hidden bg-[#f4f3f1]">
-                  <input 
-                    type="text" 
-                    placeholder="Enter image URL or use default..."
-                    value={newImageUrl}
-                    onChange={(e) => setNewImageUrl(e.target.value)}
-                    className="absolute inset-x-4 bottom-4 z-10 px-3 py-2 text-xs border border-[#d0c5af] rounded-lg bg-white/90 backdrop-blur-sm outline-none focus:border-[#735c00]"
-                  />
-                  {newImageUrl ? (
-                    <div className="absolute inset-0 bg-contain bg-no-repeat bg-center" style={{ backgroundImage: `url(${newImageUrl})` }} />
-                  ) : (
-                    <div className="flex flex-col items-center text-center p-4">
-                      <ImageIcon className="text-[#5f5e5e] w-10 h-10 mb-2 group-hover:text-[#735c00] transition-colors" />
-                      <p className="text-sm text-[#5f5e5e] group-hover:text-[#735c00] transition-colors font-medium">Tap to upload high-res image</p>
-                      <p className="text-xs text-[#7f7663] mt-1">Supports standard image URLs (PNG, JPG)</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* Section 3: Financials */}
-            <section className="space-y-4">
-              <div className="flex items-center gap-2 mb-2">
-                <DollarSign className="text-[#735c00] w-5 h-5" />
-                <h2 className="text-xs font-bold uppercase tracking-widest text-[#5f5e5e]">Financials</h2>
-              </div>
-              <div className="bg-white p-6 rounded-xl shadow-sm border border-[#efeeeb] grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-1">
-                  <label className="block text-sm font-semibold text-[#4d4635]">Daily Rental Rate</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#4d4635] text-sm font-semibold">₹</span>
-                    <input 
-                      type="number" 
-                      required
-                      placeholder="0.00"
-                      value={newRate}
-                      onChange={(e) => setNewRate(e.target.value)}
-                      className="w-full pl-8 pr-4 py-3 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-transparent text-sm transition-all"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-sm font-semibold text-[#4d4635]">Replacement Value</label>
-                  <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[#4d4635] text-sm font-semibold">₹</span>
-                    <input 
-                      type="number" 
-                      placeholder="0.00"
-                      value={newReplacement}
-                      onChange={(e) => setNewReplacement(e.target.value)}
-                      className="w-full pl-8 pr-4 py-3 rounded-lg border border-[#d0c5af] focus:ring-1 focus:ring-[#735c00] focus:border-[#735c00] bg-transparent text-sm transition-all"
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Bottom Actions */}
-            <div className="flex gap-4 pt-4">
-              <Button
-                type="button"
-                variant="secondary"
-                size="lg"
-                onClick={resetForm}
+            {/* Search & Filter Controls */}
+            <div className="flex w-full gap-3">
+              <SearchInput
+                value={searchQuery}
+                onSearch={setSearchQuery}
+                placeholder="Search equipment, IDs, SKUs..."
                 className="flex-1"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="lg"
-                icon={<PlusCircle className="w-5 h-5" />}
-                className="flex-2"
-              >
-                {editingAssetId ? 'Save Changes' : 'Add Asset to Inventory'}
-              </Button>
+              />
+              <div className="relative">
+                <button
+                  onClick={() => setShowFilterPopup(!showFilterPopup)}
+                  className={`border-edge-strong dark:border-edge h-11 rounded-xl border px-4 ${showFilterPopup || statusFilter !== 'All' ? 'bg-surface-muted dark:bg-surface-subtle' : 'bg-surface'} text-ink hover:bg-surface-muted relative flex cursor-pointer items-center justify-center gap-1 shadow-sm transition-colors`}
+                  title="Filters"
+                >
+                  <SlidersHorizontal className="h-5 w-5" />
+                  {statusFilter !== 'All' && (
+                    <span className="bg-brand text-brand-contrast absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold shadow-sm">
+                      1
+                    </span>
+                  )}
+                </button>
+
+                {showFilterPopup && (
+                  <div className="bg-surface border-edge animate-slideUp absolute top-14 right-0 z-20 w-48 rounded-xl border p-4 shadow-xl">
+                    <h3 className="text-ink mb-3 text-sm font-bold">Filter by Status</h3>
+                    <div className="space-y-3">
+                      {['All', 'Available', 'Rented', 'Maintenance'].map((status) => (
+                        <label key={status} className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="radio"
+                            name="statusFilter"
+                            value={status}
+                            checked={statusFilter === status}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            className="accent-brand h-4 w-4"
+                          />
+                          <span className="text-ink-secondary text-sm">{status}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="border-edge mt-4 flex justify-end border-t pt-3">
+                      <button
+                        onClick={() => {
+                          setStatusFilter('All');
+                          setShowFilterPopup(false);
+                        }}
+                        className="text-brand cursor-pointer text-xs font-semibold hover:underline"
+                      >
+                        Clear Filter
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </form>
-        </div>
-      )}
+
+            {/* Categories Horizontal Scroll */}
+            <div className="no-scrollbar -mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+              <div className="flex w-max items-center gap-2">
+                {['All Items', ...categories.map((c) => c.name)].map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`h-10 cursor-pointer rounded-full px-5 text-xs font-semibold tracking-wide transition-all ${
+                      selectedCategory === cat
+                        ? 'bg-brand-accent text-[#554300] shadow-sm'
+                        : 'bg-surface border-edge-strong dark:border-edge text-ink-secondary hover:bg-surface-muted border'
+                    } whitespace-nowrap`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+                <button
+                  onClick={() => navigate('/categories')}
+                  className="bg-surface-subtle text-ink-secondary dark:hover:bg-edge-strong flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors hover:bg-[#e3e2e0]"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  Manage Categories
+                </button>
+              </div>
+            </div>
+
+            {/* Inventory List */}
+            {isLoadingAssets ? (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <SkeletonCard />
+                <SkeletonCard />
+                <SkeletonCard />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {filteredAssets.length === 0 ? (
+                  <EmptyState
+                    icon={Info}
+                    title="No equipment found"
+                    description="No equipment found matching those filters."
+                    actionLabel="Clear all filters"
+                    onAction={() => {
+                      setSearchQuery('');
+                      setSelectedCategory('All Items');
+                      setStatusFilter('All');
+                    }}
+                    className="bg-surface border-edge-strong col-span-full rounded-2xl border border-dashed"
+                  />
+                ) : (
+                  filteredAssets.map((asset) => {
+                    const totalUnits = assets.filter((a) => a.name === asset.name).length;
+                    const availableUnits = assets.filter(
+                      (a) => a.name === asset.name && a.status === 'Available',
+                    ).length;
+
+                    return (
+                      <div
+                        key={asset.id}
+                        className="bg-surface border-edge group relative overflow-hidden rounded-2xl border shadow-sm"
+                      >
+                        {/* Slide actions behind */}
+                        <div className="bg-surface-muted absolute inset-0 z-0 flex justify-end">
+                          <button
+                            onClick={() => {
+                              setEditingAssetId(asset.id);
+                              setNewName(asset.name);
+                              setNewCategory(asset.categoryId || '');
+                              setNewSku(asset.sku);
+                              setNewRate(String(asset.rate));
+                              setNewReplacement(String(asset.replacementValue));
+                              setNewImageUrl(asset.image);
+                              setShowAddForm(true);
+                            }}
+                            className="dark:bg-surface-subtle text-ink hover:bg-edge-strong dark:hover:bg-edge-strong flex w-20 cursor-pointer flex-col items-center justify-center gap-1 bg-[#e3e2e0] transition-colors"
+                          >
+                            <Edit3 className="h-5 w-5" />
+                            <span className="text-[10px] font-bold uppercase">Edit</span>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteAsset(asset.id)}
+                            className="flex w-20 cursor-pointer flex-col items-center justify-center gap-1 bg-[#ffdad6] text-[#93000a] transition-colors hover:bg-red-200 dark:bg-red-950/70 dark:text-red-300 dark:hover:bg-red-900/70"
+                          >
+                            <Trash2 className="h-5 w-5" />
+                            <span className="text-[10px] font-bold uppercase">Delete</span>
+                          </button>
+                        </div>
+
+                        {/* Swipe Content */}
+                        <div
+                          className={`bg-surface relative z-10 flex gap-4 p-4 transition-transform duration-300 ${
+                            swipedAssetId === asset.id ? '-translate-x-40' : 'translate-x-0'
+                          }`}
+                        >
+                          <div
+                            className="bg-surface-muted h-24 w-24 shrink-0 cursor-pointer overflow-hidden rounded-lg"
+                            onClick={() => navigate(`/inventory/asset/${asset.id}`)}
+                          >
+                            <img
+                              src={asset.image}
+                              alt={asset.name}
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              referrerPolicy="no-referrer"
+                            />
+                          </div>
+
+                          <div className="flex min-w-0 flex-1 flex-col justify-between">
+                            <div>
+                              <div className="mb-1 flex items-start justify-between gap-2">
+                                <h3
+                                  className="text-ink hover:text-brand line-clamp-1 cursor-pointer text-lg leading-tight font-semibold"
+                                  onClick={() => navigate(`/inventory/asset/${asset.id}`)}
+                                >
+                                  {asset.name}
+                                </h3>
+                                <button
+                                  onClick={() =>
+                                    setSwipedAssetId((prev) =>
+                                      prev === asset.id ? null : asset.id,
+                                    )
+                                  }
+                                  className="text-ink-subtle hover:text-ink cursor-pointer"
+                                >
+                                  <MoreVertical className="h-4 w-4" />
+                                </button>
+                              </div>
+                              <p className="text-ink-subtle mb-2 font-mono text-xs">
+                                ID: {asset.sku}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusBadge status={asset.status} type="asset" />
+                                <span className="bg-surface-muted dark:bg-surface-subtle text-ink-subtle dark:text-ink-secondary inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold">
+                                  Health: {asset.healthScore}%
+                                </span>
+                              </div>
+
+                              <div
+                                className={`flex shrink-0 items-center gap-1 ${availableUnits === 0 ? 'text-red-600 dark:text-red-400' : 'text-brand'}`}
+                              >
+                                <Layers className="h-4 w-4" />
+                                <span className="text-xs font-bold">
+                                  {availableUnits}/{totalUnits}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* FAB moved outside the animated container */}
+          </>
+        ) : (
+          /* Add New Asset Page */
+          <div className="mx-auto max-w-2xl space-y-8">
+            <PageHeader
+              title={editingAssetId ? 'Edit Asset' : 'Add New Asset'}
+              onBack={resetForm}
+            />
+
+            <form onSubmit={handleSubmit} className="space-y-8">
+              {/* Section 1: Basic Information */}
+              <section className="space-y-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <Info className="text-brand h-5 w-5" />
+                  <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
+                    Basic Information
+                  </h2>
+                </div>
+                <div className="bg-surface border-edge grid grid-cols-1 gap-6 rounded-2xl border p-6 shadow-sm md:grid-cols-2">
+                  <div className="col-span-1 space-y-1 md:col-span-2">
+                    <label className="text-ink-secondary block text-sm font-semibold">
+                      Asset Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Sony A7IV"
+                      value={newName}
+                      onChange={(e) => setNewName(e.target.value)}
+                      className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent px-4 py-3 text-sm transition-all focus:ring-1"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-ink-secondary block text-sm font-semibold">
+                      Category
+                    </label>
+                    <select
+                      required
+                      value={newCategory}
+                      onChange={(e) => setNewCategory(e.target.value)}
+                      className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand bg-surface dark:bg-surface-muted text-ink h-11 w-full rounded-xl border px-4 py-3 text-sm transition-all focus:ring-1"
+                    >
+                      {categories.length === 0 ? (
+                        <option value="" disabled>
+                          No categories available - Please create one first
+                        </option>
+                      ) : (
+                        <option value="">Select Category</option>
+                      )}
+                      {categories.map((cat: ApiCategory) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-ink-secondary block text-sm font-semibold">
+                      Serial Number / SKU
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. SN-8293-XP"
+                      value={newSku}
+                      onChange={(e) => setNewSku(e.target.value)}
+                      className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent px-4 py-3 text-sm transition-all focus:ring-1"
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* Section 2: Asset Visuals */}
+              <section className="space-y-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <ImageIcon className="text-brand h-5 w-5" />
+                  <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
+                    Asset Visuals
+                  </h2>
+                </div>
+                <div className="bg-surface border-edge space-y-4 rounded-2xl border p-6 shadow-sm">
+                  <div className="border-edge-strong hover:border-brand group bg-surface-muted relative flex aspect-21/9 w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all">
+                    <input
+                      type="text"
+                      placeholder="Enter image URL or use default..."
+                      value={newImageUrl}
+                      onChange={(e) => setNewImageUrl(e.target.value)}
+                      className="border-edge-strong bg-surface/90 text-ink focus:border-brand absolute inset-x-4 bottom-4 z-10 rounded-lg border px-3 py-2 text-xs backdrop-blur-sm outline-none"
+                    />
+                    {newImageUrl ? (
+                      <div
+                        className="absolute inset-0 bg-contain bg-center bg-no-repeat"
+                        style={{ backgroundImage: `url(${newImageUrl})` }}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center p-4 text-center">
+                        <ImageIcon className="text-ink-subtle group-hover:text-brand mb-2 h-10 w-10 transition-colors" />
+                        <p className="text-ink-subtle dark:text-ink-secondary group-hover:text-brand text-sm font-medium transition-colors">
+                          Tap to upload high-res image
+                        </p>
+                        <p className="text-ink-muted mt-1 text-xs">
+                          Supports standard image URLs (PNG, JPG)
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {/* Section 3: Financials */}
+              <section className="space-y-4">
+                <div className="mb-2 flex items-center gap-2">
+                  <DollarSign className="text-brand h-5 w-5" />
+                  <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
+                    Financials
+                  </h2>
+                </div>
+                <div className="bg-surface border-edge grid grid-cols-1 gap-6 rounded-2xl border p-6 shadow-sm md:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="text-ink-secondary block text-sm font-semibold">
+                      Daily Rental Rate
+                    </label>
+                    <div className="relative">
+                      <span className="text-ink-secondary dark:text-ink-muted absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        required
+                        placeholder="0.00"
+                        value={newRate}
+                        onChange={(e) => setNewRate(e.target.value)}
+                        className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent py-3 pr-4 pl-8 text-sm transition-all focus:ring-1"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-ink-secondary block text-sm font-semibold">
+                      Replacement Value
+                    </label>
+                    <div className="relative">
+                      <span className="text-ink-secondary dark:text-ink-muted absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        placeholder="0.00"
+                        value={newReplacement}
+                        onChange={(e) => setNewReplacement(e.target.value)}
+                        className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent py-3 pr-4 pl-8 text-sm transition-all focus:ring-1"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Bottom Actions */}
+              <div className="flex gap-4 pt-4">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  onClick={resetForm}
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  icon={<PlusCircle className="h-5 w-5" />}
+                  className="flex-2"
+                >
+                  {editingAssetId ? 'Save Changes' : 'Add Asset to Inventory'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
 
       <ConfirmDialog
@@ -619,13 +743,18 @@ export default function Inventory() {
       />
 
       {!showAddForm && (
-        <button 
+        <motion.button
+          initial={{ scale: 0.85, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.94 }}
           onClick={() => setShowAddForm(true)}
-          className="fixed right-6 bottom-24 md:right-10 md:bottom-10 w-14 h-14 bg-[#735c00] hover:bg-[#5a4500] text-white rounded-2xl shadow-lg flex items-center justify-center z-40 transition-all hover:scale-105 active:scale-95 duration-100 cursor-pointer"
+          className="bg-brand hover:bg-brand-hover text-brand-contrast fixed right-4 bottom-24 z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl shadow-xl transition-colors md:right-8 md:bottom-8"
           title="Add Asset"
+          aria-label="Add Asset"
         >
-          <Plus className="w-7 h-7" />
-        </button>
+          <Plus className="h-7 w-7" />
+        </motion.button>
       )}
     </>
   );

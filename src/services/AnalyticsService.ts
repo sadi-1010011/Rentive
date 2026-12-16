@@ -2,7 +2,11 @@
  * AnalyticsService — aggregate metrics computation from real data.
  */
 
-import type { IAssetRepository, IBookingRepository, IPaymentRepository } from '@/repositories/interfaces';
+import type {
+  IAssetRepository,
+  IBookingRepository,
+  IPaymentRepository,
+} from '@/repositories/interfaces';
 import { calculateDaysBetween } from '@/lib/utils';
 
 export interface RevenueDataPoint {
@@ -60,7 +64,9 @@ export class AnalyticsService {
 
     const maintenanceCount = assets.filter((a) => a.status === 'Maintenance').length;
 
-    const completedBookings = bookings.filter((b) => b.status === 'Completed' || b.status === 'Active');
+    const completedBookings = bookings.filter(
+      (b) => b.status === 'Completed' || b.status === 'Active',
+    );
     const avgRentalDays =
       completedBookings.length > 0
         ? Math.round(

@@ -21,7 +21,7 @@ export interface User {
 
 interface AppState {
   user: User | null;
-  
+
   // Actions˚
   updateUser: (data: Partial<User>) => void;
   setUser: (user: User | null) => void;
@@ -30,10 +30,10 @@ interface AppState {
 export const useAppStore = create<AppState>((set) => ({
   user: null,
 
-  updateUser: (data) => 
-    set((state) => ({ 
-      user: state.user ? { ...state.user, ...data } : null 
+  updateUser: (data) =>
+    set((state) => ({
+      user: state.user ? { ...state.user, ...data } : null,
     })),
-    
+
   setUser: (user) => set({ user }),
 }));

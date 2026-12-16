@@ -1,28 +1,42 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Design System Color Tokens */
   --color-brand: #735c00;
   --color-brand-hover: #5a4500;
   --color-brand-accent: #d4af37;
   --color-brand-tint: #fff8e7;
+  --color-brand-contrast: #ffffff;
 
   --color-bg: #faf9f6;
+  --color-canvas: #faf9f6;
+  --color-sidebar: #faf9f6;
   --color-surface: #ffffff;
+  --color-surface-alt: #faf9f6;
+  --color-surface-field: #faf9f6;
   --color-surface-muted: #f4f3f1;
   --color-surface-subtle: #efeeeb;
 
   --color-text-primary: #1a1c1a;
   --color-text-secondary: #4d4635;
   --color-text-muted: #7f7663;
+  --color-ink: #1a1c1a;
+  --color-ink-secondary: #4d4635;
+  --color-ink-muted: #7f7663;
+  --color-ink-subtle: #5f5e5e;
+  --color-ink-faint: #a39d91;
 
   --color-border: #efeeeb;
   --color-border-strong: #d0c5af;
+  --color-edge: #efeeeb;
+  --color-edge-strong: #d0c5af;
 
   --color-success: #2e6b34;
   --color-danger: #ba1a1a;
@@ -57,8 +71,8 @@
 
 /* Custom scrollbar suppression utilities */
 @utility no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -66,9 +80,13 @@
 }
 
 body {
-  background-color: #faf9f6;
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
   font-family: var(--font-sans);
-  
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+
   /* Native App Feel */
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -77,11 +95,63 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-input, textarea {
+html.dark {
+  --color-brand: #d4af37;
+  --color-brand-hover: #e5c158;
+  --color-brand-accent: #d4af37;
+  --color-brand-tint: rgba(212, 175, 55, 0.15);
+  --color-brand-contrast: #111111;
+
+  --color-bg: #0e0e0d;
+  --color-canvas: #0e0e0d;
+  --color-sidebar: #121210;
+  --color-surface: #171715;
+  --color-surface-alt: #121210;
+  --color-surface-field: #1f1f1c;
+  --color-surface-muted: #1f1f1c;
+  --color-surface-subtle: #282723;
+
+  --color-text-primary: #f5f4f0;
+  --color-text-secondary: #c8c2b4;
+  --color-text-muted: #948d7e;
+  --color-ink: #f5f4f0;
+  --color-ink-secondary: #c8c2b4;
+  --color-ink-muted: #948d7e;
+  --color-ink-subtle: #948d7e;
+  --color-ink-faint: #948d7e;
+
+  --color-border: #2a2924;
+  --color-border-strong: #3d3a31;
+  --color-edge: #2a2924;
+  --color-edge-strong: #3d3a31;
+}
+
+input,
+textarea,
+select {
   -webkit-user-select: auto;
   user-select: auto;
 }
 
-h1, h2, h3, h4 {
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+h1,
+h2,
+h3,
+h4 {
   font-family: var(--font-display), var(--font-sans);
+}
+
+@utility pb-safe {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}
+
+@utility tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

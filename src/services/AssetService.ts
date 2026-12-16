@@ -55,9 +55,7 @@ export class AssetService {
 
   getByCategory(category: string): Asset[] {
     if (category === 'All Items') return this.getAll();
-    return this.getAll().filter(
-      (a) => a.category.toLowerCase().includes(category.toLowerCase()),
-    );
+    return this.getAll().filter((a) => a.category.toLowerCase().includes(category.toLowerCase()));
   }
 
   getAvailable(): Asset[] {

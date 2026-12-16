@@ -18,39 +18,39 @@ export interface ToastData {
 
 const toastStyles: Record<ToastType, { bg: string; border: string; icon: React.ElementType }> = {
   success: {
-    bg: 'bg-green-50',
-    border: 'border-green-200',
+    bg: 'bg-green-50 dark:bg-green-950/90',
+    border: 'border-green-200 dark:border-green-800',
     icon: CheckCircle2,
   },
   error: {
-    bg: 'bg-red-50',
-    border: 'border-red-200',
+    bg: 'bg-red-50 dark:bg-red-950/90',
+    border: 'border-red-200 dark:border-red-800',
     icon: AlertCircle,
   },
   warning: {
-    bg: 'bg-amber-50',
-    border: 'border-amber-200',
+    bg: 'bg-amber-50 dark:bg-amber-950/90',
+    border: 'border-amber-200 dark:border-amber-800',
     icon: AlertTriangle,
   },
   info: {
-    bg: 'bg-blue-50',
-    border: 'border-blue-200',
+    bg: 'bg-blue-50 dark:bg-blue-950/90',
+    border: 'border-blue-200 dark:border-blue-800',
     icon: Info,
   },
 };
 
 const toastTextColor: Record<ToastType, string> = {
-  success: 'text-green-800',
-  error: 'text-red-800',
-  warning: 'text-amber-800',
-  info: 'text-blue-800',
+  success: 'text-green-800 dark:text-green-200',
+  error: 'text-red-800 dark:text-red-200',
+  warning: 'text-amber-800 dark:text-amber-200',
+  info: 'text-blue-800 dark:text-blue-200',
 };
 
 const toastIconColor: Record<ToastType, string> = {
-  success: 'text-green-600',
-  error: 'text-red-600',
-  warning: 'text-amber-600',
-  info: 'text-blue-600',
+  success: 'text-green-600 dark:text-green-400',
+  error: 'text-red-600 dark:text-red-400',
+  warning: 'text-amber-600 dark:text-amber-400',
+  info: 'text-blue-600 dark:text-blue-400',
 };
 
 interface ToastItemProps {
@@ -80,26 +80,28 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
     <div
       role="alert"
       className={cn(
-        'flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg transition-all duration-200',
+        'flex items-center gap-3 rounded-xl border px-4 py-3 shadow-lg transition-all duration-200',
         styles.bg,
         styles.border,
         visible ? 'translate-x-0 opacity-100' : 'translate-x-8 opacity-0',
       )}
     >
-      <Icon className={cn('w-5 h-5 flex-shrink-0', toastIconColor[toast.type])} />
-      <p className={cn('text-sm font-medium flex-1', toastTextColor[toast.type])}>{toast.message}</p>
+      <Icon className={cn('h-5 w-5 shrink-0', toastIconColor[toast.type])} />
+      <p className={cn('flex-1 text-sm font-medium', toastTextColor[toast.type])}>
+        {toast.message}
+      </p>
       <button
         onClick={() => {
           setVisible(false);
           setTimeout(() => onDismiss(toast.id), 200);
         }}
         className={cn(
-          'p-1 rounded-lg hover:bg-black/5 transition-colors cursor-pointer',
+          'cursor-pointer rounded-lg p-1 transition-colors hover:bg-black/5',
           toastTextColor[toast.type],
         )}
         aria-label="Dismiss notification"
       >
-        <X className="w-4 h-4" />
+        <X className="h-4 w-4" />
       </button>
     </div>
   );
@@ -114,7 +116,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+    <div className="pointer-events-none fixed top-4 right-4 z-100 flex w-full max-w-sm flex-col gap-2">
       {toasts.map((toast) => (
         <div key={toast.id} className="pointer-events-auto">
           <ToastItem toast={toast} onDismiss={onDismiss} />

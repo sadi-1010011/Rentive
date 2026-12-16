@@ -3,7 +3,16 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { formatCurrency, formatDate, calculateDaysBetween, generateId, cn, pluralize, getInitials, clamp } from '@/lib/utils';
+import {
+  formatCurrency,
+  formatDate,
+  calculateDaysBetween,
+  generateId,
+  cn,
+  pluralize,
+  getInitials,
+  clamp,
+} from '@/lib/utils';
 
 describe('formatCurrency', () => {
   it('formats positive numbers with default symbol', () => {

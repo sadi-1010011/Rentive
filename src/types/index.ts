@@ -44,6 +44,7 @@ export interface Asset {
   id: string;
   name: string;
   category: string;
+  categoryId?: string | null;
   sku: string;
   image: string;
   rate: number;
@@ -72,6 +73,9 @@ export interface Booking {
   discount?: number;
   advancePaid?: number;
   securityDeposit?: number;
+  paymentMethod?: 'Cash' | 'UPI' | 'Card' | 'Bank' | null;
+  discountType?: 'Percentage' | 'Rupees' | null;
+  discountValue?: number | null;
   rentedAssets?: { name: string; id?: string; rate: number }[];
   cancellationReason?: string;
 }

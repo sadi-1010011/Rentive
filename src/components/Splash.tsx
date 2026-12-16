@@ -4,7 +4,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { KeyRound } from 'lucide-react';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 
 interface SplashProps {
   onComplete: () => void;
@@ -18,37 +20,44 @@ export default function Splash({ onComplete }: SplashProps) {
       setFadeOut(true);
       const completeTimer = setTimeout(() => {
         onComplete();
-      }, 500); // Allow fade animation to finish
+      }, 450);
       return () => clearTimeout(completeTimer);
-    }, 2200);
+    }, 1800);
 
     return () => clearTimeout(timer);
   }, [onComplete]);
 
   return (
-    <div
+    <motion.div
       id="splash-screen"
-      className={`fixed inset-0 z-50 bg-[#faf9f6] flex flex-col justify-between p-12 transition-opacity duration-500 ${
-        fadeOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      initial={{ opacity: 1 }}
+      animate={{ opacity: fadeOut ? 0 : 1 }}
+      transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
+      className={`bg-canvas fixed inset-0 z-50 flex flex-col justify-between p-12 ${
+        fadeOut ? 'pointer-events-none' : ''
       }`}
     >
       <div className="flex-1" />
-      <main className="flex flex-col items-center justify-center flex-none">
-        <div className="flex flex-col items-center animate-pulse">
-          <div className="flex h-24 w-24 items-center justify-center rounded-full bg-white shadow-md mb-6 border border-[#e3e2e0]">
-            <KeyRound className="h-10 w-10 text-[#d4af37] stroke-[1.5]" />
+      <main className="flex flex-none flex-col items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
+          className="flex flex-col items-center"
+        >
+          <div className="bg-surface border-edge mb-6 flex h-24 w-24 items-center justify-center rounded-full border shadow-md">
+            <KeyRound className="text-brand-accent h-10 w-10 stroke-[1.5]" />
           </div>
-          {/* Brand Name */}
-          <h1 className="font-sans text-4xl font-semibold text-[#1a1c1a] tracking-tight text-center">
+          <h1 className="text-ink text-center font-sans text-4xl font-semibold tracking-tight">
             Rentive
           </h1>
-        </div>
+        </motion.div>
       </main>
-      <footer className="flex-1 flex items-end justify-center">
-        <p className="font-sans text-xs text-[#7f7663] tracking-widest uppercase font-medium">
+      <footer className="pb-safe flex flex-1 items-end justify-center">
+        <p className="text-ink-muted font-sans text-xs font-medium tracking-widest uppercase">
           Rental Management System
         </p>
       </footer>
-    </div>
+    </motion.div>
   );
 }

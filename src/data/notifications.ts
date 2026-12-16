@@ -14,7 +14,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     message: 'Marcus Chen has confirmed booking for PlayStation 5 Console.',
     timestamp: '2 mins ago',
     isRead: false,
-    type: 'success'
+    type: 'success',
   },
   {
     id: 'notif-2',
@@ -22,7 +22,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     message: 'Gaming Monitor inventory is running low (2 left).',
     timestamp: '1 hour ago',
     isRead: false,
-    type: 'warning'
+    type: 'warning',
   },
   {
     id: 'notif-3',
@@ -30,7 +30,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     message: 'Elena Rodriguez has an overdue return for DualSense Controller.',
     timestamp: '3 hours ago',
     isRead: false,
-    type: 'alert'
+    type: 'alert',
   },
   {
     id: 'notif-4',
@@ -38,7 +38,7 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     message: 'Rentive platform successfully updated to version 2.4.1.',
     timestamp: 'Yesterday',
     isRead: true,
-    type: 'info'
+    type: 'info',
   },
   {
     id: 'notif-5',
@@ -46,6 +46,6 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
     message: '₹4,500 payment received from David Wilson.',
     timestamp: 'Yesterday',
     isRead: true,
-    type: 'success'
-  }
+    type: 'success',
+  },
 ];

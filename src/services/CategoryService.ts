@@ -20,7 +20,10 @@ export class CategoryService {
   }
 
   create(input: CreateCategoryInput): Category {
-    const id = input.title.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    const id = input.title
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '');
     const category: Category = {
       id,
       title: input.title,
@@ -42,9 +45,7 @@ export class CategoryService {
     const category = this.categoryRepo.getById(id);
     if (!category) return { success: false, error: 'Category not found' };
 
-    const assetsInCategory = this.assetRepo
-      .getAll()
-      .filter((a) => a.category === category.title);
+    const assetsInCategory = this.assetRepo.getAll().filter((a) => a.category === category.title);
 
     if (assetsInCategory.length > 0) {
       return {
