@@ -18,6 +18,8 @@ import { toast } from '@/hooks/useToast';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { useAppStore } from '@/store/useAppStore';
+import { getCurrencySymbol } from '@/lib/utils';
 import type {
   AnalyticsCategoryAllocation,
   AnalyticsMomRevenueItem,
@@ -28,6 +30,8 @@ import type {
 } from '@/types/api';
 
 export default function Analytics() {
+  const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
   const [timeframe, setTimeframe] = useState<'7d' | '30d' | 'ytd'>('30d');
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
@@ -43,7 +47,9 @@ export default function Analytics() {
   const handleExport = () => {
     const rows = [
       ['Metric', 'Value'],
-      ['Total Profit', data?.summary?.totalProfit || '0'],
+      ['Net Profit', data?.summary?.totalProfit || '0'],
+      ['Gross Revenue', data?.summary?.grossRevenue || data?.summary?.totalProfit || '0'],
+      ['Maintenance Expenses', data?.summary?.totalExpenses || '0'],
       ['Avg Utilization', data?.summary?.avgUtil || '0%'],
       ['Service Tickets', data?.summary?.serviceTickets || '0 Active'],
       ['Avg Rental Term', data?.summary?.avgRentalTerm || '0 Days'],
@@ -170,13 +176,20 @@ export default function Analytics() {
         <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
-              Total Profit
+              Net Profit
             </span>
             {data?.summary?.trends?.profit && (
               <span
-                className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${data.summary.trends.profit.positive ? 'bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400' : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'}`}
+                className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${
+                  ['0%', 'Stable', 'New'].includes(data.summary.trends.profit.value)
+                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+                    : data.summary.trends.profit.positive
+                      ? 'bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400'
+                      : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'
+                }`}
               >
-                {data.summary.trends.profit.positive ? (
+                {['0%', 'Stable', 'New'].includes(data.summary.trends.profit.value) ? null : data
+                    .summary.trends.profit.positive ? (
                   <ArrowUpRight className="mr-0.5 h-3 w-3" />
                 ) : (
                   <ArrowDownRight className="mr-0.5 h-3 w-3" />
@@ -186,10 +199,12 @@ export default function Analytics() {
             )}
           </div>
           <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
-            {data?.summary?.totalProfit || '₹0'}
+            {data?.summary?.totalProfit || `${currencySymbol}0`}
           </p>
           <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
-            Net revenue margin
+            {data?.summary?.grossRevenue
+              ? `Gross ${data.summary.grossRevenue} − ${data.summary.totalExpenses || `${currencySymbol}0`} maint.`
+              : 'Net revenue margin'}
           </span>
         </div>
 
@@ -200,9 +215,16 @@ export default function Analytics() {
             </span>
             {data?.summary?.trends?.utilization && (
               <span
-                className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${data.summary.trends.utilization.positive ? 'bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400' : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'}`}
+                className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${
+                  ['0%', 'Stable', 'New'].includes(data.summary.trends.utilization.value)
+                    ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+                    : data.summary.trends.utilization.positive
+                      ? 'bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400'
+                      : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'
+                }`}
               >
-                {data.summary.trends.utilization.positive ? (
+                {['0%', 'Stable', 'New'].includes(data.summary.trends.utilization.value) ? null : data
+                    .summary.trends.utilization.positive ? (
                   <ArrowUpRight className="mr-0.5 h-3 w-3" />
                 ) : (
                   <ArrowDownRight className="mr-0.5 h-3 w-3" />
@@ -249,8 +271,8 @@ export default function Analytics() {
               <span
                 className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${data.summary.trends.avgRentalTerm.positive ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400' : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'}`}
               >
-                {data.summary.trends.avgRentalTerm.value === 'Stable' ? null : data.summary.trends
-                    .avgRentalTerm.positive ? (
+                {['0%', 'Stable', 'New'].includes(data.summary.trends.avgRentalTerm.value) ? null : data
+                    .summary.trends.avgRentalTerm.positive ? (
                   <ArrowUpRight className="mr-0.5 h-3 w-3" />
                 ) : (
                   <ArrowDownRight className="mr-0.5 h-3 w-3" />
@@ -277,7 +299,7 @@ export default function Analytics() {
               <p className="text-ink-subtle mt-0.5 text-xs">Gross collections monthly timeline</p>
             </div>
             <span className="bg-brand-tint text-brand border-brand/10 dark:border-brand-accent/30 rounded-full border px-3 py-1 text-xs font-bold">
-              {data?.summary?.ytdRevenue || 'YTD ₹0'}
+              {data?.summary?.ytdRevenue || `YTD ${currencySymbol}0`}
             </span>
           </div>
 
@@ -364,8 +386,8 @@ export default function Analytics() {
             </svg>
             <div className="text-ink-secondary dark:text-ink bg-surface-field border-edge absolute top-2 left-2 rounded-lg border px-2.5 py-1 text-[10px] font-bold tabular-nums shadow-xs">
               {hoveredPointIdx !== null && revenueData[hoveredPointIdx]
-                ? `${revenueData[hoveredPointIdx].month}: ₹${Number(revenueData[hoveredPointIdx].value).toLocaleString('en-IN')}`
-                : `Peak: ₹${maxRevenue.toLocaleString('en-IN')}`}
+                ? `${revenueData[hoveredPointIdx].month}: ${currencySymbol}${Number(revenueData[hoveredPointIdx].value).toLocaleString('en-IN')}`
+                : `Peak: ${currencySymbol}${maxRevenue.toLocaleString('en-IN')}`}
             </div>
           </div>
 
@@ -385,22 +407,28 @@ export default function Analytics() {
           </div>
 
           <div className="space-y-4">
-            {categoryUtilization.map((cat: AnalyticsCategoryAllocation, idx: number) => (
-              <div key={idx} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-ink-secondary font-bold">{cat.name}</span>
-                  <span className="text-brand font-bold">{cat.percentage}%</span>
+            {categoryUtilization.length === 0 ? (
+              <p className="border-edge bg-surface-muted/60 text-ink-muted rounded-xl border border-dashed p-4 text-center text-xs italic">
+                No asset categories available yet.
+              </p>
+            ) : (
+              categoryUtilization.map((cat: AnalyticsCategoryAllocation, idx: number) => (
+                <div key={idx} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-ink-secondary font-bold">{cat.name}</span>
+                    <span className="text-brand font-bold">{cat.percentage}%</span>
+                  </div>
+                  <div className="bg-surface-subtle h-2 w-full overflow-hidden rounded-full">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${cat.percentage}%` }}
+                      transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
+                      className={`h-2 rounded-full ${cat.color}`}
+                    />
+                  </div>
                 </div>
-                <div className="bg-surface-subtle h-2 w-full overflow-hidden rounded-full">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${cat.percentage}%` }}
-                    transition={{ duration: 0.65, ease: EASE_OUT_EXPO }}
-                    className={`h-2 rounded-full ${cat.color}`}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
 
           <div className="bg-brand-tint dark:bg-brand-accent/12 border-brand/10 dark:border-brand-accent/25 flex items-start gap-3 rounded-xl border p-4 text-xs">
@@ -421,30 +449,36 @@ export default function Analytics() {
             <p className="text-ink-subtle mt-0.5 text-xs">Revenue distribution by channel</p>
           </div>
           <div className="mt-8 flex flex-1 flex-col justify-center space-y-6">
-            {paymentMethodsData.map((pm: AnalyticsPaymentMethodItem, idx: number) => (
-              <div key={idx} className="group cursor-default space-y-2">
-                <div className="flex items-end justify-between text-sm">
-                  <span className="text-ink flex items-center gap-2 font-semibold">
-                    <span className={`h-2.5 w-2.5 rounded-full shadow-sm ${pm.color}`}></span>
-                    {pm.method}
-                  </span>
-                  <div className="flex items-baseline gap-3 text-right">
-                    <span className="text-ink font-bold tabular-nums">{pm.amount}</span>
-                    <span className="dark:text-ink-muted inline-block w-8 text-right text-[11px] font-bold text-gray-400">
-                      {pm.percentage}%
+            {paymentMethodsData.length === 0 ? (
+              <p className="border-edge bg-surface-muted/60 text-ink-muted rounded-xl border border-dashed p-6 text-center text-xs italic">
+                No payment channel data recorded in this period.
+              </p>
+            ) : (
+              paymentMethodsData.map((pm: AnalyticsPaymentMethodItem, idx: number) => (
+                <div key={idx} className="group cursor-default space-y-2">
+                  <div className="flex items-end justify-between text-sm">
+                    <span className="text-ink flex items-center gap-2 font-semibold">
+                      <span className={`h-2.5 w-2.5 rounded-full shadow-sm ${pm.color}`}></span>
+                      {pm.method}
                     </span>
+                    <div className="flex items-baseline gap-3 text-right">
+                      <span className="text-ink font-bold tabular-nums">{pm.amount}</span>
+                      <span className="dark:text-ink-muted inline-block w-8 text-right text-[11px] font-bold text-gray-400">
+                        {pm.percentage}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="bg-surface-muted dark:bg-surface-subtle h-2 w-full overflow-hidden rounded-full shadow-inner">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pm.percentage}%` }}
+                      transition={{ duration: 0.7, ease: EASE_OUT_EXPO }}
+                      className={`h-full rounded-full ${pm.color} shadow-sm`}
+                    />
                   </div>
                 </div>
-                <div className="bg-surface-muted dark:bg-surface-subtle h-2 w-full overflow-hidden rounded-full shadow-inner">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${pm.percentage}%` }}
-                    transition={{ duration: 0.7, ease: EASE_OUT_EXPO }}
-                    className={`h-full rounded-full ${pm.color} shadow-sm`}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -456,12 +490,16 @@ export default function Analytics() {
               <p className="text-ink-subtle mt-0.5 text-xs">Month-over-month revenue growth</p>
             </div>
             <div
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm ${data?.summary?.avgMomGrowth?.includes('+') ? 'bg-brand-tint text-brand border-brand/20 dark:border-brand-accent/30' : 'text-danger border-danger/20 bg-red-50 dark:bg-red-950/60 dark:text-red-400'}`}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm ${
+                data?.summary?.avgMomGrowth?.includes('-')
+                  ? 'text-danger border-danger/20 bg-red-50 dark:bg-red-950/60 dark:text-red-400'
+                  : 'bg-brand-tint text-brand border-brand/20 dark:border-brand-accent/30'
+              }`}
             >
               <TrendingUp
-                className={`h-3.5 w-3.5 ${!data?.summary?.avgMomGrowth?.includes('+') && 'rotate-180'}`}
+                className={`h-3.5 w-3.5 ${data?.summary?.avgMomGrowth?.includes('-') ? 'rotate-180' : ''}`}
               />{' '}
-              {data?.summary?.avgMomGrowth || '+0% Avg'}
+              {data?.summary?.avgMomGrowth || '0% Avg'}
             </div>
           </div>
 
@@ -478,7 +516,8 @@ export default function Analytics() {
                   >
                     {/* Tooltip style label */}
                     <div className="pointer-events-none absolute top-0 z-10 mb-2 rounded bg-[#111111] px-2 py-1 text-[10px] font-bold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-300 group-hover:opacity-100">
-                      ₹{data.label}
+                      {currencySymbol}
+                      {data.label}
                     </div>
 
                     {/* Bar container */}
@@ -509,68 +548,80 @@ export default function Analytics() {
         </div>
         {/* Mobile Stacked Cards */}
         <div className="divide-edge divide-y md:hidden">
-          {topYieldingAssetsData.map((asset: AnalyticsTopAsset, idx: number) => (
-            <div key={idx} className="flex items-center gap-3.5 p-4">
-              <div className="dark:bg-surface-muted border-edge h-12 w-12 shrink-0 overflow-hidden rounded-xl border bg-gray-50">
-                <img src={asset.image} alt={asset.name} className="h-full w-full object-cover" />
+          {topYieldingAssetsData.length === 0 ? (
+            <p className="text-ink-muted p-6 text-center text-xs italic">
+              No asset earnings recorded in this period yet.
+            </p>
+          ) : (
+            topYieldingAssetsData.map((asset: AnalyticsTopAsset, idx: number) => (
+              <div key={idx} className="flex items-center gap-3.5 p-4">
+                <div className="dark:bg-surface-muted border-edge h-12 w-12 shrink-0 overflow-hidden rounded-xl border bg-gray-50">
+                  <img src={asset.image} alt={asset.name} className="h-full w-full object-cover" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <strong className="text-ink block truncate text-sm font-bold">{asset.name}</strong>
+                  <span className="text-ink-muted block font-mono text-[11px]">{asset.id}</span>
+                  <span className="text-[11px] font-semibold text-green-700 dark:text-green-400">
+                    {asset.insurance}
+                  </span>
+                </div>
+                <div className="shrink-0 text-right">
+                  <strong className="text-brand block text-sm font-bold tabular-nums">
+                    {asset.earnings}
+                  </strong>
+                  <span className="text-ink-subtle text-[11px] font-semibold">
+                    Util: {asset.utilization}
+                  </span>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <strong className="text-ink block truncate text-sm font-bold">{asset.name}</strong>
-                <span className="text-ink-muted block font-mono text-[11px]">{asset.id}</span>
-                <span className="text-[11px] font-semibold text-green-700 dark:text-green-400">
-                  {asset.insurance}
-                </span>
-              </div>
-              <div className="shrink-0 text-right">
-                <strong className="text-brand block text-sm font-bold tabular-nums">
-                  {asset.earnings}
-                </strong>
-                <span className="text-ink-subtle text-[11px] font-semibold">
-                  Util: {asset.utilization}
-                </span>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
         {/* Desktop Table */}
         <div className="hidden overflow-x-auto pb-2 md:block">
-          <table className="w-full min-w-150 border-collapse text-left text-xs whitespace-nowrap">
-            <thead>
-              <tr className="bg-surface-field text-ink-subtle border-edge border-b font-bold tracking-wider uppercase">
-                <th className="p-4 pl-6">Equipment</th>
-                <th className="p-4">Util. Rate</th>
-                <th className="p-4">Repl. Insurance</th>
-                <th className="p-4 pr-6 text-right">Earning YTD</th>
-              </tr>
-            </thead>
-            <tbody className="divide-edge text-ink divide-y">
-              {topYieldingAssetsData.map((asset: AnalyticsTopAsset, idx: number) => (
-                <tr key={idx}>
-                  <td className="flex items-center gap-3 p-4 pl-6">
-                    <div className="dark:bg-surface-muted h-10 w-10 overflow-hidden rounded-lg bg-gray-50">
-                      <img
-                        src={asset.image}
-                        alt={asset.name}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div>
-                      <strong className="font-bold">{asset.name}</strong>
-                      <span className="dark:text-ink-muted block text-[10px] text-gray-400">
-                        {asset.id}
-                      </span>
-                    </div>
-                  </td>
-                  <td className="p-4 font-semibold">{asset.utilization}</td>
-                  <td className="p-4 font-semibold text-green-700 dark:text-green-400">
-                    {asset.insurance}
-                  </td>
-                  <td className="text-brand p-4 pr-6 text-right font-bold">{asset.earnings}</td>
+          {topYieldingAssetsData.length === 0 ? (
+            <p className="text-ink-muted p-8 text-center text-xs italic">
+              No asset earnings recorded in this period yet.
+            </p>
+          ) : (
+            <table className="w-full min-w-150 border-collapse text-left text-xs whitespace-nowrap">
+              <thead>
+                <tr className="bg-surface-field text-ink-subtle border-edge border-b font-bold tracking-wider uppercase">
+                  <th className="p-4 pl-6">Equipment</th>
+                  <th className="p-4">Util. Rate</th>
+                  <th className="p-4">Repl. Insurance</th>
+                  <th className="p-4 pr-6 text-right">Earning YTD</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-edge text-ink divide-y">
+                {topYieldingAssetsData.map((asset: AnalyticsTopAsset, idx: number) => (
+                  <tr key={idx}>
+                    <td className="flex items-center gap-3 p-4 pl-6">
+                      <div className="dark:bg-surface-muted h-10 w-10 overflow-hidden rounded-lg bg-gray-50">
+                        <img
+                          src={asset.image}
+                          alt={asset.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div>
+                        <strong className="font-bold">{asset.name}</strong>
+                        <span className="dark:text-ink-muted block text-[10px] text-gray-400">
+                          {asset.id}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="p-4 font-semibold">{asset.utilization}</td>
+                    <td className="p-4 font-semibold text-green-700 dark:text-green-400">
+                      {asset.insurance}
+                    </td>
+                    <td className="text-brand p-4 pr-6 text-right font-bold">{asset.earnings}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
     </div>

@@ -8,13 +8,16 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import type { Asset, BookingStatus, MaintenanceLog } from '@/types';
-import type {
-  ApiAsset,
-  ApiBooking,
-  ApiBookingAsset,
-  ApiMaintenanceLog,
-  CreateMaintenancePayload,
+import {
+  getErrorMessage,
+  type ApiAsset,
+  type ApiBooking,
+  type ApiBookingAsset,
+  type ApiMaintenanceLog,
+  type CreateMaintenancePayload,
 } from '@/types/api';
+import { getCurrencySymbol, isBookingCurrentlyActive, toLocalDateKey } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
 
 interface AssetBookingSummary {
   id: string;
@@ -44,6 +47,8 @@ import { toast } from '@/hooks/useToast';
 export default function AssetDetails() {
   const { assetId } = useParams<{ assetId: string }>();
   const navigate = useNavigate();
+  const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
 
   const { data: asset, isLoading } = useQuery<Asset | null>({
     queryKey: ['asset', assetId],
@@ -126,7 +131,14 @@ export default function AssetDetails() {
 
   const createMaintenanceMutation = useMutation({
     mutationFn: (newLog: CreateMaintenancePayload) => api.post('/maintenance', newLog),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['maintenance_logs', assetId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['maintenance_logs', assetId] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to schedule maintenance.'));
+    },
   });
 
   const completeMaintenanceMutation = useMutation({
@@ -134,6 +146,26 @@ export default function AssetDetails() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenance_logs', assetId] });
       queryClient.invalidateQueries({ queryKey: ['asset', assetId] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      toast.success('Maintenance marked completed.');
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to update maintenance log.'));
+    },
+  });
+
+  const updateAssetStatusMutation = useMutation({
+    mutationFn: (status: 'Available' | 'Maintenance') =>
+      api.put(`/assets/${assetId}`, { status }),
+    onSuccess: (_res, status) => {
+      queryClient.invalidateQueries({ queryKey: ['asset', assetId] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      toast.success(`Asset marked ${status}.`);
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to update asset status.'));
     },
   });
 
@@ -177,33 +209,36 @@ export default function AssetDetails() {
   const assetBookings = bookings.filter(
     (b: AssetBookingSummary) =>
       (assetId ? b.assetIds.includes(assetId) || b.assetId === assetId : false) &&
-      b.status !== 'Cancelled',
+      b.status !== 'Cancelled' &&
+      b.status !== 'Draft',
   );
+
+  const hasActiveRental = assetBookings.some((b) =>
+    isBookingCurrentlyActive(b.status, b.rawStartDate),
+  );
+  const effectiveStatus =
+    asset.status === 'Maintenance' ? 'Maintenance' : hasActiveRental ? 'Rented' : asset.status;
 
   const getDateStatus = (day: number) => {
     const checkDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), day);
+    const checkKey = toLocalDateKey(checkDate);
 
     const maintenanceLog = maintenanceLogs.find(
-      (log: MaintenanceLog) => new Date(log.date).toDateString() === checkDate.toDateString(),
+      (log: MaintenanceLog) => toLocalDateKey(log.date) === checkKey && log.status !== 'Completed',
     );
     if (maintenanceLog) return 'Maintenance';
 
     for (const b of assetBookings) {
-      const start = new Date(b.rawStartDate);
-      const end = new Date(b.rawEndDate);
-      start.setHours(0, 0, 0, 0);
-      end.setHours(0, 0, 0, 0);
-
-      if (checkDate >= start && checkDate <= end) {
-        if (b.status === 'Active' || b.status === 'Out for Delivery') return 'Rented';
-        if (b.status === 'Completed') return 'Cleaning';
+      if (b.status === 'Completed') continue;
+      const startKey = toLocalDateKey(b.rawStartDate);
+      const endKey = toLocalDateKey(b.rawEndDate);
+      if (startKey && endKey && checkKey >= startKey && checkKey <= endKey) {
         return 'Rented';
       }
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (checkDate < today) return 'Past';
+    const todayKey = toLocalDateKey();
+    if (checkKey < todayKey) return 'Past';
     return 'Available';
   };
 
@@ -245,17 +280,29 @@ export default function AssetDetails() {
     const serviceTitle = data.get('title') as string;
     const date = data.get('date') as string;
     const tech = data.get('technician') as string;
+    const costRaw = data.get('cost') as string;
+    const markMaintenance = data.get('markMaintenance') === 'on';
+    const cost = costRaw ? Math.max(0, parseFloat(costRaw) || 0) : 0;
 
-    await createMaintenanceMutation.mutateAsync({
-      asset_id: assetId,
-      description: serviceTitle,
-      date,
-      technician: tech,
-      status: 'Pending',
-    });
+    try {
+      await createMaintenanceMutation.mutateAsync({
+        asset_id: assetId,
+        description: serviceTitle,
+        date,
+        technician: tech,
+        cost,
+        status: 'Pending',
+      });
 
-    toast.success('Maintenance scheduled');
-    setShowScheduleModal(false);
+      if (markMaintenance && asset.status !== 'Maintenance') {
+        await updateAssetStatusMutation.mutateAsync('Maintenance');
+      }
+
+      toast.success('Maintenance scheduled');
+      setShowScheduleModal(false);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const upcomingMaintenance = [...maintenanceLogs]
@@ -283,17 +330,17 @@ export default function AssetDetails() {
 
   return (
     <>
-      <div className="animate-fadeIn space-y-6 pb-24">
+      <div className="animate-fadeIn space-y-4 pb-24 md:space-y-6">
         <PageHeader
           title={asset.name}
-          subtitle={`SKU: ${asset.sku} • ${asset.category}`}
+          subtitle={`${asset.category} · ${asset.sku}`}
           backTo="/inventory"
-          actions={<StatusBadge status={asset.status} type="asset" />}
+          actions={<StatusBadge status={effectiveStatus} type="asset" />}
         />
-        <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8">
           {/* Left column: Hero Image Section */}
-          <div className="space-y-4">
-            <section className="dark:bg-surface-muted border-edge group relative aspect-square w-full overflow-hidden rounded-2xl border bg-gray-100 shadow-sm">
+          <div className="space-y-3 md:space-y-4">
+            <section className="dark:bg-surface-muted border-edge group relative aspect-16/10 w-full overflow-hidden rounded-2xl border bg-gray-100 shadow-sm sm:aspect-4/3 md:aspect-square">
               <div
                 className="flex h-full w-full cursor-zoom-in transition-transform duration-500 ease-in-out"
                 style={{ transform: `translateX(-${currentImageIndex * 100}%)` }}
@@ -344,8 +391,8 @@ export default function AssetDetails() {
               </div>
             </section>
 
-            {/* Product Header */}
-            <section className="p-1" data-purpose="product-info">
+            {/* Product Header (Desktop only; mobile PageHeader already displays name, SKU, and status) */}
+            <section className="hidden p-1 md:block" data-purpose="product-info">
               <div className="flex items-start justify-between">
                 <div>
                   <h2 className="text-ink text-2xl font-bold">{asset.name}</h2>
@@ -354,29 +401,32 @@ export default function AssetDetails() {
                   </p>
                 </div>
                 <div className="flex">
-                  <StatusBadge status={asset.status} type="asset" />
+                  <StatusBadge status={effectiveStatus} type="asset" />
                 </div>
               </div>
             </section>
 
             {/* Stats Cards */}
-            <section className="grid grid-cols-3 gap-3" data-purpose="stats-summary">
-              <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-4 text-center shadow-sm">
-                <span className="text-brand text-2xl font-bold tabular-nums">₹{asset.rate}</span>
+            <section className="grid grid-cols-3 gap-2.5 md:gap-3" data-purpose="stats-summary">
+              <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
+                <span className="text-brand text-xl font-bold tabular-nums md:text-2xl">
+                  {currencySymbol}
+                  {asset.rate}
+                </span>
                 <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">
                   Daily Rate
                 </span>
               </div>
-              <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-4 text-center shadow-sm">
-                <span className="text-ink text-2xl font-bold tabular-nums">
+              <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
+                <span className="text-ink text-xl font-bold tabular-nums md:text-2xl">
                   {calculatedUtilization}%
                 </span>
                 <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">
                   Utilization
                 </span>
               </div>
-              <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-4 text-center shadow-sm">
-                <span className="text-ink text-2xl font-bold tabular-nums">
+              <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
+                <span className="text-ink text-xl font-bold tabular-nums md:text-2xl">
                   {asset.healthScore}%
                 </span>
                 <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">
@@ -387,7 +437,7 @@ export default function AssetDetails() {
           </div>
 
           {/* Right column: Interactive Tabs & Details */}
-          <div className="space-y-6">
+          <div className="space-y-4 md:space-y-6">
             {/* Navigation Tabs */}
             <Tabs
               variant="underline"
@@ -397,13 +447,13 @@ export default function AssetDetails() {
               options={[
                 { value: 'Overview', label: 'Overview' },
                 { value: 'Calendar', label: 'Calendar' },
-                { value: 'Maintenance', label: 'Maintenance' },
-                { value: 'History', label: 'History' },
+                { value: 'Maintenance', label: 'Maintenance', badge: maintenanceLogs.filter((l) => l.status !== 'Completed').length },
+                { value: 'History', label: 'History', badge: assetBookings.length },
               ]}
             />
 
             {/* Tab Contents */}
-            <div className="space-y-6">
+            <div className="space-y-4 md:space-y-6">
               {activeTab === 'Maintenance' && (
                 <div className="space-y-6">
                   {/* Maintenance Health Status Card */}
@@ -437,8 +487,13 @@ export default function AssetDetails() {
                   {/* Maintenance Logs */}
                   <section data-purpose="maintenance-history" className="space-y-4">
                     <h3 className="text-ink text-lg font-bold">Maintenance Logs</h3>
-                    <div className="border-edge relative ml-4 space-y-6 border-l-2 pl-6">
-                      {maintenanceLogs.map((log: MaintenanceLog) => (
+                    {maintenanceLogs.length === 0 ? (
+                      <div className="bg-surface border-edge-strong text-ink-muted rounded-2xl border border-dashed p-6 text-center text-xs italic">
+                        No maintenance logs recorded for this asset yet.
+                      </div>
+                    ) : (
+                      <div className="border-edge relative ml-4 space-y-6 border-l-2 pl-6">
+                        {maintenanceLogs.map((log: MaintenanceLog) => (
                         <div key={log.id} className="group relative">
                           {/* Bullet indicator */}
                           <div className="bg-canvas dark:border-surface absolute top-1 -left-7.75 rounded-full border-2 border-white p-1 text-green-600">
@@ -476,7 +531,8 @@ export default function AssetDetails() {
                               <strong className="text-ink font-semibold">{log.technician}</strong> •
                               Cost:{' '}
                               <strong className="text-ink font-semibold">
-                                ₹{Number(log.cost).toFixed(2)}
+                                {currencySymbol}
+                                {Number(log.cost).toFixed(2)}
                               </strong>
                             </p>
                             {log.status !== 'Completed' && (
@@ -494,7 +550,8 @@ export default function AssetDetails() {
                           </div>
                         </div>
                       ))}
-                    </div>
+                      </div>
+                    )}
                   </section>
                 </div>
               )}
@@ -513,7 +570,10 @@ export default function AssetDetails() {
                     <div className="grid grid-cols-2 gap-4 pt-2">
                       <div className="bg-surface-muted rounded-lg p-3">
                         <span className="text-ink-subtle block text-xs">Replacement Value</span>
-                        <strong className="text-ink text-sm">₹{asset.replacementValue} INR</strong>
+                        <strong className="text-ink text-sm">
+                          {currencySymbol}
+                          {asset.replacementValue} {user?.currency || 'INR'}
+                        </strong>
                       </div>
                       <div className="bg-surface-muted rounded-lg p-3">
                         <span className="text-ink-subtle block text-xs">Primary Category</span>
@@ -530,25 +590,36 @@ export default function AssetDetails() {
                       Real-time tracking status for this specific unit.
                     </p>
 
-                    <div className="pt-2">
-                      {asset.status === 'Available' && (
-                        <div className="flex items-center gap-4 rounded-xl border border-[#e2f0e3] bg-[#f8fdf8] p-4 dark:border-green-900/50 dark:bg-green-950/40">
-                          <CheckCircle className="text-success h-8 w-8 dark:text-green-400" />
-                          <div>
-                            <strong className="block text-lg text-[#1a4a20] dark:text-green-300">
-                              Available
-                            </strong>
-                            <span className="text-success text-xs dark:text-green-400">
-                              Ready for immediate rental booking.
-                            </span>
+                    <div className="space-y-3 pt-2">
+                      {effectiveStatus === 'Available' && (
+                        <div className="flex flex-col gap-3 rounded-xl border border-[#e2f0e3] bg-[#f8fdf8] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-green-900/50 dark:bg-green-950/40">
+                          <div className="flex items-center gap-3.5">
+                            <CheckCircle className="text-success h-7 w-7 shrink-0 dark:text-green-400" />
+                            <div>
+                              <strong className="block text-base text-[#1a4a20] md:text-lg dark:text-green-300">
+                                Available
+                              </strong>
+                              <span className="text-success text-xs dark:text-green-400">
+                                Ready for immediate rental booking.
+                              </span>
+                            </div>
                           </div>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => updateAssetStatusMutation.mutate('Maintenance')}
+                            disabled={updateAssetStatusMutation.isPending}
+                            className="w-full sm:w-auto"
+                          >
+                            Set Maintenance
+                          </Button>
                         </div>
                       )}
-                      {asset.status === 'Rented' && (
-                        <div className="flex items-center gap-4 rounded-xl border border-[#f3ead3] bg-[#fffbf2] p-4 dark:border-amber-900/50 dark:bg-amber-950/40">
-                          <Clock className="text-warning h-8 w-8 dark:text-amber-400" />
+                      {effectiveStatus === 'Rented' && (
+                        <div className="flex items-center gap-3.5 rounded-xl border border-[#f3ead3] bg-[#fffbf2] p-4 dark:border-amber-900/50 dark:bg-amber-950/40">
+                          <Clock className="text-warning h-7 w-7 shrink-0 dark:text-amber-400" />
                           <div>
-                            <strong className="block text-lg text-[#5c4007] dark:text-amber-300">
+                            <strong className="block text-base text-[#5c4007] md:text-lg dark:text-amber-300">
                               Rented
                             </strong>
                             <span className="text-warning text-xs dark:text-amber-400">
@@ -557,17 +628,28 @@ export default function AssetDetails() {
                           </div>
                         </div>
                       )}
-                      {asset.status === 'Maintenance' && (
-                        <div className="flex items-center gap-4 rounded-xl border border-[#fbe0e0] bg-[#fff5f5] p-4 dark:border-red-900/50 dark:bg-red-950/40">
-                          <Wrench className="h-8 w-8 text-[#912f2f] dark:text-red-400" />
-                          <div>
-                            <strong className="block text-lg text-[#6b1e1e] dark:text-red-300">
-                              In Maintenance
-                            </strong>
-                            <span className="text-xs text-[#912f2f] dark:text-red-400">
-                              Unit is undergoing scheduled service or repairs.
-                            </span>
+                      {effectiveStatus === 'Maintenance' && (
+                        <div className="flex flex-col gap-3 rounded-xl border border-[#fbe0e0] bg-[#fff5f5] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/50 dark:bg-red-950/40">
+                          <div className="flex items-center gap-3.5">
+                            <Wrench className="h-7 w-7 shrink-0 text-[#912f2f] dark:text-red-400" />
+                            <div>
+                              <strong className="block text-base text-[#6b1e1e] md:text-lg dark:text-red-300">
+                                In Maintenance
+                              </strong>
+                              <span className="text-xs text-[#912f2f] dark:text-red-400">
+                                Unit is undergoing scheduled service or repairs.
+                              </span>
+                            </div>
                           </div>
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => updateAssetStatusMutation.mutate('Available')}
+                            disabled={updateAssetStatusMutation.isPending}
+                            className="w-full sm:w-auto"
+                          >
+                            Mark Available
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -613,11 +695,7 @@ export default function AssetDetails() {
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded-sm border border-[#f3ead3] bg-[#fffbf2] dark:border-amber-800 dark:bg-amber-950/60"></span>{' '}
-                      <span className="text-ink-subtle">Rented</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="h-3.5 w-3.5 rounded-sm border border-[#d6e3f8] bg-[#f2f7ff] dark:border-blue-800 dark:bg-blue-950/60"></span>{' '}
-                      <span className="text-ink-subtle">Cleaning</span>
+                      <span className="text-ink-subtle">Booked</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="h-3.5 w-3.5 rounded-sm border border-[#fbe0e0] bg-[#fff5f5] dark:border-red-800 dark:bg-red-950/60"></span>{' '}
@@ -670,10 +748,6 @@ export default function AssetDetails() {
                           statusClass =
                             'bg-[#fffbf2] dark:bg-amber-950/50 border-[#f3ead3] dark:border-amber-800 text-warning dark:text-amber-300 font-bold';
                           tooltip = 'Rented';
-                        } else if (status === 'Cleaning') {
-                          statusClass =
-                            'bg-[#f2f7ff] dark:bg-blue-950/50 border-[#d6e3f8] dark:border-blue-800 text-[#225091] dark:text-blue-300 font-bold';
-                          tooltip = 'Scheduled Cleaning';
                         } else if (status === 'Maintenance') {
                           statusClass =
                             'bg-[#fff5f5] dark:bg-red-950/50 border-[#fbe0e0] dark:border-red-800 text-[#912f2f] dark:text-red-300 font-bold';
@@ -737,14 +811,8 @@ export default function AssetDetails() {
                               calendarDate.getMonth(),
                               sorted[sorted.length - 1],
                             );
-                            const fmt = (d: Date) =>
-                              d.toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              });
                             navigate(
-                              `/bookings?openWizard=true&prefillAssetId=${asset.id}&startDate=${encodeURIComponent(fmt(startObj))}&endDate=${encodeURIComponent(fmt(endObj))}`,
+                              `/bookings?openWizard=true&prefillAssetId=${asset.id}&startDate=${encodeURIComponent(toLocalDateKey(startObj))}&endDate=${encodeURIComponent(toLocalDateKey(endObj))}`,
                             );
                             setSelectedDates([]);
                           }}
@@ -759,42 +827,39 @@ export default function AssetDetails() {
               )}
 
               {activeTab === 'History' && (
-                <div className="bg-surface border-edge space-y-4 rounded-2xl border p-6 text-sm shadow-sm">
+                <div className="bg-surface border-edge space-y-4 rounded-2xl border p-5 text-sm shadow-sm md:p-6">
                   <h3 className="text-ink border-edge border-b pb-2 font-bold">
                     Rental Cycle History
                   </h3>
-                  <ul className="space-y-4">
+                  <ul className="divide-edge divide-y">
                     {assetBookings.length === 0 ? (
-                      <li className="dark:text-ink-muted py-4 text-center text-gray-500">
+                      <li className="dark:text-ink-muted py-4 text-center text-xs text-gray-500 italic">
                         No bookings found for this asset.
                       </li>
                     ) : (
-                      assetBookings
+                      [...assetBookings]
                         .sort(
                           (a: AssetBookingSummary, b: AssetBookingSummary) =>
                             new Date(b.rawStartDate).getTime() - new Date(a.rawStartDate).getTime(),
                         )
                         .map((b: AssetBookingSummary) => (
-                          <li key={b.id} className="flex items-center justify-between text-xs">
-                            <div>
-                              <span className="text-ink block font-semibold">
-                                Booking {b.id.split('-')[0]} by {b.customerName}
+                          <li
+                            key={b.id}
+                            onClick={() => navigate(`/bookings?bookingId=${b.id}`)}
+                            className="hover:bg-surface-muted/60 -mx-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-3 text-xs transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-ink block truncate font-semibold">
+                                {b.customerName}
                               </span>
-                              <span className="text-ink-subtle">
-                                {b.startDate} - {b.endDate}
+                              <span className="text-ink-subtle block">
+                                {b.startDate} – {b.endDate}
                               </span>
                             </div>
-                            <strong
-                              className={
-                                b.status === 'Completed'
-                                  ? 'text-green-700 dark:text-green-400'
-                                  : b.status === 'Cancelled'
-                                    ? 'text-red-700 dark:text-red-400'
-                                    : 'text-brand'
-                              }
-                            >
-                              {b.status}
-                            </strong>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <StatusBadge status={b.status} type="booking" />
+                              <ChevronRight className="text-ink-muted h-3.5 w-3.5" />
+                            </div>
                           </li>
                         ))
                     )}
@@ -807,19 +872,20 @@ export default function AssetDetails() {
       </div>
 
       {/* Bottom Actions Fixed Footer */}
-      <footer className="bg-surface/95 border-edge fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl border p-3.5 shadow-xl backdrop-blur-md md:right-8 md:bottom-6 md:left-auto md:w-96">
+      <footer className="border-edge-strong/60 bg-surface/85 fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-2.5 rounded-2xl border p-2.5 shadow-xl backdrop-blur-xl md:inset-x-auto md:right-8 md:bottom-6 md:w-96 md:gap-3 md:p-3.5">
         <Button
           variant="primary"
-          size="lg"
+          size="md"
+          disabled={effectiveStatus === 'Maintenance'}
           onClick={() => navigate(`/bookings?openWizard=true&prefillAssetId=${asset.id}`)}
           icon={<CalendarIcon className="h-4.5 w-4.5" />}
           className="flex-1"
         >
-          Book Now
+          {effectiveStatus === 'Maintenance' ? 'Maintenance' : 'Book Now'}
         </Button>
         <Button
           variant="secondary"
-          size="lg"
+          size="md"
           onClick={() => setShowAvailabilityModal(true)}
           icon={<CalendarDays className="h-4.5 w-4.5" />}
           className="flex-1"
@@ -857,17 +923,42 @@ export default function AssetDetails() {
               className="bg-surface-field text-ink border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:ring-2"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-ink-muted block text-[11px] font-bold tracking-wider uppercase">
-              Target Date
-            </label>
-            <input
-              name="date"
-              type="date"
-              required
-              className="bg-surface-field text-ink border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:ring-2"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-ink-muted block text-[11px] font-bold tracking-wider uppercase">
+                Target Date
+              </label>
+              <input
+                name="date"
+                type="date"
+                required
+                className="bg-surface-field text-ink border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:ring-2"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-ink-muted block text-[11px] font-bold tracking-wider uppercase">
+                Est. Cost ({currencySymbol})
+              </label>
+              <input
+                name="cost"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="0"
+                className="bg-surface-field text-ink border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-2.5 text-sm outline-none focus:ring-2"
+              />
+            </div>
           </div>
+          <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs font-medium">
+            <input
+              type="checkbox"
+              name="markMaintenance"
+              className="accent-brand h-4 w-4 rounded"
+            />
+            <span className="text-ink-secondary">
+              Mark asset as under Maintenance immediately
+            </span>
+          </label>
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
@@ -906,7 +997,7 @@ export default function AssetDetails() {
         }
       >
         <div className="space-y-6">
-          {asset.status === 'Available' ? (
+          {effectiveStatus === 'Available' ? (
             <div className="rounded-xl border border-[#e2f0e3] bg-[#f8fdf8] p-4 dark:border-green-900/50 dark:bg-green-950/40">
               <h4 className="flex items-center gap-1.5 font-semibold text-[#1a4a20] dark:text-green-300">
                 <CheckCircle className="h-4 w-4" /> Currently Available
@@ -915,7 +1006,7 @@ export default function AssetDetails() {
                 {asset.name} is ready for immediate rental booking.
               </p>
             </div>
-          ) : asset.status === 'Rented' ? (
+          ) : effectiveStatus === 'Rented' ? (
             <div className="rounded-xl border border-[#f3ead3] bg-[#fffbf2] p-4 dark:border-amber-900/50 dark:bg-amber-950/40">
               <h4 className="flex items-center gap-1.5 font-semibold text-[#5c4007] dark:text-amber-300">
                 <Clock className="h-4 w-4" /> Currently Rented

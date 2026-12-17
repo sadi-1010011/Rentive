@@ -79,7 +79,7 @@ export function Tabs<T extends string>({
             type="button"
             onClick={() => onChange(tab.value)}
             className={cn(
-              'relative flex min-h-9.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-colors md:flex-none md:px-5',
+              'relative flex min-h-9.5 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors sm:gap-1.5 sm:px-3.5 md:flex-none md:px-5',
               isActive
                 ? 'text-brand dark:text-ink'
                 : 'text-ink-secondary dark:text-ink-muted hover:text-ink',
@@ -94,7 +94,14 @@ export function Tabs<T extends string>({
             )}
             <span className="relative z-10">{tab.label}</span>
             {typeof tab.badge === 'number' && tab.badge > 0 && (
-              <span className="bg-brand text-brand-contrast relative z-10 rounded-full px-1.5 py-0.5 text-[10px] font-bold">
+              <span
+                className={cn(
+                  'relative z-10 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums transition-colors',
+                  isActive
+                    ? 'bg-brand/15 text-brand dark:bg-brand/25 dark:text-brand-accent'
+                    : 'bg-surface/70 text-ink-muted dark:bg-surface/70 dark:text-ink-muted',
+                )}
+              >
                 {tab.badge}
               </span>
             )}

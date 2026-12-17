@@ -55,11 +55,19 @@ export const ASSET_STATUS_STYLES: Record<string, { bg: string; text: string; dot
 };
 
 export const BOOKING_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
+  Upcoming: {
+    bg: 'bg-brand-tint dark:bg-amber-950/60',
+    text: 'text-brand dark:text-amber-300',
+  },
   'Ready for Pickup': {
     bg: 'bg-brand-tint dark:bg-amber-950/60',
     text: 'text-brand dark:text-amber-300',
   },
   'Overdue Payment': {
+    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
+    text: 'text-[#93000a] dark:text-red-300',
+  },
+  Overdue: {
     bg: 'bg-[#ffdad6] dark:bg-red-950/60',
     text: 'text-[#93000a] dark:text-red-300',
   },

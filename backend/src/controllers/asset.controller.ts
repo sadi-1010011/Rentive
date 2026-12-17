@@ -20,7 +20,31 @@ export const getAssets = async (req: AuthRequest, res: Response) => {
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    res.json(data);
+
+    // Reconcile asset availability against currently active bookings
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const { data: activeLinks } = await supabase
+      .from('booking_assets')
+      .select('asset_id, bookings!inner(status, start_date, tenant_id)')
+      .in('bookings.status', ['Active', 'Out for Delivery'])
+      .eq('bookings.tenant_id', tenantId);
+
+    const activeAssetIds = new Set(
+      (activeLinks || [])
+        .filter((link: any) => new Date(link.bookings.start_date) <= todayEnd)
+        .map((link: any) => link.asset_id),
+    );
+
+    const reconciled = (data || []).map((asset) => {
+      if (asset.status === 'Maintenance') return asset;
+      if (activeAssetIds.has(asset.id)) {
+        return { ...asset, status: 'Rented' as const };
+      }
+      return asset;
+    });
+
+    res.json(reconciled);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -90,16 +114,16 @@ export const updateAsset = async (req: AuthRequest, res: Response) => {
     const { name, sku, category_id, daily_rate, replacement_value, image_url, status, health_score } = req.body;
 
     const updates: AssetUpdate = {
-      name,
-      sku,
-      category_id,
-      daily_rate,
-      replacement_value,
-      image_url,
-      status,
-      health_score,
       updated_at: new Date().toISOString()
     };
+    if (name !== undefined) updates.name = name;
+    if (sku !== undefined) updates.sku = sku;
+    if (category_id !== undefined) updates.category_id = category_id || null;
+    if (daily_rate !== undefined) updates.daily_rate = daily_rate;
+    if (replacement_value !== undefined) updates.replacement_value = replacement_value;
+    if (image_url !== undefined) updates.image_url = image_url;
+    if (status !== undefined) updates.status = status;
+    if (health_score !== undefined) updates.health_score = health_score;
 
     const supabase = getAdminClient();
     const { data, error } = await supabase
@@ -108,9 +132,10 @@ export const updateAsset = async (req: AuthRequest, res: Response) => {
       .eq('id', id)
       .eq('tenant_id', tenantId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Asset not found' });
     res.json(data);
   } catch (error: any) {
     res.status(500).json({ error: error.message });

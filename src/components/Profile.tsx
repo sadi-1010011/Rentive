@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { User, BellRing, ShieldCheck, KeyRound, CheckCircle2, LogOut, Palette } from 'lucide-react';
+import { User, BellRing, ShieldCheck, KeyRound, LogOut, Palette } from 'lucide-react';
 import {
   PageHeader,
   Button,
@@ -32,7 +32,7 @@ export default function Profile({ onLogout }: ProfileProps) {
   const [phone, setPhone] = useState(user?.phone || '');
   const [company, setCompany] = useState(user?.businessName || '');
   const [currency, setCurrency] = useState(user?.currency || 'INR');
-  const [timezone, setTimezone] = useState(user?.timezone || 'PST');
+  const [timezone, setTimezone] = useState(user?.timezone || 'IST');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar || '');
   const [notifications, setNotifications] = useState(
     user?.notifications || {
@@ -52,7 +52,7 @@ export default function Profile({ onLogout }: ProfileProps) {
       setPhone(user.phone || '');
       setCompany(user.businessName || '');
       setCurrency(user.currency || 'INR');
-      setTimezone(user.timezone || 'PST');
+      setTimezone(user.timezone || 'IST');
       setAvatarUrl(user.avatar || '');
       if (user.notifications) setNotifications(user.notifications);
     }
@@ -86,7 +86,7 @@ export default function Profile({ onLogout }: ProfileProps) {
         currency,
         timezone,
         notifications,
-        avatar: avatarUrl || undefined,
+        avatar: avatarUrl.trim() || '',
       });
 
       setStatus('success');
@@ -101,37 +101,29 @@ export default function Profile({ onLogout }: ProfileProps) {
   };
 
   return (
-    <div className="animate-fadeIn space-y-6">
+    <div className="animate-fadeIn space-y-4 md:space-y-6">
       <PageHeader
         title="Global Workspace Hub"
         subtitle="Configure your merchant profile and core business settings"
       />
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={handleSave} className="space-y-4 md:space-y-6">
         {/* Profile Card Summary */}
-        <section className="bg-surface border-edge flex flex-col items-center gap-6 rounded-2xl border p-6 shadow-sm md:flex-row">
-          <div className="flex flex-col items-center gap-2">
-            <div className="bg-surface-subtle text-ink border-brand-tint dark:border-brand-accent/30 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 text-2xl font-bold shadow-sm">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
-              ) : (
-                <User className="text-ink-faint h-10 w-10" />
-              )}
-            </div>
-            <input
-              type="text"
-              placeholder="Paste Image URL..."
-              value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
-              className="border-edge-strong text-ink focus:ring-brand w-32 rounded border bg-transparent px-2 py-1 text-center text-[10px] outline-none focus:ring-1"
-            />
+        <section className="bg-surface border-edge flex flex-col items-center gap-4 rounded-2xl border p-4 shadow-sm sm:flex-row md:gap-6 md:p-6">
+          <div className="bg-surface-subtle text-ink border-brand-tint dark:border-brand-accent/30 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 text-2xl font-bold shadow-sm md:h-20 md:w-20">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+            ) : (
+              <User className="text-ink-faint h-8 w-8 md:h-10 md:w-10" />
+            )}
           </div>
-          <div className="space-y-1 text-center md:text-left">
-            <h2 className="text-ink text-xl font-bold">{name}</h2>
-            <p className="text-brand flex items-center justify-center gap-1 text-sm font-semibold md:justify-start">
-              <ShieldCheck className="h-4 w-4" /> Operations Director ({name.split(' ')[0]})
+          <div className="min-w-0 space-y-1 text-center sm:text-left">
+            <h2 className="text-ink truncate text-lg font-bold md:text-xl">{name}</h2>
+            <p className="text-brand flex items-center justify-center gap-1 text-sm font-semibold sm:justify-start">
+              <ShieldCheck className="h-4 w-4 shrink-0" /> Operations Director (
+              {name.split(' ')[0]})
             </p>
-            <p className="dark:text-ink-muted text-xs text-gray-400">
+            <p className="text-ink-muted text-xs">
               Merchant Account ID:{' '}
               {user?.id ? `RNT-${user.id.substring(0, 6).toUpperCase()}` : 'RNT-902-11A'}
             </p>
@@ -140,7 +132,7 @@ export default function Profile({ onLogout }: ProfileProps) {
 
         {/* Appearance / Theme Mode */}
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-4 md:p-5">
             <div className="border-edge flex items-center gap-2 border-b pb-2">
               <Palette className="text-brand h-5 w-5" />
               <h3 className="text-ink-muted text-xs font-bold tracking-widest uppercase">
@@ -161,7 +153,7 @@ export default function Profile({ onLogout }: ProfileProps) {
 
         {/* Basic Details Form */}
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-4 md:p-5">
             <h3 className="text-ink-muted border-edge border-b pb-2 text-xs font-bold tracking-widest uppercase">
               Store Operator Information
             </h3>
@@ -185,13 +177,21 @@ export default function Profile({ onLogout }: ProfileProps) {
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
               />
+              <Input
+                label="Avatar URL (Optional)"
+                type="url"
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                placeholder="https://..."
+                className="md:col-span-2"
+              />
             </div>
           </CardContent>
         </Card>
 
         {/* Global Hub Preferences */}
         <Card>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-4 md:p-5">
             <h3 className="text-ink-muted border-edge border-b pb-2 text-xs font-bold tracking-widest uppercase">
               Rental Preferences
             </h3>
@@ -212,9 +212,12 @@ export default function Profile({ onLogout }: ProfileProps) {
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
                 options={[
-                  { value: 'PST', label: 'PST - Los Angeles (UTC -8)' },
-                  { value: 'EST', label: 'EST - New York (UTC -5)' },
+                  { value: 'IST', label: 'IST - Kolkata (UTC +5:30)' },
                   { value: 'GMT', label: 'GMT - London (UTC +0)' },
+                  { value: 'GST', label: 'GST - Dubai (UTC +4)' },
+                  { value: 'SGT', label: 'SGT - Singapore (UTC +8)' },
+                  { value: 'EST', label: 'EST - New York (UTC -5)' },
+                  { value: 'PST', label: 'PST - Los Angeles (UTC -8)' },
                 ]}
               />
             </div>
@@ -222,14 +225,14 @@ export default function Profile({ onLogout }: ProfileProps) {
         </Card>
 
         {/* Notification Defaults toggles */}
-        <section className="bg-surface border-edge space-y-4 rounded-2xl border p-6 shadow-sm">
+        <section className="bg-surface border-edge space-y-3 rounded-2xl border p-4 shadow-sm md:space-y-4 md:p-5">
           <div className="border-edge flex items-center gap-2 border-b pb-2">
             <BellRing className="text-brand h-5 w-5" />
             <h3 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
               Dispatch Notification Alerts
             </h3>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2 md:space-y-3">
             {[
               {
                 key: 'smsAlerts' as const,
@@ -249,13 +252,19 @@ export default function Profile({ onLogout }: ProfileProps) {
                 desc: 'Warning alerts when stock utilization rises past 90%',
                 checked: notifications.lowInventory,
               },
+              {
+                key: 'weeklyReports' as const,
+                title: 'Weekly Summary Reports',
+                desc: 'Receive weekly revenue and fleet utilization summaries',
+                checked: notifications.weeklyReports,
+              },
             ].map((item) => (
               <div
                 key={item.key}
                 onClick={() =>
                   setNotifications((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
                 }
-                className="hover:bg-surface-alt dark:hover:bg-surface-muted flex cursor-pointer items-center justify-between gap-4 rounded-xl p-3 transition-colors"
+                className="hover:bg-surface-alt dark:hover:bg-surface-muted flex cursor-pointer items-center justify-between gap-4 rounded-xl p-2.5 transition-colors md:p-3"
               >
                 <div>
                   <span className="text-ink block text-sm font-semibold">{item.title}</span>
@@ -292,7 +301,7 @@ export default function Profile({ onLogout }: ProfileProps) {
             variant="ghost"
             onClick={onLogout}
             icon={<LogOut className="h-4 w-4" />}
-            className="text-danger w-full hover:bg-red-50 sm:w-auto"
+            className="text-danger w-full hover:bg-red-50 sm:w-auto dark:hover:bg-red-950/40"
           >
             Logout
           </Button>
@@ -308,14 +317,8 @@ export default function Profile({ onLogout }: ProfileProps) {
           </Button>
         </div>
 
-        {status === 'success' && (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-green-100 bg-green-50 p-3 text-center text-sm font-bold text-green-700">
-            <CheckCircle2 className="h-5 w-5" /> All preferences saved successfully!
-          </div>
-        )}
-
         {status === 'error' && (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-center text-sm font-bold text-red-700">
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-center text-sm font-bold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             {errorMessage}
           </div>
         )}

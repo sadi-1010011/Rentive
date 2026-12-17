@@ -4,7 +4,9 @@ import { PageHeader, Button, EmptyState, SkeletonRow, Tabs } from '@/components/
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import type { ApiNotification } from '@/types/api';
+import { getErrorMessage, type ApiNotification } from '@/types/api';
+import { toast } from '@/hooks/useToast';
+import { formatRelativeTime } from '@/lib/utils';
 
 interface NotificationItem {
   id: string;
@@ -12,6 +14,7 @@ interface NotificationItem {
   message: string;
   type: ApiNotification['type'];
   time: string;
+  timeFull: string;
   isRead: boolean;
   link?: string;
 }
@@ -30,7 +33,8 @@ export default function Notifications() {
         title: n.title,
         message: n.message,
         type: n.type,
-        time: new Date(n.created_at).toLocaleString(),
+        time: formatRelativeTime(n.created_at),
+        timeFull: new Date(n.created_at).toLocaleString(),
         isRead: n.is_read,
         link: n.link,
       }));
@@ -39,7 +43,13 @@ export default function Notifications() {
 
   const markAsReadMutation = useMutation({
     mutationFn: (id: string) => api.put(`/notifications/${id}/read`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unreadCount'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to mark notification as read.'));
+    },
   });
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
@@ -90,13 +100,14 @@ export default function Notifications() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4 md:space-y-6">
         <PageHeader
           title="Notifications"
           subtitle="Stay updated with your workspace activities"
+          backTo="/"
           icon={<Bell className="text-brand h-6 w-6" />}
         />
-        <div className="space-y-3">
+        <div className="space-y-2.5 md:space-y-3">
           <SkeletonRow />
           <SkeletonRow />
           <SkeletonRow />
@@ -106,10 +117,11 @@ export default function Notifications() {
   }
 
   return (
-    <div className="animate-fadeIn space-y-6">
+    <div className="animate-fadeIn space-y-4 md:space-y-6">
       <PageHeader
         title="Notifications"
         subtitle="Stay updated with your workspace activities"
+        backTo="/"
         icon={<Bell className="text-brand h-6 w-6" />}
         actions={
           unreadCount > 0 ? (
@@ -135,7 +147,7 @@ export default function Notifications() {
         ]}
       />
 
-      <div className="space-y-3">
+      <div className="space-y-2.5 md:space-y-3">
         {filteredNotifications.length === 0 ? (
           <EmptyState
             icon={Bell}
@@ -148,38 +160,41 @@ export default function Notifications() {
             <div
               key={notification.id}
               onClick={() => handleNotificationClick(notification.id, notification.link)}
-              className={`flex cursor-pointer gap-4 rounded-xl border p-4 transition-all ${
+              className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition-all md:gap-4 md:p-4 ${
                 notification.isRead
-                  ? 'bg-surface dark:border-edge dark:hover:border-edge-strong border-gray-100 opacity-70 hover:border-gray-200'
-                  : 'bg-surface border-edge-strong dark:border-brand-accent/40 hover:border-brand shadow-sm'
+                  ? 'bg-surface border-edge hover:border-edge-strong opacity-75'
+                  : 'bg-brand-tint/35 border-brand/25 hover:border-brand dark:border-brand-accent/40 shadow-sm'
               }`}
             >
               <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${getBgColor(notification.type)}`}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full md:h-10 md:w-10 ${getBgColor(notification.type)}`}
               >
                 {getIcon(notification.type)}
               </div>
 
-              <div className="flex-1">
-                <div className="mb-1 flex items-start justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex items-start justify-between gap-2">
                   <h3
-                    className={`text-sm font-bold ${notification.isRead ? 'dark:text-ink-secondary text-gray-700' : 'text-ink'}`}
+                    className={`text-sm font-bold ${notification.isRead ? 'text-ink-secondary' : 'text-ink'}`}
                   >
                     {notification.title}
                   </h3>
-                  <span className="dark:text-ink-muted ml-2 text-xs whitespace-nowrap text-gray-400">
+                  <span
+                    title={notification.timeFull}
+                    className="text-ink-muted shrink-0 text-[11px] font-medium whitespace-nowrap md:text-xs"
+                  >
                     {notification.time}
                   </span>
                 </div>
                 <p
-                  className={`text-sm ${notification.isRead ? 'dark:text-ink-muted text-gray-500' : 'text-ink-secondary'}`}
+                  className={`text-sm leading-snug ${notification.isRead ? 'text-ink-muted' : 'text-ink-secondary'}`}
                 >
                   {notification.message}
                 </p>
               </div>
 
               {!notification.isRead && (
-                <div className="bg-brand mt-2 h-2.5 w-2.5 shrink-0 rounded-full"></div>
+                <div className="bg-brand mt-1.5 h-2 w-2 shrink-0 rounded-full" />
               )}
             </div>
           ))

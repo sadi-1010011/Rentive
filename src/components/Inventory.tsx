@@ -9,27 +9,29 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import api from '@/lib/api';
 import type { Asset } from '@/types';
-import type {
-  ApiAsset,
-  ApiBooking,
-  ApiCategory,
-  CreateAssetPayload,
-  UpdateAssetPayload,
+import {
+  getErrorMessage,
+  type ApiAsset,
+  type ApiBooking,
+  type ApiCategory,
+  type CreateAssetPayload,
+  type UpdateAssetPayload,
 } from '@/types/api';
 import {
-  SlidersHorizontal,
   MoreVertical,
   Trash2,
   Edit3,
   Plus,
   Info,
   Image as ImageIcon,
-  DollarSign,
+  Banknote,
   PlusCircle,
   FolderPlus,
   Calendar,
+  CalendarCheck2,
+  Wrench,
+  CheckCircle,
   X,
-  Layers,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -37,16 +39,29 @@ import {
   StatusBadge,
   EmptyState,
   ConfirmDialog,
+  Modal,
   Button,
+  Input,
+  SelectInput,
   SkeletonCard,
 } from '@/components/ui';
 import { toast } from '@/hooks/useToast';
 import { EASE_OUT_EXPO } from '@/lib/motion';
+import { useAppStore } from '@/store/useAppStore';
+import {
+  formatDate,
+  getCurrencySymbol,
+  isBookingCurrentlyActive,
+  parseLocalDate,
+  toLocalDateKey,
+} from '@/lib/utils';
 
 export default function Inventory() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
 
   const { data: categories = [] } = useQuery<ApiCategory[]>({
     queryKey: ['categories'],
@@ -88,7 +103,12 @@ export default function Inventory() {
     mutationFn: (newAsset: CreateAssetPayload) => api.post('/assets', newAsset),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      toast.success('Asset added to inventory');
       resetForm();
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to create asset.'));
     },
   });
 
@@ -96,7 +116,12 @@ export default function Inventory() {
     mutationFn: ({ id, ...updated }: UpdateAssetPayload) => api.put(`/assets/${id}`, updated),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      toast.success('Asset updated');
       resetForm();
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to update asset.'));
     },
   });
 
@@ -104,8 +129,27 @@ export default function Inventory() {
     mutationFn: (id: string) => api.delete(`/assets/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
       toast.success('Asset deleted from inventory');
       setDeletingAssetId(null);
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to delete asset.'));
+    },
+  });
+
+  const toggleMaintenanceMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'Available' | 'Maintenance' }) =>
+      api.put(`/assets/${id}`, { status }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['asset', vars.id] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      toast.success(`Asset marked ${vars.status}`);
+      setActionAsset(null);
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to update asset status.'));
     },
   });
 
@@ -116,13 +160,25 @@ export default function Inventory() {
   const [showAddForm, setShowAddForm] = useState(searchParams.get('openAddForm') === 'true');
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
   const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
-  const [swipedAssetId, setSwipedAssetId] = useState<string | null>(null);
-  const [showFilterPopup, setShowFilterPopup] = useState(false);
+  const [actionAsset, setActionAsset] = useState<Asset | null>(null);
   const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') || 'All');
 
   const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(
     searchParams.get('checkAvailability') === 'true',
   );
+
+  useEffect(() => {
+    if (searchParams.get('openAddForm') === 'true') {
+      setShowAddForm(true);
+    }
+    if (searchParams.get('checkAvailability') === 'true') {
+      setShowAvailabilityCheck(true);
+    }
+    const filterParam = searchParams.get('statusFilter');
+    if (filterParam) {
+      setStatusFilter(filterParam);
+    }
+  }, [searchParams]);
   const [availabilityFrom, setAvailabilityFrom] = useState('');
   const [availabilityTo, setAvailabilityTo] = useState('');
 
@@ -138,18 +194,18 @@ export default function Inventory() {
 
   const conflictingAssetIds = React.useMemo(() => {
     if (!availabilityFrom || !availabilityTo) return new Set();
-    const start = new Date(availabilityFrom).getTime();
-    const end = new Date(availabilityTo).getTime();
+    const startKey = toLocalDateKey(availabilityFrom);
+    const endKey = toLocalDateKey(availabilityTo);
 
-    if (start > end) return new Set();
+    if (!startKey || !endKey || startKey > endKey) return new Set();
 
     return new Set(
       bookings
-        .filter((b: ApiBooking) => b.status !== 'Completed' && b.status !== 'Cancelled')
+        .filter((b: ApiBooking) => !['Completed', 'Cancelled', 'Draft'].includes(b.status))
         .filter((b: ApiBooking) => {
-          const bStart = new Date(b.start_date).getTime();
-          const bEnd = new Date(b.end_date).getTime();
-          return bStart <= end && bEnd >= start;
+          const bStartKey = toLocalDateKey(b.start_date);
+          const bEndKey = toLocalDateKey(b.end_date);
+          return Boolean(bStartKey && bEndKey && bStartKey <= endKey && bEndKey >= startKey);
         })
         .map(
           (b: ApiBooking) =>
@@ -182,16 +238,31 @@ export default function Inventory() {
   // Handle adding new asset
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName || !newCategory || !newSku || !newRate) return;
+    const trimmedName = newName.trim();
+    const trimmedSku = newSku.trim();
+    const trimmedImageUrl = newImageUrl.trim();
+    if (!trimmedName || !newCategory || !trimmedSku || !newRate) return;
+
+    const parsedRate = Number(newRate);
+    if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+      toast.error('Daily rental rate must be greater than 0.');
+      return;
+    }
+
+    const parsedReplacement = newReplacement ? Number(newReplacement) : parsedRate * 20;
+    if (!Number.isFinite(parsedReplacement) || parsedReplacement < 0) {
+      toast.error('Replacement value cannot be negative.');
+      return;
+    }
 
     const payload = {
-      name: newName,
-      sku: newSku,
+      name: trimmedName,
+      sku: trimmedSku,
       category_id: newCategory,
-      daily_rate: Number(newRate),
-      replacement_value: Number(newReplacement) || Number(newRate) * 20,
+      daily_rate: parsedRate,
+      replacement_value: parsedReplacement,
       image_url:
-        newImageUrl ||
+        trimmedImageUrl ||
         'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
     };
 
@@ -202,12 +273,35 @@ export default function Inventory() {
     }
   };
 
+  const isAssetSubmitting = createAssetMutation.isPending || updateAssetMutation.isPending;
+
   const handleDeleteAsset = (id: string) => {
     setDeletingAssetId(id);
   };
 
+  // Reconcile asset availability against currently active bookings
+  const effectiveAssets = React.useMemo(() => {
+    const activeRentedAssetIds = new Set<string>();
+    bookings.forEach((b: ApiBooking) => {
+      if (!isBookingCurrentlyActive(b.status, b.start_date)) return;
+      if (b.asset_id) activeRentedAssetIds.add(b.asset_id);
+      b.booking_assets?.forEach((ba) => {
+        if (ba.asset_id) activeRentedAssetIds.add(ba.asset_id);
+        if (ba.assets?.id) activeRentedAssetIds.add(ba.assets.id);
+      });
+    });
+
+    return assets.map((asset) => {
+      if (asset.status === 'Maintenance') return asset;
+      if (activeRentedAssetIds.has(asset.id)) {
+        return { ...asset, status: 'Rented' as const };
+      }
+      return asset;
+    });
+  }, [assets, bookings]);
+
   // Filter list
-  const filteredAssets = assets.filter((asset: Asset) => {
+  const filteredAssets = effectiveAssets.filter((asset: Asset) => {
     const matchesSearch =
       asset.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       asset.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -221,9 +315,26 @@ export default function Inventory() {
     return matchesSearch && matchesStatus && matchesCategory && isAvailableByDate;
   });
 
+  const fleetCounts = React.useMemo(() => {
+    let available = 0;
+    let rented = 0;
+    let maintenance = 0;
+    effectiveAssets.forEach((a) => {
+      if (a.status === 'Available') available++;
+      else if (a.status === 'Rented') rented++;
+      else if (a.status === 'Maintenance') maintenance++;
+    });
+    return {
+      all: effectiveAssets.length,
+      available,
+      rented,
+      maintenance,
+    };
+  }, [effectiveAssets]);
+
   return (
     <>
-      <div className="animate-fadeIn space-y-6">
+      <div className="animate-fadeIn space-y-4 md:space-y-6">
         {/* Conditionally render List vs Add Form */}
         {!showAddForm ? (
           <>
@@ -231,6 +342,18 @@ export default function Inventory() {
               title="Inventory"
               subtitle="Manage and track your full rental equipment."
               hideTitleOnMobile
+              actions={
+                <div className="hidden shrink-0 md:block">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    icon={<Plus className="h-4 w-4" />}
+                    onClick={() => setShowAddForm(true)}
+                  >
+                    Add Asset
+                  </Button>
+                </div>
+              }
             />
 
             {/* Availability Check Bar */}
@@ -286,11 +409,7 @@ export default function Inventory() {
                             }
                           >
                             {availabilityFrom
-                              ? new Date(availabilityFrom).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                })
+                              ? formatDate(parseLocalDate(availabilityFrom))
                               : 'Select Date'}
                           </span>
                         </div>
@@ -314,11 +433,7 @@ export default function Inventory() {
                             }
                           >
                             {availabilityTo
-                              ? new Date(availabilityTo).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric',
-                                })
+                              ? formatDate(parseLocalDate(availabilityTo))
                               : 'Select Date'}
                           </span>
                         </div>
@@ -336,97 +451,102 @@ export default function Inventory() {
               )}
             </AnimatePresence>
 
-            {/* Search & Filter Controls */}
-            <div className="flex w-full gap-3">
+            {/* Search & Inline Date-Availability Toggle */}
+            <div className="flex w-full items-center gap-2.5">
               <SearchInput
                 value={searchQuery}
                 onSearch={setSearchQuery}
                 placeholder="Search equipment, IDs, SKUs..."
                 className="flex-1"
               />
-              <div className="relative">
-                <button
-                  onClick={() => setShowFilterPopup(!showFilterPopup)}
-                  className={`border-edge-strong dark:border-edge h-11 rounded-xl border px-4 ${showFilterPopup || statusFilter !== 'All' ? 'bg-surface-muted dark:bg-surface-subtle' : 'bg-surface'} text-ink hover:bg-surface-muted relative flex cursor-pointer items-center justify-center gap-1 shadow-sm transition-colors`}
-                  title="Filters"
-                >
-                  <SlidersHorizontal className="h-5 w-5" />
-                  {statusFilter !== 'All' && (
-                    <span className="bg-brand text-brand-contrast absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold shadow-sm">
-                      1
-                    </span>
-                  )}
-                </button>
-
-                {showFilterPopup && (
-                  <div className="bg-surface border-edge animate-slideUp absolute top-14 right-0 z-20 w-48 rounded-xl border p-4 shadow-xl">
-                    <h3 className="text-ink mb-3 text-sm font-bold">Filter by Status</h3>
-                    <div className="space-y-3">
-                      {['All', 'Available', 'Rented', 'Maintenance'].map((status) => (
-                        <label key={status} className="flex cursor-pointer items-center gap-2">
-                          <input
-                            type="radio"
-                            name="statusFilter"
-                            value={status}
-                            checked={statusFilter === status}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="accent-brand h-4 w-4"
-                          />
-                          <span className="text-ink-secondary text-sm">{status}</span>
-                        </label>
-                      ))}
-                    </div>
-                    <div className="border-edge mt-4 flex justify-end border-t pt-3">
-                      <button
-                        onClick={() => {
-                          setStatusFilter('All');
-                          setShowFilterPopup(false);
-                        }}
-                        className="text-brand cursor-pointer text-xs font-semibold hover:underline"
-                      >
-                        Clear Filter
-                      </button>
-                    </div>
-                  </div>
+              <button
+                type="button"
+                onClick={() => setShowAvailabilityCheck((prev) => !prev)}
+                className={`relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border shadow-xs transition-colors ${
+                  showAvailabilityCheck || (availabilityFrom && availabilityTo)
+                    ? 'bg-brand-tint border-brand/40 text-brand'
+                    : 'bg-surface border-edge-strong dark:border-edge text-ink hover:bg-surface-muted'
+                }`}
+                title="Check Availability by Dates"
+                aria-label="Check Availability by Dates"
+              >
+                <Calendar className="h-5 w-5" />
+                {availabilityFrom && availabilityTo && (
+                  <span className="bg-brand absolute top-2 right-2 h-2 w-2 rounded-full" />
                 )}
-              </div>
+              </button>
             </div>
 
-            {/* Categories Horizontal Scroll */}
-            <div className="no-scrollbar -mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
-              <div className="flex w-max items-center gap-2">
+            {/* Interactive Slim Fleet Strip (replaces Status Filter popover) */}
+            <div className="bg-surface border-edge grid grid-cols-4 items-center gap-1 rounded-2xl border p-1 shadow-xs">
+              {[
+                { key: 'All', label: 'All', count: fleetCounts.all },
+                { key: 'Available', label: 'Avail', count: fleetCounts.available },
+                { key: 'Rented', label: 'Rented', count: fleetCounts.rented },
+                { key: 'Maintenance', label: 'Maint', count: fleetCounts.maintenance },
+              ].map((seg) => {
+                const active = statusFilter === seg.key;
+                return (
+                  <button
+                    key={seg.key}
+                    type="button"
+                    onClick={() => setStatusFilter(seg.key)}
+                    className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-bold transition-colors ${
+                      active
+                        ? 'bg-brand-tint text-brand shadow-2xs'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <span>{seg.label}</span>
+                    <span
+                      className={`tabular-nums ${
+                        active ? 'text-brand' : 'text-ink-secondary'
+                      }`}
+                    >
+                      {seg.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Compact Categories Horizontal Scroll */}
+            <div className="no-scrollbar -mx-4 overflow-x-auto px-4 pb-0.5 md:mx-0 md:px-0">
+              <div className="flex w-max items-center gap-1.5">
                 {['All Items', ...categories.map((c) => c.name)].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setSelectedCategory(cat)}
-                    className={`h-10 cursor-pointer rounded-full px-5 text-xs font-semibold tracking-wide transition-all ${
+                    className={`h-8.5 cursor-pointer rounded-full px-3.5 text-xs font-semibold tracking-wide whitespace-nowrap transition-all ${
                       selectedCategory === cat
-                        ? 'bg-brand-accent text-[#554300] shadow-sm'
-                        : 'bg-surface border-edge-strong dark:border-edge text-ink-secondary hover:bg-surface-muted border'
-                    } whitespace-nowrap`}
+                        ? 'bg-brand text-brand-contrast shadow-xs'
+                        : 'bg-surface border-edge text-ink-secondary hover:bg-surface-muted border'
+                    }`}
                   >
-                    {cat}
+                    {cat === 'All Items' ? 'All' : cat}
                   </button>
                 ))}
                 <button
                   onClick={() => navigate('/categories')}
-                  className="bg-surface-subtle text-ink-secondary dark:hover:bg-edge-strong flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap transition-colors hover:bg-[#e3e2e0]"
+                  title="Manage Categories"
+                  aria-label="Manage Categories"
+                  className="bg-surface-subtle text-ink-secondary hover:bg-edge flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors"
                 >
                   <FolderPlus className="h-3.5 w-3.5" />
-                  Manage Categories
+                  <span className="hidden sm:inline">Manage</span>
                 </button>
               </div>
             </div>
 
             {/* Inventory List */}
             {isLoadingAssets ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 <SkeletonCard />
                 <SkeletonCard />
                 <SkeletonCard />
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
                 {filteredAssets.length === 0 ? (
                   <EmptyState
                     icon={Info}
@@ -437,111 +557,92 @@ export default function Inventory() {
                       setSearchQuery('');
                       setSelectedCategory('All Items');
                       setStatusFilter('All');
+                      setAvailabilityFrom('');
+                      setAvailabilityTo('');
                     }}
                     className="bg-surface border-edge-strong col-span-full rounded-2xl border border-dashed"
                   />
                 ) : (
                   filteredAssets.map((asset) => {
-                    const totalUnits = assets.filter((a) => a.name === asset.name).length;
-                    const availableUnits = assets.filter(
+                    const totalUnits = effectiveAssets.filter((a) => a.name === asset.name).length;
+                    const availableUnits = effectiveAssets.filter(
                       (a) => a.name === asset.name && a.status === 'Available',
                     ).length;
 
                     return (
-                      <div
+                      <motion.div
                         key={asset.id}
-                        className="bg-surface border-edge group relative overflow-hidden rounded-2xl border shadow-sm"
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        whileHover={{ y: -1.5 }}
+                        whileTap={{ scale: 0.99 }}
+                        transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                        onClick={() => navigate(`/inventory/asset/${asset.id}`)}
+                        className="bg-surface border-edge hover:border-brand/40 group flex cursor-pointer items-center gap-3.5 rounded-2xl border p-3.5 shadow-sm transition-all hover:shadow-md md:p-4"
                       >
-                        {/* Slide actions behind */}
-                        <div className="bg-surface-muted absolute inset-0 z-0 flex justify-end">
-                          <button
-                            onClick={() => {
-                              setEditingAssetId(asset.id);
-                              setNewName(asset.name);
-                              setNewCategory(asset.categoryId || '');
-                              setNewSku(asset.sku);
-                              setNewRate(String(asset.rate));
-                              setNewReplacement(String(asset.replacementValue));
-                              setNewImageUrl(asset.image);
-                              setShowAddForm(true);
-                            }}
-                            className="dark:bg-surface-subtle text-ink hover:bg-edge-strong dark:hover:bg-edge-strong flex w-20 cursor-pointer flex-col items-center justify-center gap-1 bg-[#e3e2e0] transition-colors"
-                          >
-                            <Edit3 className="h-5 w-5" />
-                            <span className="text-[10px] font-bold uppercase">Edit</span>
-                          </button>
-                          <button
-                            onClick={() => handleDeleteAsset(asset.id)}
-                            className="flex w-20 cursor-pointer flex-col items-center justify-center gap-1 bg-[#ffdad6] text-[#93000a] transition-colors hover:bg-red-200 dark:bg-red-950/70 dark:text-red-300 dark:hover:bg-red-900/70"
-                          >
-                            <Trash2 className="h-5 w-5" />
-                            <span className="text-[10px] font-bold uppercase">Delete</span>
-                          </button>
+                        <div className="bg-surface-muted h-20 w-20 shrink-0 overflow-hidden rounded-xl md:h-24 md:w-24">
+                          <img
+                            src={asset.image}
+                            alt={asset.name}
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            referrerPolicy="no-referrer"
+                          />
                         </div>
 
-                        {/* Swipe Content */}
-                        <div
-                          className={`bg-surface relative z-10 flex gap-4 p-4 transition-transform duration-300 ${
-                            swipedAssetId === asset.id ? '-translate-x-40' : 'translate-x-0'
-                          }`}
-                        >
-                          <div
-                            className="bg-surface-muted h-24 w-24 shrink-0 cursor-pointer overflow-hidden rounded-lg"
-                            onClick={() => navigate(`/inventory/asset/${asset.id}`)}
-                          >
-                            <img
-                              src={asset.image}
-                              alt={asset.name}
-                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                              referrerPolicy="no-referrer"
-                            />
-                          </div>
-
-                          <div className="flex min-w-0 flex-1 flex-col justify-between">
-                            <div>
-                              <div className="mb-1 flex items-start justify-between gap-2">
-                                <h3
-                                  className="text-ink hover:text-brand line-clamp-1 cursor-pointer text-lg leading-tight font-semibold"
-                                  onClick={() => navigate(`/inventory/asset/${asset.id}`)}
-                                >
-                                  {asset.name}
-                                </h3>
-                                <button
-                                  onClick={() =>
-                                    setSwipedAssetId((prev) =>
-                                      prev === asset.id ? null : asset.id,
-                                    )
-                                  }
-                                  className="text-ink-subtle hover:text-ink cursor-pointer"
-                                >
-                                  <MoreVertical className="h-4 w-4" />
-                                </button>
-                              </div>
-                              <p className="text-ink-subtle mb-2 font-mono text-xs">
-                                ID: {asset.sku}
-                              </p>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <StatusBadge status={asset.status} type="asset" />
-                                <span className="bg-surface-muted dark:bg-surface-subtle text-ink-subtle dark:text-ink-secondary inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold">
-                                  Health: {asset.healthScore}%
-                                </span>
-                              </div>
-
-                              <div
-                                className={`flex shrink-0 items-center gap-1 ${availableUnits === 0 ? 'text-red-600 dark:text-red-400' : 'text-brand'}`}
+                        <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <h3 className="text-ink group-hover:text-brand line-clamp-1 text-base leading-snug font-bold transition-colors">
+                                {asset.name}
+                              </h3>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setActionAsset(asset);
+                                }}
+                                aria-label={`Actions for ${asset.name}`}
+                                className="text-ink-subtle hover:text-ink hover:bg-surface-muted -mt-1 -mr-1.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors"
                               >
-                                <Layers className="h-4 w-4" />
-                                <span className="text-xs font-bold">
-                                  {availableUnits}/{totalUnits}
+                                <MoreVertical className="h-4 w-4" />
+                              </button>
+                            </div>
+
+                            <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-ink-muted truncate font-mono">
+                                {asset.category} · {asset.sku}
+                              </span>
+                              {totalUnits > 1 && (
+                                <span
+                                  className={`shrink-0 font-bold tabular-nums ${
+                                    availableUnits === 0
+                                      ? 'text-danger'
+                                      : 'text-ink-secondary'
+                                  }`}
+                                >
+                                  {availableUnits}/{totalUnits} free
                                 </span>
-                              </div>
+                              )}
                             </div>
                           </div>
+
+                          <div className="mt-2.5 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <StatusBadge status={asset.status} type="asset" />
+                              {asset.healthScore < 75 && (
+                                <span className="text-warning text-[10px] font-bold tabular-nums">
+                                  {asset.healthScore}% hlth
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-brand text-sm font-extrabold tabular-nums">
+                              {currencySymbol}
+                              {asset.rate.toLocaleString('en-IN')}
+                              <span className="text-ink-muted text-[11px] font-medium">/day</span>
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })
                 )}
@@ -551,168 +652,128 @@ export default function Inventory() {
             {/* FAB moved outside the animated container */}
           </>
         ) : (
-          /* Add New Asset Page */
-          <div className="mx-auto max-w-2xl space-y-8">
+          /* Add / Edit Asset Page */
+          <div className="mx-auto max-w-2xl space-y-4 md:space-y-6">
             <PageHeader
               title={editingAssetId ? 'Edit Asset' : 'Add New Asset'}
               onBack={resetForm}
             />
 
-            <form onSubmit={handleSubmit} className="space-y-8">
-              {/* Section 1: Basic Information */}
-              <section className="space-y-4">
-                <div className="mb-2 flex items-center gap-2">
-                  <Info className="text-brand h-5 w-5" />
+            <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6">
+              {/* Card 1: Equipment Details */}
+              <section className="bg-surface border-edge space-y-4 rounded-2xl border p-4 shadow-sm md:p-6">
+                <div className="border-edge flex items-center gap-2 border-b pb-2.5">
+                  <Info className="text-brand h-4 w-4" />
                   <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
-                    Basic Information
+                    Equipment Details
                   </h2>
                 </div>
-                <div className="bg-surface border-edge grid grid-cols-1 gap-6 rounded-2xl border p-6 shadow-sm md:grid-cols-2">
-                  <div className="col-span-1 space-y-1 md:col-span-2">
-                    <label className="text-ink-secondary block text-sm font-semibold">
-                      Asset Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Sony A7IV"
-                      value={newName}
-                      onChange={(e) => setNewName(e.target.value)}
-                      className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent px-4 py-3 text-sm transition-all focus:ring-1"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-ink-secondary block text-sm font-semibold">
-                      Category
-                    </label>
-                    <select
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Input
+                    label="Asset Name"
+                    type="text"
+                    required
+                    placeholder="e.g. Sony A7IV"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    className="md:col-span-2"
+                  />
+                  <div className="space-y-1.5">
+                    <SelectInput
+                      label="Category"
                       required
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
-                      className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand bg-surface dark:bg-surface-muted text-ink h-11 w-full rounded-xl border px-4 py-3 text-sm transition-all focus:ring-1"
-                    >
-                      {categories.length === 0 ? (
-                        <option value="" disabled>
-                          No categories available - Please create one first
-                        </option>
-                      ) : (
-                        <option value="">Select Category</option>
-                      )}
-                      {categories.map((cat: ApiCategory) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-ink-secondary block text-sm font-semibold">
-                      Serial Number / SKU
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. SN-8293-XP"
-                      value={newSku}
-                      onChange={(e) => setNewSku(e.target.value)}
-                      className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent px-4 py-3 text-sm transition-all focus:ring-1"
+                      placeholder={
+                        categories.length === 0 ? 'No categories available' : 'Select Category'
+                      }
+                      options={categories.map((cat: ApiCategory) => ({
+                        value: cat.id,
+                        label: cat.name,
+                      }))}
                     />
-                  </div>
-                </div>
-              </section>
-
-              {/* Section 2: Asset Visuals */}
-              <section className="space-y-4">
-                <div className="mb-2 flex items-center gap-2">
-                  <ImageIcon className="text-brand h-5 w-5" />
-                  <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
-                    Asset Visuals
-                  </h2>
-                </div>
-                <div className="bg-surface border-edge space-y-4 rounded-2xl border p-6 shadow-sm">
-                  <div className="border-edge-strong hover:border-brand group bg-surface-muted relative flex aspect-21/9 w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed transition-all">
-                    <input
-                      type="text"
-                      placeholder="Enter image URL or use default..."
-                      value={newImageUrl}
-                      onChange={(e) => setNewImageUrl(e.target.value)}
-                      className="border-edge-strong bg-surface/90 text-ink focus:border-brand absolute inset-x-4 bottom-4 z-10 rounded-lg border px-3 py-2 text-xs backdrop-blur-sm outline-none"
-                    />
-                    {newImageUrl ? (
-                      <div
-                        className="absolute inset-0 bg-contain bg-center bg-no-repeat"
-                        style={{ backgroundImage: `url(${newImageUrl})` }}
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center p-4 text-center">
-                        <ImageIcon className="text-ink-subtle group-hover:text-brand mb-2 h-10 w-10 transition-colors" />
-                        <p className="text-ink-subtle dark:text-ink-secondary group-hover:text-brand text-sm font-medium transition-colors">
-                          Tap to upload high-res image
-                        </p>
-                        <p className="text-ink-muted mt-1 text-xs">
-                          Supports standard image URLs (PNG, JPG)
-                        </p>
-                      </div>
+                    {categories.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/categories?openForm=true')}
+                        className="text-brand cursor-pointer text-xs font-semibold hover:underline"
+                      >
+                        Create Category
+                      </button>
                     )}
                   </div>
+                  <Input
+                    label="Serial Number / SKU"
+                    type="text"
+                    required
+                    placeholder="e.g. SN-8293-XP"
+                    value={newSku}
+                    onChange={(e) => setNewSku(e.target.value)}
+                  />
                 </div>
               </section>
 
-              {/* Section 3: Financials */}
-              <section className="space-y-4">
-                <div className="mb-2 flex items-center gap-2">
-                  <DollarSign className="text-brand h-5 w-5" />
+              {/* Card 2: Pricing & Image */}
+              <section className="bg-surface border-edge space-y-4 rounded-2xl border p-4 shadow-sm md:p-6">
+                <div className="border-edge flex items-center gap-2 border-b pb-2.5">
+                  <Banknote className="text-brand h-4 w-4" />
                   <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
-                    Financials
+                    Pricing &amp; Image
                   </h2>
                 </div>
-                <div className="bg-surface border-edge grid grid-cols-1 gap-6 rounded-2xl border p-6 shadow-sm md:grid-cols-2">
-                  <div className="space-y-1">
-                    <label className="text-ink-secondary block text-sm font-semibold">
-                      Daily Rental Rate
-                    </label>
-                    <div className="relative">
-                      <span className="text-ink-secondary dark:text-ink-muted absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        required
-                        placeholder="0.00"
-                        value={newRate}
-                        onChange={(e) => setNewRate(e.target.value)}
-                        className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent py-3 pr-4 pl-8 text-sm transition-all focus:ring-1"
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Input
+                    label={`Daily Rental Rate (${currencySymbol})`}
+                    type="number"
+                    min="1"
+                    step="any"
+                    required
+                    placeholder="0.00"
+                    value={newRate}
+                    onChange={(e) => setNewRate(e.target.value)}
+                  />
+                  <Input
+                    label={`Replacement Value (${currencySymbol})`}
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="Auto (20x daily rate)"
+                    value={newReplacement}
+                    onChange={(e) => setNewReplacement(e.target.value)}
+                  />
+                </div>
+                <div className="flex items-end gap-3 pt-1">
+                  <div className="bg-surface-muted border-edge flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border md:h-12 md:w-12">
+                    {newImageUrl ? (
+                      <img
+                        src={newImageUrl}
+                        alt="Asset preview"
+                        className="h-full w-full object-cover"
+                        referrerPolicy="no-referrer"
                       />
-                    </div>
+                    ) : (
+                      <ImageIcon className="text-ink-muted h-5 w-5" />
+                    )}
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-ink-secondary block text-sm font-semibold">
-                      Replacement Value
-                    </label>
-                    <div className="relative">
-                      <span className="text-ink-secondary dark:text-ink-muted absolute top-1/2 left-4 -translate-y-1/2 text-sm font-semibold">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        placeholder="0.00"
-                        value={newReplacement}
-                        onChange={(e) => setNewReplacement(e.target.value)}
-                        className="border-edge-strong dark:border-edge focus:ring-brand focus:border-brand dark:bg-surface-field text-ink w-full rounded-xl border bg-transparent py-3 pr-4 pl-8 text-sm transition-all focus:ring-1"
-                      />
-                    </div>
-                  </div>
+                  <Input
+                    label="Image URL (Optional)"
+                    type="url"
+                    value={newImageUrl}
+                    onChange={(e) => setNewImageUrl(e.target.value)}
+                    placeholder="https://... (leave blank for default)"
+                    className="flex-1"
+                  />
                 </div>
               </section>
 
               {/* Bottom Actions */}
-              <div className="flex gap-4 pt-4">
+              <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:gap-3">
                 <Button
                   type="button"
                   variant="secondary"
                   size="lg"
                   onClick={resetForm}
-                  className="flex-1"
+                  className="w-full sm:flex-1"
                 >
                   Cancel
                 </Button>
@@ -720,8 +781,10 @@ export default function Inventory() {
                   type="submit"
                   variant="primary"
                   size="lg"
+                  loading={isAssetSubmitting}
+                  disabled={!newName.trim() || !newCategory || !newSku.trim() || !newRate}
                   icon={<PlusCircle className="h-5 w-5" />}
-                  className="flex-2"
+                  className="w-full sm:flex-2"
                 >
                   {editingAssetId ? 'Save Changes' : 'Add Asset to Inventory'}
                 </Button>
@@ -730,6 +793,119 @@ export default function Inventory() {
           </div>
         )}
       </div>
+
+      {/* Contextual Asset Action Sheet */}
+      <Modal
+        isOpen={Boolean(actionAsset)}
+        onClose={() => setActionAsset(null)}
+        title={actionAsset?.name || 'Asset Actions'}
+        subtitle={
+          actionAsset
+            ? `${actionAsset.category} · ${actionAsset.sku} · ${currencySymbol}${actionAsset.rate.toLocaleString('en-IN')}/day`
+            : undefined
+        }
+        size="sm"
+      >
+        {actionAsset && (
+          <div className="space-y-2.5">
+            {actionAsset.status !== 'Maintenance' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const id = actionAsset.id;
+                  setActionAsset(null);
+                  navigate(`/bookings?openWizard=true&prefillAssetId=${id}`);
+                }}
+                className="bg-brand-tint border-brand/25 hover:bg-brand-tint/80 flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
+              >
+                <div className="bg-brand text-brand-contrast flex h-9 w-9 items-center justify-center rounded-xl">
+                  <CalendarCheck2 className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <span className="text-ink block text-sm font-bold">Quick Book</span>
+                  <span className="text-ink-muted text-xs">Create reservation for this unit</span>
+                </div>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingAssetId(actionAsset.id);
+                setNewName(actionAsset.name);
+                setNewCategory(actionAsset.categoryId || '');
+                setNewSku(actionAsset.sku);
+                setNewRate(String(actionAsset.rate));
+                setNewReplacement(String(actionAsset.replacementValue));
+                setNewImageUrl(actionAsset.image);
+                setActionAsset(null);
+                setShowAddForm(true);
+              }}
+              className="bg-surface-field border-edge hover:bg-surface-muted flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
+            >
+              <div className="bg-surface border-edge text-brand flex h-9 w-9 items-center justify-center rounded-xl border">
+                <Edit3 className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <span className="text-ink block text-sm font-bold">Edit Asset</span>
+                <span className="text-ink-muted text-xs">Update rate, SKU, or category</span>
+              </div>
+            </button>
+
+            {actionAsset.status !== 'Rented' && (
+              <button
+                type="button"
+                disabled={toggleMaintenanceMutation.isPending}
+                onClick={() =>
+                  toggleMaintenanceMutation.mutate({
+                    id: actionAsset.id,
+                    status: actionAsset.status === 'Maintenance' ? 'Available' : 'Maintenance',
+                  })
+                }
+                className="bg-surface-field border-edge hover:bg-surface-muted flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors disabled:opacity-50"
+              >
+                <div className="bg-surface border-edge text-brand flex h-9 w-9 items-center justify-center rounded-xl border">
+                  {actionAsset.status === 'Maintenance' ? (
+                    <CheckCircle className="text-success h-4.5 w-4.5" />
+                  ) : (
+                    <Wrench className="text-warning h-4.5 w-4.5" />
+                  )}
+                </div>
+                <div>
+                  <span className="text-ink block text-sm font-bold">
+                    {actionAsset.status === 'Maintenance'
+                      ? 'Mark Available'
+                      : 'Set Under Maintenance'}
+                  </span>
+                  <span className="text-ink-muted text-xs">
+                    {actionAsset.status === 'Maintenance'
+                      ? 'Return equipment to bookable fleet'
+                      : 'Temporarily pause new bookings'}
+                  </span>
+                </div>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                const id = actionAsset.id;
+                setActionAsset(null);
+                handleDeleteAsset(id);
+              }}
+              className="border-danger/20 bg-red-50/70 hover:bg-red-100/70 dark:bg-red-950/40 dark:hover:bg-red-950/60 flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors"
+            >
+              <div className="text-danger flex h-9 w-9 items-center justify-center rounded-xl bg-white/80 dark:bg-red-950/60">
+                <Trash2 className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <span className="text-danger block text-sm font-bold">Delete Asset</span>
+                <span className="text-ink-muted text-xs">Permanently remove from inventory</span>
+              </div>
+            </button>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         isOpen={Boolean(deletingAssetId)}
@@ -749,7 +925,7 @@ export default function Inventory() {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.94 }}
           onClick={() => setShowAddForm(true)}
-          className="bg-brand hover:bg-brand-hover text-brand-contrast fixed right-4 bottom-24 z-30 flex h-14 w-14 cursor-pointer items-center justify-center rounded-2xl shadow-xl transition-colors md:right-8 md:bottom-8"
+          className="bg-brand hover:bg-brand-hover text-brand-contrast fixed right-8 bottom-8 z-30 hidden h-14 w-14 cursor-pointer items-center justify-center rounded-2xl shadow-xl transition-colors md:flex"
           title="Add Asset"
           aria-label="Add Asset"
         >

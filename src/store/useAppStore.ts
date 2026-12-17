@@ -21,14 +21,17 @@ export interface User {
 
 interface AppState {
   user: User | null;
+  isMobileDockHidden: boolean;
 
-  // Actions˚
+  // Actions
   updateUser: (data: Partial<User>) => void;
   setUser: (user: User | null) => void;
+  setMobileDockHidden: (hidden: boolean) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
   user: null,
+  isMobileDockHidden: false,
 
   updateUser: (data) =>
     set((state) => ({
@@ -36,4 +39,6 @@ export const useAppStore = create<AppState>((set) => ({
     })),
 
   setUser: (user) => set({ user }),
+
+  setMobileDockHidden: (hidden) => set({ isMobileDockHidden: hidden }),
 }));

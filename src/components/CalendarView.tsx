@@ -1,11 +1,21 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, ExternalLink } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Calendar as CalendarIcon,
+  ExternalLink,
+  FileText,
+  Plus,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { PageHeader } from '@/components/ui';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import type { ApiBooking, UpdateBookingPayload } from '@/types/api';
+import { getErrorMessage } from '@/types/api';
+import { toast } from '@/hooks/useToast';
+import { toLocalDateKey } from '@/lib/utils';
 
 interface CalendarBooking {
   id: string;
@@ -33,6 +43,9 @@ interface CalendarAgendaItem {
   actionText: string;
   actionCompletedText: string;
   isCompleted: boolean;
+  isDisabled: boolean;
+  badgeLabel: string;
+  deliveryType: 'Delivery' | 'Pickup';
 }
 
 export default function CalendarView() {
@@ -64,21 +77,42 @@ export default function CalendarView() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to update booking status.'));
     },
   });
 
   // Dynamically generate all agenda items
   const agendaItems = React.useMemo(() => {
     const items: CalendarAgendaItem[] = [];
+    const todayKey = toLocalDateKey();
+
     bookings.forEach((b) => {
-      const startStr = b.rawStartDate ? new Date(b.rawStartDate).toISOString().split('T')[0] : '';
-      const endStr = b.rawEndDate ? new Date(b.rawEndDate).toISOString().split('T')[0] : '';
+      const startStr = b.rawStartDate ? toLocalDateKey(b.rawStartDate) : '';
+      const endStr = b.rawEndDate ? toLocalDateKey(b.rawEndDate) : '';
 
       if (startStr) {
+        const isHandedOver = ['Active', 'Out for Delivery', 'Completed', 'Cancelled'].includes(
+          b.status,
+        );
+        const isFutureStart = startStr > todayKey;
+        const badgeLabel =
+          b.status === 'Completed'
+            ? 'Completed'
+            : b.status === 'Cancelled'
+              ? 'Cancelled'
+              : isHandedOver
+                ? 'Handed Over'
+                : b.status;
+
         items.push({
           id: `start-${b.id}`,
           bookingId: b.id,
           actionType: 'start',
+          deliveryType: b.deliveryType,
           time: '10:00 AM',
           date: startStr,
           type: 'HANDOVER',
@@ -87,17 +121,23 @@ export default function CalendarView() {
           renter: b.customerName,
           status: b.status,
           statusColor: 'bg-blue-100 text-blue-800',
-          actionText: 'Complete Handover',
-          actionCompletedText: 'Handover Completed',
-          isCompleted: ['Active', 'Completed', 'Cancelled'].includes(b.status),
+          actionText: isFutureStart ? 'Scheduled' : 'Complete Handover',
+          actionCompletedText:
+            b.status === 'Completed' ? 'Handover Completed' : 'Handed Over',
+          isCompleted: isHandedOver,
+          isDisabled: isHandedOver || isFutureStart,
+          badgeLabel,
         });
       }
 
       if (endStr) {
+        const isReturned = ['Completed', 'Cancelled'].includes(b.status);
+        const canReturn = ['Active', 'Out for Delivery'].includes(b.status);
         items.push({
           id: `end-${b.id}`,
           bookingId: b.id,
           actionType: 'end',
+          deliveryType: b.deliveryType,
           time: '04:00 PM',
           date: endStr,
           type: 'RETURN',
@@ -106,25 +146,29 @@ export default function CalendarView() {
           renter: b.customerName,
           status: b.status,
           statusColor: 'bg-purple-100 text-purple-800',
-          actionText: 'Complete Return',
-          actionCompletedText: 'Return Completed',
-          isCompleted: ['Completed', 'Cancelled'].includes(b.status),
+          actionText: canReturn ? 'Complete Return' : 'Awaiting Handover',
+          actionCompletedText: b.status === 'Cancelled' ? 'Cancelled' : 'Return Completed',
+          isCompleted: isReturned,
+          isDisabled: isReturned || !canReturn,
+          badgeLabel: isReturned ? b.status : b.status,
         });
       }
     });
     return items;
   }, [bookings]);
 
-  const handleAgendaAction = (itemId: string, bookingId: string, actionType: string) => {
-    if (actionType === 'start') {
-      updateBookingMutation.mutate({ id: bookingId, updates: { status: 'Active' } });
-    } else if (actionType === 'end') {
-      updateBookingMutation.mutate({ id: bookingId, updates: { status: 'Completed' } });
+  const handleAgendaAction = (item: CalendarAgendaItem) => {
+    if (item.isDisabled) return;
+    if (item.actionType === 'start') {
+      const nextStatus = item.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
+      updateBookingMutation.mutate({ id: item.bookingId, updates: { status: nextStatus } });
+    } else if (item.actionType === 'end') {
+      updateBookingMutation.mutate({ id: item.bookingId, updates: { status: 'Completed' } });
     }
   };
 
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => toLocalDateKey());
 
   const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
   const firstDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
@@ -190,13 +234,14 @@ export default function CalendarView() {
               if (!date) return <div key={index} className="aspect-square"></div>;
 
               const dayItems = agendaItems.filter((item) => item.date === date);
+              const hasOngoingRental = bookings.some((b) => {
+                if (['Completed', 'Cancelled', 'Draft'].includes(b.status)) return false;
+                const sKey = b.rawStartDate ? toLocalDateKey(b.rawStartDate) : '';
+                const eKey = b.rawEndDate ? toLocalDateKey(b.rawEndDate) : '';
+                return Boolean(sKey && eKey && sKey <= date && eKey >= date);
+              });
               const isSelected = selectedDate === date;
-              // Format today correctly
-              const todayObj = new Date();
-              const todayY = todayObj.getFullYear();
-              const todayM = String(todayObj.getMonth() + 1).padStart(2, '0');
-              const todayD = String(todayObj.getDate()).padStart(2, '0');
-              const isToday = date === `${todayY}-${todayM}-${todayD}`;
+              const isToday = date === toLocalDateKey();
 
               return (
                 <motion.button
@@ -208,7 +253,9 @@ export default function CalendarView() {
                       ? 'bg-brand text-brand-contrast border-brand shadow-md'
                       : isToday
                         ? 'bg-brand-tint text-brand border-edge-strong dark:border-brand-accent/40'
-                        : 'bg-surface dark:bg-surface-muted text-ink border-edge hover:border-edge-strong'
+                        : hasOngoingRental
+                          ? 'bg-brand-tint/40 text-ink border-brand/30 hover:border-brand'
+                          : 'bg-surface dark:bg-surface-muted text-ink border-edge hover:border-edge-strong'
                   }`}
                 >
                   <span>{parseInt(date.split('-')[2], 10)}</span>
@@ -229,15 +276,25 @@ export default function CalendarView() {
         </div>
 
         <div className="bg-surface border-edge h-fit rounded-2xl border p-6 shadow-sm">
-          <h3 className="text-ink mb-4 flex items-center gap-2 text-sm font-bold">
-            <CalendarIcon className="text-brand h-4 w-4" />
-            Agenda for{' '}
-            {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('default', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            })}
-          </h3>
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="text-ink flex items-center gap-2 text-sm font-bold">
+              <CalendarIcon className="text-brand h-4 w-4" />
+              Agenda for{' '}
+              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('default', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </h3>
+            <button
+              onClick={() => navigate(`/bookings?openWizard=true&startDate=${selectedDate}`)}
+              className="bg-brand hover:bg-brand-hover text-brand-contrast flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg shadow-xs transition-colors"
+              title="New booking on this date"
+              aria-label="New booking on selected date"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
 
           <div className="max-h-150 space-y-3 overflow-y-auto pr-1">
             {selectedItems.length === 0 ? (
@@ -257,7 +314,7 @@ export default function CalendarView() {
                     <span
                       className={`rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${item.isCompleted ? 'bg-gray-100 text-gray-500 dark:bg-stone-800 dark:text-stone-400' : item.statusColor}`}
                     >
-                      {item.isCompleted ? 'Completed' : item.status}
+                      {item.badgeLabel}
                     </span>
                   </div>
                   <h4 className="text-ink mb-1 text-sm font-bold">{item.assetName}</h4>
@@ -265,10 +322,10 @@ export default function CalendarView() {
 
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleAgendaAction(item.id, item.bookingId, item.actionType)}
-                      disabled={item.isCompleted}
+                      onClick={() => handleAgendaAction(item)}
+                      disabled={item.isDisabled || updateBookingMutation.isPending}
                       className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                        item.isCompleted
+                        item.isDisabled
                           ? 'bg-surface-subtle text-ink-subtle cursor-default'
                           : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] hover:bg-[#222222]'
                       }`}
@@ -276,12 +333,23 @@ export default function CalendarView() {
                       {item.isCompleted ? item.actionCompletedText : item.actionText}
                     </button>
                     <button
-                      onClick={() => navigate(`/inventory/asset/${item.assetId}`)}
+                      onClick={() => navigate(`/bookings?bookingId=${item.bookingId}`)}
                       className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
-                      title="View Asset"
+                      title="View Booking"
+                      aria-label="View Booking"
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <FileText className="h-3.5 w-3.5" />
                     </button>
+                    {item.assetId && (
+                      <button
+                        onClick={() => navigate(`/inventory/asset/${item.assetId}`)}
+                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
+                        title="View Asset"
+                        aria-label="View Asset"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))

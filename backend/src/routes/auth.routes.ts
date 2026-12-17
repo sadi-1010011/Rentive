@@ -18,17 +18,21 @@ router.put('/profile', requireAuth, async (req: AuthRequest, res: Response) => {
     const userId = req.user.id;
     const adminSupabase = getAdminClient();
 
-    // Update Auth User
-    const { error: authError } = await adminSupabase.auth.admin.updateUserById(userId, {
-      email,
-      user_metadata: { full_name: name }
-    });
+    // Update Auth User (only include email when it actually changed)
+    const authUpdates: { email?: string; user_metadata: { full_name: string } } = {
+      user_metadata: { full_name: name },
+    };
+    if (email && email !== req.user.email) {
+      authUpdates.email = email;
+    }
+
+    const { error: authError } = await adminSupabase.auth.admin.updateUserById(userId, authUpdates);
 
     if (authError) {
       return res.status(400).json({ error: authError.message });
     }
 
-    // Update profiles table
+    // Update profiles table (allow clearing avatar_url back to null)
     const { error: profileError } = await adminSupabase
       .from('profiles')
       .update({
@@ -38,7 +42,7 @@ router.put('/profile', requireAuth, async (req: AuthRequest, res: Response) => {
         currency,
         timezone,
         preferences: notifications,
-        avatar_url: avatarUrl || undefined
+        avatar_url: avatarUrl ? avatarUrl.trim() : null,
       })
       .eq('id', userId);
 

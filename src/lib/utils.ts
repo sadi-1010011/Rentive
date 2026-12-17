@@ -114,3 +114,147 @@ export function getInitials(name: string): string {
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
+
+/**
+ * Parse a date input (including bare YYYY-MM-DD strings) into a local Date.
+ */
+export function parseLocalDate(date: Date | string): Date {
+  if (date instanceof Date) return date;
+  const isoDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  if (isoDateOnly) {
+    const [, y, m, d] = isoDateOnly;
+    return new Date(Number(y), Number(m) - 1, Number(d));
+  }
+  return new Date(date);
+}
+
+/**
+ * Normalize a Date or date string to a local YYYY-MM-DD key for calendar-day comparisons.
+ */
+export function toLocalDateKey(date: Date | string = new Date()): string {
+  const d = parseLocalDate(date);
+  if (isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * True when a booking's start date is strictly after the reference calendar day.
+ */
+export function isBookingFuture(rawStartDate?: string, referenceDate: Date = new Date()): boolean {
+  if (!rawStartDate) return false;
+  const startKey = toLocalDateKey(rawStartDate);
+  const todayKey = toLocalDateKey(referenceDate);
+  if (!startKey || !todayKey) return false;
+  return startKey > todayKey;
+}
+
+/**
+ * True when a booking should appear in the Active tab (handed over and started on or before today).
+ */
+export function isBookingCurrentlyActive(
+  status: string,
+  rawStartDate?: string,
+  referenceDate: Date = new Date(),
+): boolean {
+  if (status !== 'Active' && status !== 'Out for Delivery') return false;
+  return !isBookingFuture(rawStartDate, referenceDate);
+}
+
+/**
+ * True when a booking should appear in the Upcoming tab (awaiting handover or scheduled in the future).
+ */
+export function isBookingUpcoming(
+  status: string,
+  rawStartDate?: string,
+  referenceDate: Date = new Date(),
+): boolean {
+  if (status === 'Ready for Pickup' || status === 'Overdue Payment' || status === 'Upcoming') {
+    return true;
+  }
+  if ((status === 'Active' || status === 'Out for Delivery') && isBookingFuture(rawStartDate, referenceDate)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Compute percentage growth safely when the baseline is zero.
+ */
+export function calculateSafeGrowth(
+  curr: number,
+  prev: number,
+): { growth: string; positive: boolean } {
+  if (prev === 0) {
+    if (curr === 0) return { growth: '0%', positive: true };
+    return { growth: 'New', positive: true };
+  }
+  const pct = ((curr - prev) / prev) * 100;
+  return {
+    growth: `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
+    positive: pct >= 0,
+  };
+}
+
+/**
+ * Serialize a local calendar date to noon UTC ISO so it keeps the same calendar day across timezones.
+ */
+export function toSafeDateISO(date: Date | string): string {
+  const key = toLocalDateKey(date);
+  if (!key) return new Date().toISOString();
+  return `${key}T12:00:00.000Z`;
+}
+
+/**
+ * Compute inclusive calendar days between two dates (minimum 1 day).
+ */
+export function getInclusiveRentalDays(startDate: Date | string, endDate: Date | string): number {
+  const startKey = toLocalDateKey(startDate);
+  const endKey = toLocalDateKey(endDate);
+  if (!startKey || !endKey) return 1;
+  const s = parseLocalDate(startKey);
+  const e = parseLocalDate(endKey);
+  const diffDays = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+  return Math.max(1, diffDays);
+}
+
+/**
+ * Extract an embedded cancellation reason line from booking notes.
+ */
+export function extractCancellationReason(notes?: string | null): {
+  cleanNotes: string;
+  reason?: string;
+} {
+  if (!notes) return { cleanNotes: '' };
+  const match = notes.match(/(?:^|\n)Cancellation Reason:\s*(.+)$/i);
+  if (!match) return { cleanNotes: notes };
+  const reason = match[1].trim();
+  const cleanNotes = notes.replace(/(?:^|\n)Cancellation Reason:\s*.+$/i, '').trim();
+  return { cleanNotes, reason };
+}
+
+/**
+ * Format an ISO timestamp or Date as a compact relative label for mobile feeds.
+ */
+export function formatRelativeTime(
+  dateInput: Date | string,
+  referenceDate: Date = new Date(),
+): string {
+  const date = parseLocalDate(dateInput);
+  if (isNaN(date.getTime())) return String(dateInput);
+
+  const diffSec = Math.floor((referenceDate.getTime() - date.getTime()) / 1000);
+  if (diffSec < 60 && diffSec >= 0) return 'Just now';
+  if (diffSec < 3600 && diffSec >= 0) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400 && diffSec >= 0) return `${Math.floor(diffSec / 3600)}h ago`;
+  if (diffSec < 604800 && diffSec >= 0) return `${Math.floor(diffSec / 86400)}d ago`;
+
+  const sameYear = date.getFullYear() === referenceDate.getFullYear();
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}

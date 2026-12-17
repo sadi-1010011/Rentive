@@ -175,6 +175,7 @@ export class BookingService {
   private isValidTransition(from: BookingStatus, to: BookingStatus): boolean {
     const transitions: Record<BookingStatus, BookingStatus[]> = {
       Draft: ['Ready for Pickup', 'Out for Delivery', 'Cancelled'],
+      Upcoming: ['Ready for Pickup', 'Active', 'Out for Delivery', 'Cancelled'],
       'Ready for Pickup': ['Active', 'Out for Delivery', 'Cancelled'],
       'Overdue Payment': ['Ready for Pickup', 'Cancelled'],
       'Out for Delivery': ['Active', 'Cancelled'],

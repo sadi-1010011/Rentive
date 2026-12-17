@@ -7,6 +7,7 @@ import { EASE_OUT_EXPO, SPRING_SNAPPY } from '@/lib/motion';
 import api from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { toast } from '@/hooks/useToast';
+import { getCurrencySymbol } from '@/lib/utils';
 
 export default function Onboarding() {
   const { user, updateUser } = useAppStore();
@@ -29,12 +30,13 @@ export default function Onboarding() {
 
     try {
       if (step === 1) {
-        const finalBusinessName = businessName || `${user.name?.split(' ')[0]}'s Rentals`;
-        await supabase.from('profiles').upsert({
+        const finalBusinessName = businessName.trim() || `${user.name?.split(' ')[0]}'s Rentals`;
+        const { error: upsertError } = await supabase.from('profiles').upsert({
           id: user.id,
           business_name: finalBusinessName,
           industry: businessType,
         });
+        if (upsertError) throw upsertError;
 
         updateUser({
           businessName: finalBusinessName,
@@ -43,28 +45,55 @@ export default function Onboarding() {
         });
         setStep(2);
       } else if (step === 2) {
-        if (assetName && assetRate && assetCategory) {
+        if (assetName.trim() && assetRate && assetCategory.trim()) {
+          const parsedRate = parseFloat(assetRate);
+          if (isNaN(parsedRate) || parsedRate <= 0) {
+            toast.error('Please enter a valid daily rate greater than 0.');
+            return;
+          }
+
+          let categoryId: string | null = null;
+          try {
+            const { data: existingCats } = await api.get<Array<{ id: string; name: string }>>('/categories');
+            const match = (existingCats || []).find(
+              (c) => c.name.toLowerCase() === assetCategory.trim().toLowerCase(),
+            );
+            if (match) {
+              categoryId = match.id;
+            } else {
+              const { data: createdCat } = await api.post<{ id: string }>('/categories', {
+                name: assetCategory.trim(),
+                image_url:
+                  'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80',
+              });
+              categoryId = createdCat?.id || null;
+            }
+          } catch {
+            // Proceed without category link if category endpoint fails
+          }
+
           await api
             .post('/assets', {
-              name: assetName,
-              category_id: null,
-              daily_rate: parseFloat(assetRate),
+              name: assetName.trim(),
+              category_id: categoryId,
+              daily_rate: parsedRate,
               image_url:
                 'https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2940&auto=format&fit=crop',
               sku: `NEW-${Math.floor(Math.random() * 9000) + 1000}`,
-              replacement_value: parseFloat(assetRate) * 100,
+              replacement_value: parsedRate * 100,
               status: 'Available',
             })
             .catch(() => toast.error('Could not create initial asset; you can add it later.'));
         }
         setStep(3);
       } else if (step === 3) {
-        await supabase
+        const { error: updateError } = await supabase
           .from('profiles')
           .update({
             onboarding_completed: true,
           })
           .eq('id', user.id);
+        if (updateError) throw updateError;
 
         updateUser({ hasCompletedOnboarding: true });
       }
@@ -203,10 +232,12 @@ export default function Onboarding() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-ink-muted ml-1 text-[11px] font-bold tracking-wider uppercase">
-                      Daily Rate (₹)
+                      Daily Rate ({getCurrencySymbol(user?.currency)})
                     </label>
                     <input
                       type="number"
+                      min="1"
+                      step="any"
                       value={assetRate}
                       onChange={(e) => setAssetRate(e.target.value)}
                       className="bg-surface-field border-edge focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-4 py-3 text-sm font-medium transition-all outline-none focus:ring-2"

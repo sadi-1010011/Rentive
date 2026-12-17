@@ -36,6 +36,38 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
 
     if (assetsError) throw assetsError;
 
+    // Reconcile currently active bookings with asset statuses for accurate utilization
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+    const { data: activeAssetLinks } = await supabase
+      .from('booking_assets')
+      .select('asset_id, bookings!inner(status, start_date, tenant_id)')
+      .in('bookings.status', ['Active', 'Out for Delivery'])
+      .eq('bookings.tenant_id', tenantId);
+
+    const activeRentedAssetIds = new Set(
+      (activeAssetLinks || [])
+        .filter((link: any) => new Date(link.bookings.start_date) <= todayEnd)
+        .map((link: any) => link.asset_id),
+    );
+
+    const reconciledAssets = (assets || []).map((a) => {
+      if (a.status === 'Maintenance') return a;
+      if (activeRentedAssetIds.has(a.id)) return { ...a, status: 'Rented' };
+      return a;
+    });
+
+    // Fetch maintenance logs for the tenant's assets to calculate expenses
+    const assetIds = reconciledAssets.map((a) => a.id);
+    let maintenanceLogs: Array<{ cost: number | null; date: string; status: string | null }> = [];
+    if (assetIds.length > 0) {
+      const { data: logs } = await supabase
+        .from('maintenance_logs')
+        .select('cost, date, status')
+        .in('asset_id', assetIds);
+      maintenanceLogs = logs || [];
+    }
+
     // Filter bookings by timeframe for period-scoped metrics
     const nowDate = new Date();
     let timeframeStart = new Date(nowDate.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -49,6 +81,20 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
 
     // --- Process Data ---
 
+    const getRealizedRevenue = (b: {
+      status: string;
+      total_amount?: number | null;
+      advance_paid?: number | null;
+    }): number => {
+      if (['Completed', 'Active', 'Out for Delivery'].includes(b.status)) {
+        return b.total_amount || 0;
+      }
+      if (b.status !== 'Cancelled' && b.status !== 'Draft') {
+        return b.advance_paid || 0;
+      }
+      return 0;
+    };
+
     // Revenue Data (last 6 months keyed by YYYY-MM to avoid cross-year collisions)
     const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const revenueByMonth: Record<string, { label: string; value: number }> = {};
@@ -60,16 +106,10 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     }
 
     bookings.forEach(b => {
-      const d = new Date(b.created_at);
+      const d = new Date(b.start_date || b.created_at);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       if (revenueByMonth[key] !== undefined) {
-         let realizedRevenue = 0;
-         if (b.status === 'Completed' || b.status === 'Active') {
-           realizedRevenue = b.total_amount || 0;
-         } else if (b.status !== 'Cancelled') {
-           realizedRevenue = b.advance_paid || 0;
-         }
-         revenueByMonth[key].value += realizedRevenue;
+        revenueByMonth[key].value += getRealizedRevenue(b);
       }
     });
 
@@ -86,7 +126,7 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
 
     // Category Utilization
     const categoryStats: Record<string, { total: number, rented: number }> = {};
-    assets.forEach(a => {
+    reconciledAssets.forEach(a => {
       const catName = (a.categories as any)?.name || 'Uncategorized';
       if (!categoryStats[catName]) categoryStats[catName] = { total: 0, rented: 0 };
       categoryStats[catName].total += 1;
@@ -120,18 +160,13 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     (bookingAssets || []).forEach(ba => {
        const b = ba.bookings;
        if (!b) return;
-       let realizedRevenue = 0;
-       if (b.status === 'Completed' || b.status === 'Active') {
-         realizedRevenue = b.total_amount || 0;
-       } else if (b.status !== 'Cancelled') {
-         realizedRevenue = b.advance_paid || 0;
-       }
+       const realizedRevenue = getRealizedRevenue(b);
        const shareCount = bookingAssetCounts[ba.booking_id] || 1;
        if (!assetEarnings[ba.asset_id]) assetEarnings[ba.asset_id] = 0;
        assetEarnings[ba.asset_id] += realizedRevenue / shareCount;
     });
 
-    const topYieldingAssetsData = assets
+    const topYieldingAssetsData = reconciledAssets
       .map(a => ({
         name: a.name,
         id: a.sku || a.id,
@@ -148,12 +183,7 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     let totalRealizedForMethods = 0;
     
     scopedBookings.forEach(b => {
-      let realizedRevenue = 0;
-      if (b.status === 'Completed' || b.status === 'Active') {
-        realizedRevenue = b.total_amount || 0;
-      } else if (b.status !== 'Cancelled') {
-        realizedRevenue = b.advance_paid || 0;
-      }
+      const realizedRevenue = getRealizedRevenue(b);
 
       if (realizedRevenue > 0) {
         const method = b.payment_method || 'Other';
@@ -175,17 +205,19 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
       };
     }).sort((a, b) => b.percentage - a.percentage);
 
-    // Summary Stats
-    const totalProfit = scopedBookings.reduce((acc, b) => {
-      if (b.status === 'Completed' || b.status === 'Active') return acc + (b.total_amount || 0);
-      if (b.status !== 'Cancelled') return acc + (b.advance_paid || 0);
-      return acc;
-    }, 0);
-    
+    // Summary Stats: distinguish Gross Revenue from Net Profit (Revenue - Maintenance Costs)
+    const grossRevenue = scopedBookings.reduce((acc, b) => acc + getRealizedRevenue(b), 0);
+
+    const totalExpenses = maintenanceLogs
+      .filter((log) => log.status === 'Completed' && new Date(log.date) >= timeframeStart)
+      .reduce((sum, log) => sum + (log.cost || 0), 0);
+
+    const totalProfit = grossRevenue - totalExpenses;
+
     let totalAssetsCount = 0;
     let rentedAssetsCount = 0;
     let serviceTickets = 0;
-    assets.forEach(a => {
+    reconciledAssets.forEach(a => {
       totalAssetsCount++;
       if (a.status === 'Rented') rentedAssetsCount++;
       if (a.status === 'Maintenance') serviceTickets++;
@@ -207,19 +239,13 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
     const currentYear = new Date().getFullYear();
     let ytdRevenue = 0;
     bookings.forEach(b => {
-      const d = new Date(b.created_at);
+      const d = new Date(b.start_date || b.created_at);
       if (d.getFullYear() === currentYear) {
-         let realizedRevenue = 0;
-         if (b.status === 'Completed' || b.status === 'Active') {
-           realizedRevenue = b.total_amount || 0;
-         } else if (b.status !== 'Cancelled') {
-           realizedRevenue = b.advance_paid || 0;
-         }
-         ytdRevenue += realizedRevenue;
+        ytdRevenue += getRealizedRevenue(b);
       }
     });
 
-    // MoM Avg Growth
+    // MoM Avg Growth (exclude zero-baseline jumps from inflating average)
     const revenueValues = Object.values(revenueByMonth).map(e => e.value);
     let totalGrowthPct = 0;
     let growthMonths = 0;
@@ -229,73 +255,86 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
        if (prev > 0) {
           totalGrowthPct += ((curr - prev) / prev) * 100;
           growthMonths++;
-       } else if (curr > 0) {
-          totalGrowthPct += 100;
-          growthMonths++;
        }
     }
     const avgMomGrowth = growthMonths > 0 ? (totalGrowthPct / growthMonths) : 0;
-    const avgMomGrowthStr = `${avgMomGrowth > 0 ? '+' : ''}${avgMomGrowth.toFixed(1)}% Avg`;
+    const avgMomGrowthStr = growthMonths > 0
+      ? `${avgMomGrowth > 0 ? '+' : ''}${avgMomGrowth.toFixed(1)}% Avg`
+      : '0% Avg';
 
-    // Metrics Trends
+    // Metrics Trends (handle zero baselines without artificial +100% badges)
     const currentMonthIdx = revenueValues.length - 1;
     const prevMonthIdx = currentMonthIdx - 1;
     const currProfit = revenueValues[currentMonthIdx] || 0;
     const prevProfit = prevMonthIdx >= 0 ? revenueValues[prevMonthIdx] : 0;
-    
-    let profitGrowth = 0;
-    if (prevProfit > 0) profitGrowth = ((currProfit - prevProfit) / prevProfit) * 100;
-    else if (currProfit > 0) profitGrowth = 100;
-    
+
+    const formatTrendPair = (curr: number, prev: number) => {
+      if (prev === 0) {
+        if (curr === 0) return { value: '0%', positive: true };
+        return { value: 'New', positive: true };
+      }
+      const pct = ((curr - prev) / prev) * 100;
+      if (pct === 0) return { value: '0%', positive: true };
+      return {
+        value: `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
+        positive: pct >= 0,
+      };
+    };
+
     const now = new Date().getTime();
     const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
     const sixtyDaysAgo = thirtyDaysAgo - 30 * 24 * 60 * 60 * 1000;
-    
+
     let currUtilBookings = 0;
     let prevUtilBookings = 0;
     let currTermDays = 0;
     let prevTermDays = 0;
-    
+
     bookings.forEach(b => {
+      if (b.status === 'Cancelled' || b.status === 'Draft') return;
       const d = new Date(b.created_at).getTime();
-      const term = b.start_date && b.end_date ? (new Date(b.end_date).getTime() - new Date(b.start_date).getTime()) / (1000 * 3600 * 24) : 0;
+      const term = b.start_date && b.end_date ? Math.max(1, (new Date(b.end_date).getTime() - new Date(b.start_date).getTime()) / (1000 * 3600 * 24)) : 0;
       if (d >= thirtyDaysAgo) {
-         currUtilBookings++;
-         currTermDays += term;
+        if (['Active', 'Out for Delivery', 'Completed'].includes(b.status)) {
+          currUtilBookings++;
+        }
+        currTermDays += term;
       } else if (d >= sixtyDaysAgo) {
-         prevUtilBookings++;
-         prevTermDays += term;
+        if (['Active', 'Out for Delivery', 'Completed'].includes(b.status)) {
+          prevUtilBookings++;
+        }
+        prevTermDays += term;
       }
     });
 
-    let utilGrowth = 0;
-    if (prevUtilBookings > 0) utilGrowth = ((currUtilBookings - prevUtilBookings) / prevUtilBookings) * 100;
-    else if (currUtilBookings > 0) utilGrowth = 100;
-
-    const currAvgTerm = currUtilBookings > 0 ? currTermDays / currUtilBookings : 0;
+    const currAvgTerm = totalBookings > 0 && currTermDays > 0 ? currTermDays / Math.max(1, scopedBookings.length) : 0;
     const prevAvgTerm = prevUtilBookings > 0 ? prevTermDays / prevUtilBookings : 0;
-    let termGrowth = 0;
-    if (prevAvgTerm > 0) termGrowth = ((currAvgTerm - prevAvgTerm) / prevAvgTerm) * 100;
-    else if (currAvgTerm > 0) termGrowth = 100;
 
-    const formatTrend = (val: number) => {
-       if (val === 0) return 'Stable';
-       return `${val > 0 ? '+' : ''}${val.toFixed(1)}%`;
-    };
+    const utilTrend = avgUtil === 0 && currUtilBookings === 0
+      ? { value: '0%', positive: true }
+      : formatTrendPair(currUtilBookings, prevUtilBookings);
 
     const trends = {
-       profit: { value: formatTrend(profitGrowth), positive: profitGrowth >= 0 },
-       utilization: { value: formatTrend(utilGrowth), positive: utilGrowth >= 0 },
-       serviceTickets: { value: 'Stable', positive: true }, // Kept as stable due to lack of historical tickets
-       avgRentalTerm: { value: formatTrend(termGrowth), positive: termGrowth >= 0 }
+      profit: formatTrendPair(currProfit, prevProfit),
+      utilization: avgUtil === 0 ? { value: '0%', positive: true } : utilTrend,
+      serviceTickets: { value: 'Stable', positive: true },
+      avgRentalTerm: formatTrendPair(currAvgTerm, prevAvgTerm),
     };
 
-    // Optimization Insight
+    // Optimization Insight gated behind real utilization thresholds
     const topCategory = categoryUtilization.length > 0 ? categoryUtilization[0] : null;
-    const optimizationInsight = topCategory 
-      ? `Optimization Insight: ${topCategory.name} remain highly booked with ${topCategory.percentage}% active cycles. Consider expanding this fleet to maximize upcoming seasonal rental volumes.`
-      : 'Optimization Insight: Add more inventory to start generating actionable analytics for fleet expansion.';
-
+    let optimizationInsight =
+      'Optimization Insight: Add more inventory to start generating actionable analytics for fleet expansion.';
+    if (topCategory) {
+      if (topCategory.percentage >= 70) {
+        optimizationInsight = `Optimization Insight: ${topCategory.name} remain highly booked with ${topCategory.percentage}% active cycles. Consider expanding this fleet to maximize upcoming seasonal rental volumes.`;
+      } else if (topCategory.percentage > 0) {
+        optimizationInsight = `Optimization Insight: ${topCategory.name} lead current utilization at ${topCategory.percentage}% active cycles. Monitor demand trends before expanding this category.`;
+      } else {
+        optimizationInsight =
+          'Optimization Insight: All asset classes are currently at 0% active utilization. Focus on promoting available inventory or confirming upcoming bookings.';
+      }
+    }
 
     res.json({
       revenueData,
@@ -305,7 +344,9 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
       paymentMethodsData,
       optimizationInsight,
       summary: {
-        totalProfit: `${currencySymbol}${totalProfit.toLocaleString('en-IN')}`,
+        totalProfit: `${totalProfit < 0 ? '-' : ''}${currencySymbol}${Math.abs(totalProfit).toLocaleString('en-IN')}`,
+        grossRevenue: `${currencySymbol}${grossRevenue.toLocaleString('en-IN')}`,
+        totalExpenses: `${currencySymbol}${totalExpenses.toLocaleString('en-IN')}`,
         avgUtil: `${avgUtil.toFixed(1)}%`,
         serviceTickets: `${serviceTickets} Active`,
         avgRentalTerm: `${avgRentalTerm.toFixed(1)} Days`,

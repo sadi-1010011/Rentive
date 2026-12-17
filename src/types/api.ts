@@ -37,6 +37,7 @@ export interface ApiBooking {
   customers?: {
     name?: string;
     email?: string;
+    phone?: string;
     avatar_url?: string;
     tier?: CustomerTier;
   } | null;
@@ -134,6 +135,8 @@ export interface AnalyticsTopAsset {
 export interface AnalyticsReportDto {
   summary?: {
     totalProfit?: string;
+    grossRevenue?: string;
+    totalExpenses?: string;
     avgUtil?: string;
     serviceTickets?: string;
     avgRentalTerm?: string;
@@ -176,6 +179,7 @@ export interface CreateAssetPayload {
 
 export interface UpdateAssetPayload extends Partial<CreateAssetPayload> {
   id: string;
+  status?: 'Available' | 'Rented' | 'Maintenance';
 }
 
 export interface CreateCustomerPayload {
@@ -206,10 +210,8 @@ export interface CreateBookingPayload {
   insurance_type: 'Premium' | 'Basic' | 'None';
 }
 
-export interface UpdateBookingPayload {
-  status?: BookingStatus;
+export interface UpdateBookingPayload extends Partial<CreateBookingPayload> {
   cancellation_reason?: string;
-  advance_paid?: number;
 }
 
 export interface CreateMaintenancePayload {

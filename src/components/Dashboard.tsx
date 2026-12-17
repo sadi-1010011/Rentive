@@ -10,6 +10,12 @@ import { useAppStore } from '@/store/useAppStore';
 import { PageHeader, Modal, StatusBadge, Button } from '@/components/ui';
 import { SPRING_SNAPPY, EASE_OUT_EXPO } from '@/lib/motion';
 import {
+  calculateSafeGrowth,
+  getCurrencySymbol,
+  isBookingCurrentlyActive,
+  toLocalDateKey,
+} from '@/lib/utils';
+import {
   TrendingUp,
   Plus,
   QrCode,
@@ -73,6 +79,7 @@ import api from '@/lib/api';
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
   const queryClient = useQueryClient();
 
   const { data: unreadCount = 0 } = useQuery({
@@ -154,6 +161,8 @@ export default function Dashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['assets'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
     },
   });
 
@@ -190,9 +199,9 @@ export default function Dashboard() {
       const createdTime = new Date(b.createdAt).getTime();
 
       let realizedRevenue = 0;
-      if (b.status === 'Completed' || b.status === 'Active') {
+      if (['Completed', 'Active', 'Out for Delivery'].includes(b.status)) {
         realizedRevenue = b.total;
-      } else if (b.status !== 'Cancelled') {
+      } else if (b.status !== 'Cancelled' && b.status !== 'Draft') {
         realizedRevenue = b.advancePaid || 0;
       }
 
@@ -217,14 +226,7 @@ export default function Dashboard() {
         maximumFractionDigits: 0,
       }).format(val);
 
-    const calculateGrowth = (curr: number, prev: number) => {
-      if (prev === 0) return { growth: '+100%', positive: true };
-      const pct = ((curr - prev) / prev) * 100;
-      return {
-        growth: `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
-        positive: pct >= 0,
-      };
-    };
+    const calculateGrowth = (curr: number, prev: number) => calculateSafeGrowth(curr, prev);
 
     return {
       today: {
@@ -248,12 +250,12 @@ export default function Dashboard() {
 
   // Dynamic Agenda Generation
   const dynamicAgendaItems = React.useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = toLocalDateKey();
     const items: DashboardAgendaItem[] = [];
 
     bookings.forEach((b) => {
-      const startStr = b.rawStartDate ? new Date(b.rawStartDate).toISOString().split('T')[0] : '';
-      const endStr = b.rawEndDate ? new Date(b.rawEndDate).toISOString().split('T')[0] : '';
+      const startStr = b.rawStartDate ? toLocalDateKey(b.rawStartDate) : '';
+      const endStr = b.rawEndDate ? toLocalDateKey(b.rawEndDate) : '';
 
       if (startStr === todayStr) {
         items.push({
@@ -354,23 +356,44 @@ export default function Dashboard() {
     }
   };
 
+  // Reconcile asset availability against currently active bookings
+  const effectiveAssets = React.useMemo(() => {
+    const activeRentedAssetIds = new Set<string>();
+    bookings.forEach((b) => {
+      if (!isBookingCurrentlyActive(b.status, b.rawStartDate)) return;
+      if (b.assetId) activeRentedAssetIds.add(b.assetId);
+      b.rentedAssets?.forEach((ra) => {
+        if (ra.id) activeRentedAssetIds.add(ra.id);
+      });
+    });
+
+    return assets.map((a) => {
+      if (a.status === 'Maintenance') return a;
+      if (activeRentedAssetIds.has(a.id)) return { ...a, status: 'Rented' as const };
+      return a;
+    });
+  }, [assets, bookings]);
+
   // Calculate stats for Inventory Health
-  const totalAssets = assets.length || 1;
-  const rawAvailable = assets.filter((a: Asset) => a.status === 'Available').length;
-  const rawRented = assets.filter((a: Asset) => a.status === 'Rented').length;
-  const rawMaintenance = assets.filter((a: Asset) => a.status === 'Maintenance').length;
+  const totalAssets = effectiveAssets.length || 1;
+  const rawAvailable = effectiveAssets.filter((a: Asset) => a.status === 'Available').length;
+  const rawRented = effectiveAssets.filter((a: Asset) => a.status === 'Rented').length;
+  const rawMaintenance = effectiveAssets.filter((a: Asset) => a.status === 'Maintenance').length;
 
   // Real calculations
   const availableCount = rawAvailable;
   const rentedCount = rawRented;
   const maintenanceCount = rawMaintenance;
 
-  const availablePct = Math.round((availableCount / totalAssets) * 100) || 0;
-  const rentedPct = Math.round((rentedCount / totalAssets) * 100) || 0;
-  const maintenancePct = Math.round((maintenanceCount / totalAssets) * 100) || 0;
-  const cleaningPct = 0;
+  const availablePct = effectiveAssets.length > 0 ? Math.round((availableCount / totalAssets) * 100) : 0;
+  const rentedPct = effectiveAssets.length > 0 ? Math.round((rentedCount / totalAssets) * 100) : 0;
+  const maintenancePct = effectiveAssets.length > 0 ? Math.round((maintenanceCount / totalAssets) * 100) : 0;
 
   const utilizationTrend = React.useMemo(() => {
+    if (rentedCount === 0) {
+      return { growth: '0%', positive: true };
+    }
+
     const now = new Date().getTime();
     const weekAgo = now - 7 * 24 * 60 * 60 * 1000;
     const twoWeeksAgo = weekAgo - 7 * 24 * 60 * 60 * 1000;
@@ -379,18 +402,14 @@ export default function Dashboard() {
     let prevWeek = 0;
 
     bookings.forEach((b) => {
+      if (b.status === 'Cancelled' || b.status === 'Draft') return;
       const createdTime = new Date(b.createdAt).getTime();
       if (createdTime >= weekAgo) currWeek++;
       else if (createdTime >= twoWeeksAgo) prevWeek++;
     });
 
-    if (prevWeek === 0) return { growth: '+100%', positive: true };
-    const pct = ((currWeek - prevWeek) / prevWeek) * 100;
-    return {
-      growth: `${pct > 0 ? '+' : ''}${pct.toFixed(0)}%`,
-      positive: pct >= 0,
-    };
-  }, [bookings]);
+    return calculateSafeGrowth(currWeek, prevWeek);
+  }, [bookings, rentedCount]);
 
   return (
     <>
@@ -697,6 +716,7 @@ export default function Dashboard() {
                           <ExternalLink className="text-ink-muted group-hover:text-ink h-4 w-4" />
                         </button>
                         <button
+                          disabled={item.isCompleted || updateBookingMutation.isPending}
                           onClick={() =>
                             handleAgendaAction(
                               item.id,
@@ -705,12 +725,12 @@ export default function Dashboard() {
                               item.deliveryType,
                             )
                           }
-                          className={`flex flex-1 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all md:flex-none ${
+                          className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all md:flex-none ${
                             item.isCompleted
-                              ? 'bg-surface-subtle text-ink-subtle hover:bg-[#e3e2e0]'
+                              ? 'bg-surface-subtle text-ink-subtle cursor-default'
                               : item.id === 'agenda-3'
-                                ? 'bg-[#e65100] text-white shadow-sm hover:bg-[#bf360c]'
-                                : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast bg-[#111111] shadow-sm hover:bg-[#222222]'
+                                ? 'cursor-pointer bg-[#e65100] text-white shadow-sm hover:bg-[#bf360c]'
+                                : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'
                           }`}
                         >
                           {item.isCompleted ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
@@ -763,20 +783,6 @@ export default function Dashboard() {
                     <div
                       className="h-full rounded-full bg-[#2979ff] transition-all duration-500"
                       style={{ width: `${rentedPct}%` }}
-                    ></div>
-                  </div>
-                </div>
-
-                {/* In Cleaning */}
-                <div>
-                  <div className="mb-1.5 flex justify-between text-xs font-semibold">
-                    <span className="text-ink-secondary">In Cleaning</span>
-                    <span className="text-ink">{cleaningPct}%</span>
-                  </div>
-                  <div className="bg-surface-subtle h-2 w-full overflow-hidden rounded-full">
-                    <div
-                      className="h-full rounded-full bg-[#ff9100] transition-all duration-500"
-                      style={{ width: `${cleaningPct}%` }}
                     ></div>
                   </div>
                 </div>
@@ -925,7 +931,10 @@ export default function Dashboard() {
                         {viewingBooking.rentedAssets.map((asset, idx: number) => (
                           <div key={idx} className="flex items-center justify-between text-sm">
                             <span className="text-ink font-semibold">{asset.name}</span>
-                            <span className="text-ink-subtle text-xs">₹{asset.rate}/day</span>
+                            <span className="text-ink-subtle text-xs">
+                              {currencySymbol}
+                              {asset.rate}/day
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -988,20 +997,23 @@ export default function Dashboard() {
                     {viewingBooking.subtotal !== undefined && (
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                         <span>Rental Subtotal</span>
-                        <span>₹{viewingBooking.subtotal.toFixed(2)}</span>
+                        <span>
+                          {currencySymbol}
+                          {viewingBooking.subtotal.toFixed(2)}
+                        </span>
                       </div>
                     )}
                     {viewingBooking.deliveryType === 'Delivery' && (
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                         <span>Delivery Fee</span>
-                        <span>₹50.00</span>
+                        <span>{currencySymbol}50.00</span>
                       </div>
                     )}
                     {viewingBooking.insuranceType !== 'None' && (
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                         <span>Insurance ({viewingBooking.insuranceType})</span>
                         <span>
-                          ₹
+                          {currencySymbol}
                           {(() => {
                             const s = new Date(
                               viewingBooking.rawStartDate || viewingBooking.startDate,
@@ -1026,13 +1038,19 @@ export default function Dashboard() {
                     {(viewingBooking.discount || 0) > 0 && (
                       <div className="flex items-center justify-between font-semibold text-[#25D366]">
                         <span>Discount Applied</span>
-                        <span>-₹{viewingBooking.discount?.toFixed(2)}</span>
+                        <span>
+                          -{currencySymbol}
+                          {viewingBooking.discount?.toFixed(2)}
+                        </span>
                       </div>
                     )}
 
                     <div className="text-ink border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold">
                       <span>Total Rent</span>
-                      <span className="text-brand text-lg">₹{viewingBooking.total.toFixed(2)}</span>
+                      <span className="text-brand text-lg">
+                        {currencySymbol}
+                        {viewingBooking.total.toFixed(2)}
+                      </span>
                     </div>
 
                     {(viewingBooking.advancePaid !== undefined ||
@@ -1041,19 +1059,25 @@ export default function Dashboard() {
                         {(viewingBooking.advancePaid || 0) > 0 && (
                           <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                             <span>Advance Paid Upfront</span>
-                            <span>-₹{viewingBooking.advancePaid?.toFixed(2)}</span>
+                            <span>
+                              -{currencySymbol}
+                              {viewingBooking.advancePaid?.toFixed(2)}
+                            </span>
                           </div>
                         )}
                         {(viewingBooking.securityDeposit || 0) > 0 && (
                           <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                             <span>Refundable Security Deposit</span>
-                            <span>₹{viewingBooking.securityDeposit?.toFixed(2)}</span>
+                            <span>
+                              {currencySymbol}
+                              {viewingBooking.securityDeposit?.toFixed(2)}
+                            </span>
                           </div>
                         )}
                         <div className="border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold text-[#93000a] dark:text-red-400">
                           <span>Balance Rent Pending</span>
                           <span>
-                            ₹
+                            {currencySymbol}
                             {Math.max(
                               0,
                               viewingBooking.total - (viewingBooking.advancePaid || 0),

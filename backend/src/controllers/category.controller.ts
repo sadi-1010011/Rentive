@@ -63,10 +63,10 @@ export const updateCategory = async (req: AuthRequest, res: Response) => {
     const { name, image_url } = req.body;
 
     const updates: CategoryUpdate = {
-      name,
-      image_url,
       updated_at: new Date().toISOString()
     };
+    if (name !== undefined) updates.name = name;
+    if (image_url !== undefined) updates.image_url = image_url;
 
     const supabase = getAdminClient();
     const { data, error } = await supabase
@@ -75,9 +75,10 @@ export const updateCategory = async (req: AuthRequest, res: Response) => {
       .eq('id', id)
       .eq('tenant_id', tenantId)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Category not found' });
     res.json(data);
   } catch (error: any) {
     res.status(500).json({ error: error.message });

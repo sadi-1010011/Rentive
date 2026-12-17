@@ -12,6 +12,16 @@ import {
   pluralize,
   getInitials,
   clamp,
+  toLocalDateKey,
+  parseLocalDate,
+  isBookingFuture,
+  isBookingCurrentlyActive,
+  isBookingUpcoming,
+  calculateSafeGrowth,
+  toSafeDateISO,
+  getInclusiveRentalDays,
+  extractCancellationReason,
+  formatRelativeTime,
 } from '@/lib/utils';
 
 describe('formatCurrency', () => {
@@ -150,5 +160,76 @@ describe('clamp', () => {
 
   it('returns value within range', () => {
     expect(clamp(50, 0, 100)).toBe(50);
+  });
+});
+
+describe('booking date and status helpers', () => {
+  const refToday = new Date(2026, 11, 17, 14, 0, 0); // Dec 17, 2026
+
+  it('normalizes local dates to YYYY-MM-DD', () => {
+    expect(toLocalDateKey(refToday)).toBe('2026-12-17');
+    expect(toLocalDateKey('2026-12-26')).toBe('2026-12-26');
+    expect(parseLocalDate('2026-12-26').getDate()).toBe(26);
+  });
+
+  it('identifies future bookings vs current active bookings', () => {
+    expect(isBookingFuture('2026-12-26', refToday)).toBe(true);
+    expect(isBookingFuture('2026-12-17', refToday)).toBe(false);
+    expect(isBookingFuture('2026-12-10', refToday)).toBe(false);
+
+    expect(isBookingCurrentlyActive('Active', '2026-12-26', refToday)).toBe(false);
+    expect(isBookingCurrentlyActive('Active', '2028-09-01', refToday)).toBe(false);
+    expect(isBookingCurrentlyActive('Active', '2026-12-17', refToday)).toBe(true);
+    expect(isBookingCurrentlyActive('Out for Delivery', '2026-12-15', refToday)).toBe(true);
+    expect(isBookingCurrentlyActive('Ready for Pickup', '2026-12-17', refToday)).toBe(false);
+
+    expect(isBookingUpcoming('Active', '2026-12-26', refToday)).toBe(true);
+    expect(isBookingUpcoming('Ready for Pickup', '2026-12-26', refToday)).toBe(true);
+    expect(isBookingUpcoming('Upcoming', '2026-12-26', refToday)).toBe(true);
+    expect(isBookingUpcoming('Active', '2026-12-17', refToday)).toBe(false);
+  });
+});
+
+describe('calculateSafeGrowth', () => {
+  it('handles zero baselines without inflating to +100%', () => {
+    expect(calculateSafeGrowth(0, 0)).toEqual({ growth: '0%', positive: true });
+    expect(calculateSafeGrowth(500, 0)).toEqual({ growth: 'New', positive: true });
+    expect(calculateSafeGrowth(150, 100)).toEqual({ growth: '+50.0%', positive: true });
+    expect(calculateSafeGrowth(75, 100)).toEqual({ growth: '-25.0%', positive: false });
+  });
+});
+
+describe('toSafeDateISO, getInclusiveRentalDays, and extractCancellationReason', () => {
+  it('serializes local date to noon UTC without day shift', () => {
+    expect(toSafeDateISO('2026-12-26')).toBe('2026-12-26T12:00:00.000Z');
+  });
+
+  it('computes inclusive rental days across month boundaries', () => {
+    expect(getInclusiveRentalDays('2026-10-28', '2026-11-02')).toBe(6);
+    expect(getInclusiveRentalDays('2026-12-26', '2026-12-26')).toBe(1);
+    expect(getInclusiveRentalDays('2026-12-26', '2026-12-27')).toBe(2);
+  });
+
+  it('extracts embedded cancellation reason from notes', () => {
+    expect(
+      extractCancellationReason('Handle with care.\nCancellation Reason: Client rescheduled'),
+    ).toEqual({
+      cleanNotes: 'Handle with care.',
+      reason: 'Client rescheduled',
+    });
+    expect(extractCancellationReason('Cancellation Reason: Changed mind')).toEqual({
+      cleanNotes: '',
+      reason: 'Changed mind',
+    });
+  });
+
+  it('formats compact relative timestamps for notifications', () => {
+    const now = new Date(2026, 11, 18, 12, 0, 0);
+    expect(formatRelativeTime(new Date(2026, 11, 18, 11, 59, 40), now)).toBe('Just now');
+    expect(formatRelativeTime(new Date(2026, 11, 18, 11, 50, 0), now)).toBe('10m ago');
+    expect(formatRelativeTime(new Date(2026, 11, 18, 9, 0, 0), now)).toBe('3h ago');
+    expect(formatRelativeTime(new Date(2026, 11, 15, 12, 0, 0), now)).toBe('3d ago');
+    expect(formatRelativeTime(new Date(2026, 10, 2, 12, 0, 0), now)).toBe('Nov 2');
+    expect(formatRelativeTime(new Date(2025, 10, 2, 12, 0, 0), now)).toBe('Nov 2, 2025');
   });
 });

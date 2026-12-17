@@ -11,6 +11,7 @@ export type AssetStatus = 'Available' | 'Rented' | 'Maintenance';
 
 export type BookingStatus =
   | 'Draft'
+  | 'Upcoming'
   | 'Ready for Pickup'
   | 'Overdue Payment'
   | 'Out for Delivery'
@@ -56,14 +57,18 @@ export interface Asset {
 
 export interface Booking {
   id: string;
+  customerId?: string;
   customerName: string;
   customerEmail: string;
+  customerPhone?: string;
   customerAvatar?: string;
   customerTier: CustomerTier;
   assetName: string;
   assetId?: string;
   startDate: string;
   endDate: string;
+  rawStartDate?: string;
+  rawEndDate?: string;
   status: BookingStatus;
   details: string;
   total: number;

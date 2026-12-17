@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 interface InputProps {
   label: string;
-  type?: 'text' | 'email' | 'tel' | 'number' | 'password' | 'date';
+  type?: 'text' | 'email' | 'tel' | 'number' | 'password' | 'date' | 'url';
   name?: string;
   value?: string | number;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;

@@ -15,7 +15,7 @@ export const getBookings = async (req: AuthRequest, res: Response) => {
     const supabase = getAdminClient();
     const { data, error } = await supabase
       .from('bookings')
-      .select('*, customers(name, email), booking_assets(assets(id, name, sku, daily_rate))')
+      .select('*, customers(name, email, phone), booking_assets(assets(id, name, sku, daily_rate))')
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false });
 
@@ -41,30 +41,6 @@ export const getBookingById = async (req: AuthRequest, res: Response) => {
       .single();
 
     if (error) throw error;
-
-    if (status) {
-      const { data: linkedAssets } = await supabase
-        .from('booking_assets')
-        .select('asset_id')
-        .eq('booking_id', id);
-
-      const assetIds = (linkedAssets || []).map((la: any) => la.asset_id).filter(Boolean);
-      if (assetIds.length > 0) {
-        if (status === 'Active' || status === 'Out for Delivery') {
-          await supabase
-            .from('assets')
-            .update({ status: 'Rented', updated_at: new Date().toISOString() })
-            .in('id', assetIds)
-            .eq('tenant_id', tenantId);
-        } else if (status === 'Completed' || status === 'Cancelled') {
-          await supabase
-            .from('assets')
-            .update({ status: 'Available', updated_at: new Date().toISOString() })
-            .in('id', assetIds)
-            .eq('tenant_id', tenantId);
-        }
-      }
-    }
 
     res.json(data);
   } catch (error: any) {
@@ -143,12 +119,14 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
       }
     }
 
+    const initialStatus = status || 'Ready for Pickup';
+
     const newBooking: BookingInsert = {
       tenant_id: tenantId,
       customer_id,
       start_date,
       end_date,
-      status: status || 'Upcoming',
+      status: initialStatus,
       total_amount: total_amount || 0,
       delivery_type,
       insurance_type,
@@ -188,7 +166,12 @@ export const createBooking = async (req: AuthRequest, res: Response) => {
         throw new Error(`Failed to attach assets: ${assetsError.message}`);
       }
 
-      if (newBooking.status === 'Active' || newBooking.status === 'Out for Delivery') {
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+      if (
+        (newBooking.status === 'Active' || newBooking.status === 'Out for Delivery') &&
+        reqStart <= todayEnd
+      ) {
         await supabase
           .from('assets')
           .update({ status: 'Rented', updated_at: new Date().toISOString() })
@@ -226,11 +209,30 @@ export const updateBooking = async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
 
-    const { start_date, end_date, status, total_amount, delivery_type, insurance_type, subtotal, discount, advance_paid, security_deposit, notes, payment_method, discount_type, discount_value, cancellation_reason } = req.body;
+    const {
+      customer_id,
+      asset_ids,
+      start_date,
+      end_date,
+      status,
+      total_amount,
+      delivery_type,
+      insurance_type,
+      subtotal,
+      discount,
+      advance_paid,
+      security_deposit,
+      notes,
+      payment_method,
+      discount_type,
+      discount_value,
+      cancellation_reason,
+    } = req.body;
 
     const updates: BookingUpdate = {
       updated_at: new Date().toISOString()
     };
+    if (customer_id !== undefined) updates.customer_id = customer_id;
     if (start_date !== undefined) updates.start_date = start_date;
     if (end_date !== undefined) updates.end_date = end_date;
     if (status !== undefined) updates.status = status;
@@ -245,13 +247,135 @@ export const updateBooking = async (req: AuthRequest, res: Response) => {
     if (discount_type !== undefined) updates.discount_type = discount_type;
     if (discount_value !== undefined) updates.discount_value = discount_value;
 
-    if (notes !== undefined || cancellation_reason) {
-      updates.notes = cancellation_reason
-        ? (notes ? `${notes}\nCancellation Reason: ${cancellation_reason}` : `Cancellation Reason: ${cancellation_reason}`)
-        : notes;
+    const supabase = getAdminClient();
+
+    const { data: existingBooking, error: existingErr } = await supabase
+      .from('bookings')
+      .select('id, status, start_date, end_date, notes')
+      .eq('id', id)
+      .eq('tenant_id', tenantId)
+      .single();
+
+    if (existingErr || !existingBooking) {
+      return res.status(404).json({ error: 'Booking not found' });
     }
 
-    const supabase = getAdminClient();
+    if (notes !== undefined || cancellation_reason) {
+      const baseNotes = notes !== undefined ? notes : existingBooking.notes;
+      updates.notes = cancellation_reason
+        ? (baseNotes ? `${baseNotes}\nCancellation Reason: ${cancellation_reason}` : `Cancellation Reason: ${cancellation_reason}`)
+        : baseNotes;
+    }
+
+    const effectiveStatus = status !== undefined ? status : existingBooking.status;
+    const effectiveStartStr = start_date || existingBooking.start_date;
+    const effectiveEndStr = end_date || existingBooking.end_date;
+    const effectiveStart = new Date(effectiveStartStr);
+    const effectiveEnd = new Date(effectiveEndStr);
+
+    if (isNaN(effectiveStart.getTime()) || isNaN(effectiveEnd.getTime()) || effectiveStart > effectiveEnd) {
+      return res.status(400).json({ error: 'Invalid date range: start_date must be on or before end_date' });
+    }
+
+    if (status !== undefined && status !== existingBooking.status) {
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+
+      if ((status === 'Active' || status === 'Completed') && effectiveStart > todayEnd) {
+        return res.status(400).json({
+          error: `Cannot mark a future booking as ${status} before its scheduled start date.`,
+        });
+      }
+
+      if (
+        status === 'Completed' &&
+        !['Active', 'Out for Delivery'].includes(existingBooking.status)
+      ) {
+        return res.status(400).json({
+          error: 'Booking must be handed over (Active or Out for Delivery) before it can be marked Completed.',
+        });
+      }
+    }
+
+    // Validate asset availability when editing assets/dates or confirming a Draft
+    if (
+      (Array.isArray(asset_ids) || start_date !== undefined || end_date !== undefined || (existingBooking.status === 'Draft' && effectiveStatus !== 'Draft')) &&
+      !['Draft', 'Completed', 'Cancelled'].includes(effectiveStatus)
+    ) {
+      let targetAssetIds: string[] = Array.isArray(asset_ids) ? asset_ids : [];
+      if (!Array.isArray(asset_ids)) {
+        const { data: currentLinks } = await supabase
+          .from('booking_assets')
+          .select('asset_id')
+          .eq('booking_id', id);
+        targetAssetIds = (currentLinks || []).map((l: any) => l.asset_id).filter(Boolean);
+      }
+
+      if (targetAssetIds.length > 0) {
+        const { data: ownedAssets, error: ownedErr } = await supabase
+          .from('assets')
+          .select('id, name, status')
+          .in('id', targetAssetIds)
+          .eq('tenant_id', tenantId);
+
+        if (ownedErr) throw ownedErr;
+        if (!ownedAssets || ownedAssets.length !== new Set(targetAssetIds).size) {
+          return res.status(400).json({ error: 'One or more selected assets were not found' });
+        }
+
+        const maintenanceAsset = ownedAssets.find((a: any) => a.status === 'Maintenance');
+        if (maintenanceAsset) {
+          return res.status(409).json({
+            error: `Asset "${maintenanceAsset.name}" is currently under maintenance and cannot be booked.`,
+          });
+        }
+
+        const { data: existingLinks, error: linkErr } = await supabase
+          .from('booking_assets')
+          .select('asset_id, bookings!inner(id, start_date, end_date, status, tenant_id)')
+          .in('asset_id', targetAssetIds)
+          .neq('booking_id', id)
+          .eq('bookings.tenant_id', tenantId);
+
+        if (linkErr) throw linkErr;
+
+        const conflictingAssetIds = new Set<string>();
+        (existingLinks || []).forEach((link: any) => {
+          const b = link.bookings;
+          if (!b || ['Completed', 'Cancelled', 'Draft'].includes(b.status)) return;
+          const bStart = new Date(b.start_date);
+          const bEnd = new Date(b.end_date);
+          if (bStart <= effectiveEnd && bEnd >= effectiveStart) {
+            conflictingAssetIds.add(link.asset_id);
+          }
+        });
+
+        if (conflictingAssetIds.size > 0) {
+          const names = ownedAssets
+            .filter((a: any) => conflictingAssetIds.has(a.id))
+            .map((a: any) => a.name)
+            .join(', ');
+          return res.status(409).json({
+            error: `Booking conflict: ${names} already booked for the selected dates.`,
+          });
+        }
+      }
+    }
+
+    if (Array.isArray(asset_ids)) {
+      await supabase.from('booking_assets').delete().eq('booking_id', id);
+      if (asset_ids.length > 0) {
+        const bookingAssets: BookingAssetInsert[] = asset_ids.map((asset_id: string) => ({
+          booking_id: existingBooking.id,
+          asset_id,
+        }));
+        const { error: insertAssetsErr } = await supabase
+          .from('booking_assets')
+          .insert(bookingAssets);
+        if (insertAssetsErr) throw insertAssetsErr;
+      }
+    }
+
     const { data, error } = await supabase
       .from('bookings')
       .update(updates)
@@ -270,18 +394,44 @@ export const updateBooking = async (req: AuthRequest, res: Response) => {
 
       const assetIds = (linkedAssets || []).map((la: any) => la.asset_id).filter(Boolean);
       if (assetIds.length > 0) {
-        if (status === 'Active' || status === 'Out for Delivery') {
+        const effectiveStart = new Date(start_date || existingBooking.start_date);
+        const todayEnd = new Date();
+        todayEnd.setHours(23, 59, 59, 999);
+
+        if (
+          (status === 'Active' || status === 'Out for Delivery') &&
+          effectiveStart <= todayEnd
+        ) {
           await supabase
             .from('assets')
             .update({ status: 'Rented', updated_at: new Date().toISOString() })
             .in('id', assetIds)
+            .neq('status', 'Maintenance')
             .eq('tenant_id', tenantId);
         } else if (status === 'Completed' || status === 'Cancelled') {
-          await supabase
-            .from('assets')
-            .update({ status: 'Available', updated_at: new Date().toISOString() })
-            .in('id', assetIds)
-            .eq('tenant_id', tenantId);
+          const { data: otherActiveLinks } = await supabase
+            .from('booking_assets')
+            .select('asset_id, bookings!inner(id, status, start_date, tenant_id)')
+            .in('asset_id', assetIds)
+            .neq('booking_id', id)
+            .in('bookings.status', ['Active', 'Out for Delivery'])
+            .eq('bookings.tenant_id', tenantId);
+
+          const stillRentedIds = new Set(
+            (otherActiveLinks || [])
+              .filter((link: any) => new Date(link.bookings.start_date) <= todayEnd)
+              .map((link: any) => link.asset_id),
+          );
+          const toReleaseIds = assetIds.filter((aid: string) => !stillRentedIds.has(aid));
+
+          if (toReleaseIds.length > 0) {
+            await supabase
+              .from('assets')
+              .update({ status: 'Available', updated_at: new Date().toISOString() })
+              .in('id', toReleaseIds)
+              .neq('status', 'Maintenance')
+              .eq('tenant_id', tenantId);
+          }
         }
       }
     }
