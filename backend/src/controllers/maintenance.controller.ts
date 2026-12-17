@@ -1,167 +1,171 @@
-import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
+import type { Response } from 'express';
+import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
-import { Database } from '../types/database.types';
+import { getActiveRentedAssetIds } from '../services/assetStatus.service';
+import type { Database } from '../types/database.types';
+import { asyncHandler, HttpError } from '../utils/httpError';
+import {
+  optionalNonNegativeNumber,
+  optionalString,
+  requireString,
+  requireUuid,
+  validateEnum,
+} from '../utils/validation';
 
 type MaintenanceLogInsert = Database['public']['Tables']['maintenance_logs']['Insert'];
+type MaintenanceLogUpdate = Database['public']['Tables']['maintenance_logs']['Update'];
 
-export const getMaintenanceLogs = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+const MAINTENANCE_STATUSES = ['Pending', 'Completed'] as const;
 
-    const { asset_id } = req.query;
+interface MaintenanceAssetJoin {
+  id: string;
+  asset_id: string;
+  assets:
+    { tenant_id: string; status: string } | Array<{ tenant_id: string; status: string }> | null;
+}
 
-    const supabase = getAdminClient();
-    
-    // First, verify the asset belongs to the tenant
-    if (asset_id) {
-      const { data: asset, error: assetError } = await supabase
-        .from('assets')
-        .select('id')
-        .eq('id', asset_id)
-        .eq('tenant_id', tenantId)
-        .single();
-        
-      if (assetError || !asset) {
-        return res.status(404).json({ error: 'Asset not found' });
-      }
-    } else {
-      return res.status(400).json({ error: 'asset_id query parameter is required' });
-    }
+export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const assetId = requireUuid(req.query.asset_id, 'asset_id');
+  const supabase = getAdminClient();
 
-    const { data, error } = await supabase
-      .from('maintenance_logs')
-      .select('*')
-      .eq('asset_id', asset_id)
-      .order('date', { ascending: false });
+  const { data: asset, error: assetError } = await supabase
+    .from('assets')
+    .select('id')
+    .eq('id', assetId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  if (assetError) throw assetError;
+  if (!asset) throw new HttpError(404, 'Asset not found');
+
+  const { data, error } = await supabase
+    .from('maintenance_logs')
+    .select('*')
+    .eq('asset_id', assetId)
+    .order('date', { ascending: false });
+
+  if (error) throw error;
+  res.json(data);
+});
+
+export const createMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const { asset_id, description, date, technician, cost, status } = req.body;
+
+  const validatedAssetId = requireUuid(asset_id, 'asset_id');
+  const validatedDescription = requireString(description, 'description');
+  const validatedDate = requireString(date, 'date');
+  const validatedStatus =
+    status !== undefined ? validateEnum(status, MAINTENANCE_STATUSES, 'status') : 'Pending';
+
+  const supabase = getAdminClient();
+
+  const { data: asset, error: assetError } = await supabase
+    .from('assets')
+    .select('id')
+    .eq('id', validatedAssetId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (assetError) throw assetError;
+  if (!asset) throw new HttpError(404, 'Asset not found');
+
+  const newLog: MaintenanceLogInsert = {
+    asset_id: validatedAssetId,
+    description: validatedDescription,
+    date: validatedDate,
+    technician: optionalString(technician) ?? null,
+    cost: optionalNonNegativeNumber(cost, 'cost') ?? 0,
+    status: validatedStatus,
+  };
+
+  const { data, error } = await supabase.from('maintenance_logs').insert(newLog).select().single();
+
+  if (error) throw error;
+  res.status(201).json(data);
+});
+
+export const updateMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'maintenance log id');
+  const { status, description, date, technician, cost } = req.body;
+
+  const supabase = getAdminClient();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('maintenance_logs')
+    .select('id, asset_id, assets!inner(tenant_id, status)')
+    .eq('id', id)
+    .eq('assets.tenant_id', tenantId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Maintenance log not found');
+
+  const updates: MaintenanceLogUpdate = {
+    updated_at: new Date().toISOString(),
+  };
+  if (status !== undefined) {
+    updates.status = validateEnum(status, MAINTENANCE_STATUSES, 'status');
   }
-};
+  if (description !== undefined) updates.description = requireString(description, 'description');
+  if (date !== undefined) updates.date = requireString(date, 'date');
+  if (technician !== undefined) updates.technician = optionalString(technician) ?? null;
+  if (cost !== undefined) updates.cost = optionalNonNegativeNumber(cost, 'cost') ?? 0;
 
-export const createMaintenanceLog = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+  const { data, error } = await supabase
+    .from('maintenance_logs')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
 
-    const { asset_id, description, date, technician, cost, status } = req.body;
-    
-    if (!asset_id || !description || !date) {
-      return res.status(400).json({ error: 'asset_id, description, and date are required' });
-    }
+  if (error) throw error;
 
-    const supabase = getAdminClient();
-    
-    // Verify asset belongs to tenant
-    const { data: asset, error: assetError } = await supabase
-      .from('assets')
+  const joined = (existing as MaintenanceAssetJoin).assets;
+  const assetMeta = Array.isArray(joined) ? joined[0] : joined;
+
+  if (updates.status === 'Completed' && assetMeta?.status === 'Maintenance') {
+    const { data: remainingPending } = await supabase
+      .from('maintenance_logs')
       .select('id')
-      .eq('id', asset_id)
-      .eq('tenant_id', tenantId)
-      .single();
-      
-    if (assetError || !asset) {
-      return res.status(404).json({ error: 'Asset not found' });
-    }
+      .eq('asset_id', existing.asset_id)
+      .eq('status', 'Pending')
+      .limit(1);
 
-    const newLog: MaintenanceLogInsert = {
-      asset_id,
-      description,
-      date,
-      technician: technician || null,
-      cost: cost || 0,
-      status: status || 'Pending',
-    };
-
-    const { data, error } = await supabase
-      .from('maintenance_logs')
-      .insert(newLog)
-      .select()
-      .single();
-
-    if (error) throw error;
-    res.status(201).json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
-
-export const updateMaintenanceLog = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
-
-    const { status, description, date, technician, cost } = req.body;
-    const supabase = getAdminClient();
-
-    const { data: existing, error: fetchErr } = await supabase
-      .from('maintenance_logs')
-      .select('id, asset_id, assets!inner(tenant_id, status)')
-      .eq('id', id)
-      .eq('assets.tenant_id', tenantId)
-      .single();
-
-    if (fetchErr || !existing) {
-      return res.status(404).json({ error: 'Maintenance log not found' });
-    }
-
-    const updates: Record<string, any> = {};
-    if (status !== undefined) updates.status = status;
-    if (description !== undefined) updates.description = description;
-    if (date !== undefined) updates.date = date;
-    if (technician !== undefined) updates.technician = technician;
-    if (cost !== undefined) updates.cost = cost;
-
-    const { data, error } = await supabase
-      .from('maintenance_logs')
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    if (status === 'Completed' && (existing.assets as any)?.status === 'Maintenance') {
+    if (!remainingPending || remainingPending.length === 0) {
+      const activeIds = await getActiveRentedAssetIds(supabase, tenantId, {
+        assetIds: [existing.asset_id],
+      });
+      const nextStatus = activeIds.has(existing.asset_id) ? 'Rented' : 'Available';
       await supabase
         .from('assets')
-        .update({ status: 'Available', updated_at: new Date().toISOString() })
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', existing.asset_id)
         .eq('tenant_id', tenantId);
     }
-
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
   }
-};
 
-export const deleteMaintenanceLog = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+  res.json(data);
+});
 
-    const supabase = getAdminClient();
-    const { data: existing, error: fetchErr } = await supabase
-      .from('maintenance_logs')
-      .select('id, assets!inner(tenant_id)')
-      .eq('id', id)
-      .eq('assets.tenant_id', tenantId)
-      .single();
+export const deleteMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'maintenance log id');
+  const supabase = getAdminClient();
 
-    if (fetchErr || !existing) {
-      return res.status(404).json({ error: 'Maintenance log not found' });
-    }
+  const { data: existing, error: fetchErr } = await supabase
+    .from('maintenance_logs')
+    .select('id, assets!inner(tenant_id)')
+    .eq('id', id)
+    .eq('assets.tenant_id', tenantId)
+    .maybeSingle();
 
-    const { error } = await supabase.from('maintenance_logs').delete().eq('id', id);
-    if (error) throw error;
-    res.json({ message: 'Maintenance log deleted' });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Maintenance log not found');
+
+  const { error } = await supabase.from('maintenance_logs').delete().eq('id', id);
+  if (error) throw error;
+  res.json({ message: 'Maintenance log deleted' });
+});

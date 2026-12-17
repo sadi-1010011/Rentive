@@ -5,21 +5,20 @@
 // ─── Route Paths ────────────────────────────────────────────────────────────────
 
 export const ROUTES = {
-  LOGIN: '/login',
-  DASHBOARD: '/dashboard',
+  DASHBOARD: '/',
   INVENTORY: '/inventory',
-  INVENTORY_NEW: '/inventory/new',
-  INVENTORY_DETAIL: '/inventory/:id',
+  INVENTORY_ASSET_DETAIL: '/inventory/asset/:assetId',
   CATEGORIES: '/categories',
   BOOKINGS: '/bookings',
-  BOOKINGS_NEW: '/bookings/new',
-  BOOKINGS_DETAIL: '/bookings/:id',
-  CUSTOMERS: '/customers',
-  CUSTOMERS_DETAIL: '/customers/:id',
-  PAYMENTS: '/payments',
   ANALYTICS: '/analytics',
+  CALENDAR: '/calendar',
+  NOTIFICATIONS: '/notifications',
   PROFILE: '/profile',
 } as const;
+
+export function getAssetDetailsRoute(assetId: string): string {
+  return `/inventory/asset/${assetId}`;
+}
 
 // ─── Financial ──────────────────────────────────────────────────────────────────
 
@@ -27,12 +26,46 @@ export const TAX_RATE = 0.085;
 export const DELIVERY_FEE = 50;
 export const SECURITY_DEPOSIT = 500;
 export const CURRENCY_SYMBOL = '₹';
+export const DEFAULT_REPLACEMENT_MULTIPLIER = 20;
 
-export const INSURANCE_RATES: Record<string, number> = {
+export const INSURANCE_RATES: Record<'Premium' | 'Basic' | 'None', number> = {
   Premium: 25,
   Basic: 10,
   None: 0,
 };
+
+// ─── Profile & Onboarding Option Lists ──────────────────────────────────────────
+
+export const CURRENCY_OPTIONS = [
+  { value: 'INR', label: 'INR (₹) - Indian Rupee' },
+  { value: 'EUR', label: 'EUR (€) - Euro' },
+  { value: 'GBP', label: 'GBP (£) - British Pound' },
+  { value: 'USD', label: 'USD ($) - US Dollar' },
+] as const;
+
+export const TIMEZONE_OPTIONS = [
+  { value: 'IST', label: 'IST - Kolkata (UTC +5:30)' },
+  { value: 'GMT', label: 'GMT - London (UTC +0)' },
+  { value: 'GST', label: 'GST - Dubai (UTC +4)' },
+  { value: 'SGT', label: 'SGT - Singapore (UTC +8)' },
+  { value: 'EST', label: 'EST - New York (UTC -5)' },
+  { value: 'PST', label: 'PST - Los Angeles (UTC -8)' },
+] as const;
+
+export const INDUSTRY_OPTIONS = [
+  { value: 'Gaming & Tech', label: 'Gaming & Tech' },
+  { value: 'Audio & Visual', label: 'Audio & Visual' },
+  { value: 'Properties & Real Estate', label: 'Properties & Real Estate' },
+  { value: 'Vehicles', label: 'Vehicles' },
+  { value: 'Other', label: 'Other' },
+] as const;
+
+export const DEFAULT_USER_NOTIFICATION_PREFS = {
+  smsAlerts: true,
+  emailAlerts: true,
+  lowInventory: true,
+  weeklyReports: false,
+} as const;
 
 // ─── Status Colors ──────────────────────────────────────────────────────────────
 
@@ -107,9 +140,11 @@ export const PAYMENT_STATUS_STYLES: Record<string, { bg: string; text: string }>
   },
 };
 
-// ─── Local Storage Keys ─────────────────────────────────────────────────────────
+// ─── Local / Session Storage Keys ───────────────────────────────────────────────
 
 export const STORAGE_KEYS = {
+  THEME: 'rentive-theme',
+  SPLASH_SEEN: 'rentive_splash_seen',
   ASSETS: 'rentive_assets',
   BOOKINGS: 'rentive_bookings',
   CUSTOMERS: 'rentive_customers',
@@ -127,10 +162,15 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_PAGE_SIZE = 12;
 
-// ─── Default Placeholder Image ──────────────────────────────────────────────────
+// ─── Default Placeholder Images & Support ───────────────────────────────────────
 
 export const DEFAULT_ASSET_IMAGE =
   'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80';
 
 export const DEFAULT_AVATAR =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuDZ-QNSbU7zsrjDUfOIDTLY8PKHHR_Ugng3szzCxAmrc_H0Zp-3bUU4YpgNo4XEY3pByPzrR7jGjmyBIJoG0Fvm0JTZrvFsgyc-bhYbCz-3obwRMeX5gUDNPBat18xytZudURSNUg9WYwLCgEMYHiwAXn3Z2qRPoswVv5hzT4k59d0O3vT8URLtyoucfikm0ezq8-ESsB18MXvB6VjESHH9gadfWECpElTL9CO2QL7aYbubQRy1INc9';
+
+export const SUPPORT_CONTACT = {
+  email: 'billing@rentive.com',
+  phone: '+1 (800) 555-RENT',
+} as const;

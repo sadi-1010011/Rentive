@@ -1,7 +1,7 @@
 # Rentive — Rental Management Design Document
 
 > **Version:** 1.0.0  
-> **Stack:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4 (`@tailwindcss/vite`), Motion (`motion/react`), TanStack Query v5, Zustand v5, Express 4, Supabase (Auth & Postgres), Vitest  
+> **Stack:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4 (`@tailwindcss/vite`), Motion (`motion/react`), TanStack Query v5, Zustand v5, Express 5, Supabase (Auth & Postgres), Vitest  
 > **Target Platforms:** Mobile-first Progressive Web App (`vite-plugin-pwa`) + Responsive Desktop Workspace
 
 ---
@@ -32,7 +32,6 @@ All design tokens are declared in [src/index.css](file:///Users/sadiq/antigravit
 | `--color-brand-tint` | `#fff8e7` | `rgba(212, 175, 55, 0.15)` | Selected cards, badge tints, callout backgrounds |
 | `--color-brand-contrast` | `#ffffff` | `#111111` | Text/icons rendered on `bg-brand` surfaces |
 | `--color-canvas` | `#faf9f6` | `#0e0e0d` | App viewport canvas |
-| `--color-sidebar` | `#faf9f6` | `#121210` | Desktop navigation rail |
 | `--color-surface` | `#ffffff` | `#171715` | Elevated cards, modals, sheets, mobile dock |
 | `--color-surface-alt` | `#faf9f6` | `#121210` | Secondary panels, subtle hover rows |
 | `--color-surface-field` | `#faf9f6` | `#1f1f1c` | Form inputs, table headers |
@@ -45,9 +44,9 @@ All design tokens are declared in [src/index.css](file:///Users/sadiq/antigravit
 | `--color-ink-faint` | `#a39d91` | `#948d7e` | Placeholders, disabled icons |
 | `--color-edge` | `#efeeeb` | `#2a2924` | Standard `1px` card & divider borders |
 | `--color-edge-strong` | `#d0c5af` | `#3d3a31` | Emphasized input & dashed dropzone borders |
-| `--color-success` | `#2e6b34` | `#2e6b34` | Positive states, handover confirmations |
-| `--color-danger` | `#ba1a1a` | `#ba1a1a` | Validation errors, destructive actions |
-| `--color-warning` | `#7a5910` | `#7a5910` | Pending maintenance, overdue warnings |
+| `--color-success` | `#2e6b34` | `#66bb6a` | Positive states, handover confirmations |
+| `--color-danger` | `#ba1a1a` | `#f87171` | Validation errors, destructive actions |
+| `--color-warning` | `#7a5910` | `#fbbf24` | Pending maintenance, overdue warnings |
 
 ### 2.2 Typography
 
@@ -83,10 +82,10 @@ Reusable primitives are exported from [src/components/ui/index.ts](file:///Users
 1. **Splash (`Splash.tsx`):** Branded initial loading screen while Supabase session & profile preferences hydrate.
 2. **Authentication (`Auth.tsx`):** Email/password sign-in & sign-up, password reset, and OAuth (GitHub, Google) via Supabase Auth, with compact `ThemeSwitcher`.
 3. **Onboarding (`Onboarding.tsx`):** 3-step guided setup (business profile, optional first asset creation, completion) writing to Supabase `profiles` and `/assets`.
-4. **Main Shell:** Wrapped in `<MotionConfig reducedMotion="user">` and TanStack `QueryClientProvider`.
+4. **Main Shell:** Wrapped in `<MotionConfig reducedMotion="user">` inside `App.tsx`, with `QueryClientProvider` and `BrowserRouter` mounted in [src/main.tsx](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/main.tsx).
 
 ### 4.2 Responsive Navigation
-- **Desktop (`md:flex`):** Fixed `w-64` sidebar (`bg-sidebar`) with:
+- **Desktop (`md:flex`):** Fixed `w-64` sidebar (`bg-surface-alt`) with:
   - **Primary Group:** Dashboard (`/`), Inventory (`/inventory`), Bookings (`/bookings`), Analytics (`/analytics`)
   - **Secondary Group:** Categories (`/categories`), Calendar (`/calendar`), Notifications (`/notifications`) with live unread badge
   - **Footer:** Merchant profile card linking to `/profile`
@@ -115,16 +114,17 @@ Reusable primitives are exported from [src/components/ui/index.ts](file:///Users
 ## 6. Technical & Backend Architecture
 
 ### 6.1 Frontend Layers (`src/`)
-- **State Management:**
-  - Server state: `@tanstack/react-query` via Axios client [src/lib/api.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/lib/api.ts) (auto-attaching Supabase Bearer JWTs).
-  - Global client/user state: Zustand store [src/store/useAppStore.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/store/useAppStore.ts).
+- **API & DTO Mappers (`src/api/`):** Typed endpoint clients and centralized DTO-to-domain mappers (`mapApiAsset`, `mapApiBooking`, `mapApiCategory`, `mapApiCustomer`, `mapApiMaintenanceLog`, `mapApiNotification`, `profileApi`).
+- **Server & Client State:**
+  - Server state: Centralized `@tanstack/react-query` hooks under `src/hooks/queries/` (`useAssets`, `useBookings`, `useCategories`, `useCustomers`, `useMaintenance`, `useNotifications`, `useAnalytics`) backed by Axios client [src/lib/api.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/lib/api.ts) (auto-attaching Supabase Bearer JWTs).
+  - Global client/user state: Zustand store [src/store/useAppStore.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/store/useAppStore.ts) and auth bootstrap hook [src/hooks/useAuthBootstrap.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/hooks/useAuthBootstrap.ts).
   - Theme state: [src/hooks/useTheme.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/hooks/useTheme.ts) syncing `light` / `dark` / `system` with `localStorage` and `<meta name="theme-color">`.
+- **Pure Domain Logic (`src/lib/domain/`):** Pricing (`bookingPricing.ts`), conflict checks (`bookingAvailability.ts`), active-booking reconciliation (`assetReconciliation.ts`), agenda builders (`agenda.ts`), and CSV export (`analyticsExport.ts`).
 - **Types & Validation:**
-  - Domain models in [src/types/index.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/types/index.ts) and backend API DTOs + `getErrorMessage` in [src/types/api.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/types/api.ts).
-- **Local Services & Tests:** Repository interfaces (`src/repositories/`), domain services (`src/services/`), and Vitest unit tests (`AssetRepository.test.ts`, `BookingService.test.ts`, `utils.test.ts`).
+  - Domain models + Zod schemas in [src/types/index.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/types/index.ts) and backend API DTOs + `getErrorMessage` in [src/types/api.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/types/api.ts).
 
 ### 6.2 Backend API (`backend/src/`)
-Express REST API mounted behind Supabase JWT auth (`requireAuth` middleware):
+Express 5 REST API mounted behind Supabase JWT auth (`requireAuth` middleware) with layered controllers (`backend/src/controllers/`), domain services (`backend/src/services/`), centralized error handling (`error.middleware.ts`), and input/UUID validation (`utils/validation.ts`):
 - `/api/auth` (`me`, `profile`)
 - `/api/assets` (CRUD)
 - `/api/categories` (CRUD)
@@ -140,8 +140,8 @@ Express REST API mounted behind Supabase JWT auth (`requireAuth` middleware):
 
 | Check | Command | Standard |
 | :--- | :--- | :--- |
-| Type Checking | `npm run typecheck` | Zero TypeScript errors (`tsc --noEmit`) |
-| Linting | `npm run lint` | Zero ESLint errors & warnings (`eslint src/`) |
-| Formatting | `npm run format` | Prettier + `prettier-plugin-tailwindcss` class sorting |
-| Unit Tests | `npm test` | Vitest suite (`58` passing tests across 3 test files) |
+| Type Checking | `npm run typecheck:all` | Zero TypeScript errors (`tsc --noEmit` on frontend & backend) |
+| Linting | `npm run lint:all` | Zero ESLint errors & warnings (`eslint src/ backend/src/`) |
+| Formatting | `npm run format:check` | Prettier + `prettier-plugin-tailwindcss` class sorting |
+| Unit Tests | `npm test` | Vitest suite (`50` passing tests across 4 test files) |
 | Production Build | `npm run build` | Typecheck + Vite bundle + PWA Workbox service worker |

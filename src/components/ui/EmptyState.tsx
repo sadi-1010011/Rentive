@@ -2,7 +2,6 @@
  * EmptyState — displayed when a list or page has no data.
  */
 
-import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from './Button';

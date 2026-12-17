@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import {
+  mapApiAsset,
+  mapApiBooking,
+  mapApiCategory,
+  mapApiCustomer,
+  mapApiMaintenanceLog,
+  mapApiNotification,
+} from '@/api/mappers';
+
+describe('API DTO mappers', () => {
+  it('maps ApiAsset to Asset', () => {
+    const mapped = mapApiAsset({
+      id: 'a1',
+      name: 'FX3',
+      category_id: 'c1',
+      categories: { name: 'Cinema' },
+      sku: 'CAM-FX3',
+      image_url: 'https://example.com/fx3.jpg',
+      daily_rate: 2500,
+      replacement_value: 50000,
+      health_score: 98,
+      status: 'Available',
+    });
+
+    expect(mapped).toEqual({
+      id: 'a1',
+      name: 'FX3',
+      category: 'Cinema',
+      categoryId: 'c1',
+      sku: 'CAM-FX3',
+      image: 'https://example.com/fx3.jpg',
+      rate: 2500,
+      replacementValue: 50000,
+      healthScore: 98,
+      status: 'Available',
+      utilization: 0,
+    });
+  });
+
+  it('maps ApiCategory and ApiCustomer with defaults', () => {
+    expect(
+      mapApiCategory({ id: 'c1', name: 'Audio', image_url: null, assets: [{ count: 4 }] }),
+    ).toEqual({
+      id: 'c1',
+      title: 'Audio',
+      description: '',
+      image: '',
+      itemCount: 4,
+    });
+
+    expect(mapApiCustomer({ id: 'cust1', name: 'Sam', email: 'sam@test.com' })).toEqual({
+      id: 'cust1',
+      name: 'Sam',
+      email: 'sam@test.com',
+      phone: '',
+      avatar: '',
+      tier: 'Standard',
+      dob: undefined,
+    });
+  });
+
+  it('maps ApiBooking with multi-asset label and extracted cancellation reason', () => {
+    const mapped = mapApiBooking({
+      id: 'b1',
+      customer_id: 'cust1',
+      customers: { name: 'Alex', email: 'alex@test.com', phone: '99999' },
+      booking_assets: [
+        { asset_id: 'a1', assets: { id: 'a1', name: 'Sony A7', daily_rate: 1000 } },
+        { asset_id: 'a2', assets: { id: 'a2', name: '24-70mm', daily_rate: 500 } },
+      ],
+      start_date: '2026-12-18T12:00:00.000Z',
+      end_date: '2026-12-20T12:00:00.000Z',
+      status: 'Cancelled',
+      notes: 'Fragile\nCancellation Reason: Client rescheduled',
+      total_amount: 4500,
+    });
+
+    expect(mapped.assetName).toBe('Sony A7 +1 more');
+    expect(mapped.assetId).toBe('a1');
+    expect(mapped.details).toBe('Fragile');
+    expect(mapped.cancellationReason).toBe('Client rescheduled');
+    expect(mapped.rentedAssets).toHaveLength(2);
+  });
+
+  it('maps ApiMaintenanceLog preserving rawDate for date comparisons', () => {
+    const mapped = mapApiMaintenanceLog({
+      id: 'm1',
+      asset_id: 'a1',
+      description: 'Sensor Cleaning',
+      date: '2026-12-28',
+      status: 'Pending',
+      technician: 'Sam',
+      cost: 400,
+    });
+
+    expect(mapped.rawDate).toBe('2026-12-28');
+    expect(mapped.date).toContain('Dec');
+    expect(mapped.title).toBe('Sensor Cleaning');
+  });
+
+  it('maps ApiNotification', () => {
+    const mapped = mapApiNotification({
+      id: 'n1',
+      title: 'New Booking',
+      message: 'Created',
+      type: 'success',
+      created_at: new Date().toISOString(),
+      is_read: false,
+      link: '/bookings',
+    });
+
+    expect(mapped.isRead).toBe(false);
+    expect(mapped.link).toBe('/bookings');
+    expect(mapped.time).toBeTruthy();
+  });
+});

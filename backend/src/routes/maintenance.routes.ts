@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { getMaintenanceLogs, createMaintenanceLog, updateMaintenanceLog, deleteMaintenanceLog } from '../controllers/maintenance.controller';
+import {
+  getMaintenanceLogs,
+  createMaintenanceLog,
+  updateMaintenanceLog,
+  deleteMaintenanceLog,
+} from '../controllers/maintenance.controller';
 
 const router = Router();
 

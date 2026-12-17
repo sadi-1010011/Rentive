@@ -1,0 +1,105 @@
+import { CheckCircle2, FileText, MessageCircle } from 'lucide-react';
+import { Button } from '@/components/ui';
+import type { Customer } from '@/types';
+
+interface BookingSuccessViewProps {
+  customer: Customer | null;
+  bookingIds: string[];
+  payingNow: number;
+  balanceDue: number;
+  currencySymbol: string;
+  onViewDetails: (bookingId?: string) => void;
+  onBackToBookings: () => void;
+}
+
+const formatMoney = (value: number) =>
+  value.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+export function BookingSuccessView({
+  customer,
+  bookingIds,
+  payingNow,
+  balanceDue,
+  currencySymbol,
+  onViewDetails,
+  onBackToBookings,
+}: BookingSuccessViewProps) {
+  return (
+    <div className="animate-slideUp mx-auto flex max-w-xl flex-col items-center pt-4 pb-8 text-center md:pt-8 md:pb-6">
+      <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 shadow-sm md:mb-6 md:h-24 md:w-24 dark:border-emerald-800/50 dark:bg-emerald-950/50">
+        <CheckCircle2 className="h-10 w-10 text-emerald-600 md:h-12 md:w-12 dark:text-emerald-400" />
+      </div>
+      <h2 className="text-ink mb-1.5 text-2xl font-bold tracking-tight md:mb-2 md:text-3xl">
+        Booking Confirmed!
+      </h2>
+      <p className="text-ink-subtle mb-5 text-sm md:mb-8 md:text-base">
+        Your booking for {customer?.name} has been successfully created.
+      </p>
+
+      <div className="bg-surface border-edge-strong mb-5 w-full space-y-3 rounded-2xl border p-4 text-left shadow-sm md:mb-8 md:space-y-4 md:p-6">
+        <h3 className="text-ink-subtle border-edge border-b pb-2 text-xs font-bold tracking-widest uppercase md:text-sm">
+          Transaction Details
+        </h3>
+        <div className="space-y-2.5 tabular-nums md:space-y-3">
+          {bookingIds.map((id) => (
+            <div key={id} className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-ink text-sm font-semibold">Booking ID</span>
+              <span className="text-brand bg-brand-tint border-brand/20 rounded border px-2 py-0.5 font-mono text-xs break-all sm:text-sm">
+                {id}
+              </span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-ink text-sm font-semibold">Amount Paid Upfront</span>
+            <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+              {currencySymbol}
+              {formatMoney(payingNow)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between pt-1">
+            <span className="text-ink text-sm font-semibold">Total Balance Due</span>
+            <span className="text-danger text-sm font-bold">
+              {currencySymbol}
+              {formatMoney(balanceDue)}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-md space-y-2.5 md:space-y-3">
+        <a
+          href={`https://wa.me/${customer?.phone ? customer.phone.replace(/\D/g, '') : ''}?text=${encodeURIComponent(`Hi ${customer?.name}, your booking is confirmed! ID: ${bookingIds[0]}. Total Balance Due: ${currencySymbol}${balanceDue.toFixed(2)}`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#128C7E] md:h-13"
+        >
+          <MessageCircle className="h-5 w-5" /> Send WhatsApp Confirmation
+        </a>
+
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          icon={<FileText className="h-5 w-5" />}
+          onClick={() => onViewDetails(bookingIds[0])}
+          className="h-12 w-full md:h-13"
+        >
+          View Booking Details
+        </Button>
+
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          onClick={onBackToBookings}
+          className="h-12 w-full md:h-13"
+        >
+          Back to Bookings
+        </Button>
+      </div>
+    </div>
+  );
+}

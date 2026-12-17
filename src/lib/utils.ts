@@ -47,13 +47,6 @@ export function formatDate(date: Date | string): string {
 }
 
 /**
- * Format a Date to ISO date string (YYYY-MM-DD).
- */
-export function toISODateString(date: Date): string {
-  return date.toISOString().split('T')[0];
-}
-
-/**
  * Calculate the number of days between two date strings.
  */
 export function calculateDaysBetween(startDate: string, endDate: string): number {
@@ -72,20 +65,6 @@ export function generateId(prefix: string = ''): string {
   const num = Math.floor(1000 + Math.random() * 9000);
   const ts = Date.now().toString(36).slice(-4);
   return prefix ? `${prefix}-${num}${ts}` : `${num}${ts}`;
-}
-
-/**
- * Debounce a function call.
- */
-export function debounce<T extends (...args: Parameters<T>) => void>(
-  fn: T,
-  delay: number,
-): (...args: Parameters<T>) => void {
-  let timer: ReturnType<typeof setTimeout>;
-  return (...args: Parameters<T>) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), delay);
-  };
 }
 
 /**
@@ -174,7 +153,10 @@ export function isBookingUpcoming(
   if (status === 'Ready for Pickup' || status === 'Overdue Payment' || status === 'Upcoming') {
     return true;
   }
-  if ((status === 'Active' || status === 'Out for Delivery') && isBookingFuture(rawStartDate, referenceDate)) {
+  if (
+    (status === 'Active' || status === 'Out for Delivery') &&
+    isBookingFuture(rawStartDate, referenceDate)
+  ) {
     return true;
   }
   return false;

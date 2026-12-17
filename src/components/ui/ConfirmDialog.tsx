@@ -1,8 +1,7 @@
 /**
- * ConfirmDialog — "Are you sure?" dialog for destructive actions.
+ * ConfirmDialog — "Are you sure?" dialog for destructive or confirmed actions.
  */
 
-import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Modal } from './Modal';
 import { Button } from './Button';
@@ -30,11 +29,19 @@ export function ConfirmDialog({
   variant = 'danger',
   loading = false,
 }: ConfirmDialogProps) {
+  const isDanger = variant === 'danger';
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="sm" showCloseButton={false}>
+    <Modal isOpen={isOpen} onClose={onClose} size="sm" showCloseButton={false} ariaLabel={title}>
       <div className="space-y-4 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#ffdad6] dark:bg-red-950/60">
-          <AlertTriangle className="text-danger h-6 w-6 dark:text-red-400" />
+        <div
+          className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
+            isDanger ? 'bg-[#ffdad6] dark:bg-red-950/60' : 'bg-brand-tint'
+          }`}
+        >
+          <AlertTriangle
+            className={`h-6 w-6 ${isDanger ? 'text-danger dark:text-red-400' : 'text-brand'}`}
+          />
         </div>
         <div>
           <h3 className="text-ink mb-1 text-lg font-bold">{title}</h3>

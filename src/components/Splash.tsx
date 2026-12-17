@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { KeyRound } from 'lucide-react';
 import { EASE_OUT_EXPO } from '@/lib/motion';
@@ -16,15 +16,18 @@ export default function Splash({ onComplete }: SplashProps) {
   const [fadeOut, setFadeOut] = useState(false);
 
   useEffect(() => {
+    let completeTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       setFadeOut(true);
-      const completeTimer = setTimeout(() => {
+      completeTimer = setTimeout(() => {
         onComplete();
       }, 450);
-      return () => clearTimeout(completeTimer);
     }, 1800);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (completeTimer) clearTimeout(completeTimer);
+    };
   }, [onComplete]);
 
   return (

@@ -1,23 +1,7 @@
 import { create } from 'zustand';
+import type { UserProfile } from '@/types';
 
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  businessName: string;
-  avatar: string;
-  hasCompletedOnboarding: boolean;
-  businessType?: string;
-  currency?: string;
-  timezone?: string;
-  phone?: string;
-  notifications?: {
-    smsAlerts: boolean;
-    emailAlerts: boolean;
-    lowInventory: boolean;
-    weeklyReports: boolean;
-  };
-}
+export type User = UserProfile;
 
 interface AppState {
   user: User | null;

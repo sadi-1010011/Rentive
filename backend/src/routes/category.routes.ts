@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { requireAuth } from '../middlewares/auth.middleware';
 import {
   getCategories,
   createCategory,
@@ -8,8 +7,6 @@ import {
 } from '../controllers/category.controller';
 
 const router = Router();
-
-router.use(requireAuth);
 
 router.get('/', getCategories);
 router.post('/', createCategory);

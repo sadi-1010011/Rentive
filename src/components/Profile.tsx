@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod/v4';
 import { User, BellRing, ShieldCheck, KeyRound, LogOut, Palette } from 'lucide-react';
 import {
   PageHeader,
@@ -14,89 +17,109 @@ import {
   CardContent,
   ThemeSwitcher,
 } from '@/components/ui';
+import { profileApi } from '@/api';
+import { CURRENCY_OPTIONS, DEFAULT_USER_NOTIFICATION_PREFS, TIMEZONE_OPTIONS } from '@/constants';
 import { toast } from '@/hooks/useToast';
-import { useAppStore } from '../store/useAppStore';
-import { supabase } from '../lib/supabase';
-import api from '../lib/api';
-import { getErrorMessage } from '../types/api';
+import { supabase } from '@/lib/supabase';
+import { useAppStore } from '@/store/useAppStore';
+import { profileSchema } from '@/types';
+import { getErrorMessage } from '@/types/api';
 
 interface ProfileProps {
   onLogout?: () => void;
 }
 
+const profileFormSchema = profileSchema.extend({
+  avatarUrl: z.string().optional(),
+});
+
+type ProfileFormValues = z.infer<typeof profileFormSchema>;
+
 export default function Profile({ onLogout }: ProfileProps) {
   const { user, updateUser } = useAppStore();
 
-  const [name, setName] = useState(user?.name || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [company, setCompany] = useState(user?.businessName || '');
-  const [currency, setCurrency] = useState(user?.currency || 'INR');
-  const [timezone, setTimezone] = useState(user?.timezone || 'IST');
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatar || '');
   const [notifications, setNotifications] = useState(
-    user?.notifications || {
-      smsAlerts: true,
-      emailAlerts: true,
-      lowInventory: true,
-      weeklyReports: false,
-    },
+    user?.notifications || { ...DEFAULT_USER_NOTIFICATION_PREFS },
   );
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
+  const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  React.useEffect(() => {
-    if (user) {
-      setName(user.name || '');
-      setEmail(user.email || '');
-      setPhone(user.phone || '');
-      setCompany(user.businessName || '');
-      setCurrency(user.currency || 'INR');
-      setTimezone(user.timezone || 'IST');
-      setAvatarUrl(user.avatar || '');
-      if (user.notifications) setNotifications(user.notifications);
-    }
-  }, [user]);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors },
+  } = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: {
+      name: user?.name || '',
+      email: user?.email || '',
+      phone: user?.phone || '',
+      company: user?.businessName || '',
+      currency: user?.currency || 'INR',
+      timezone: user?.timezone || 'IST',
+      avatarUrl: user?.avatar || '',
+    },
+  });
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const watchedName = watch('name');
+  const watchedAvatar = watch('avatarUrl');
+
+  useEffect(() => {
+    if (user) {
+      reset({
+        name: user.name || '',
+        email: user.email || '',
+        phone: user.phone || '',
+        company: user.businessName || '',
+        currency: user.currency || 'INR',
+        timezone: user.timezone || 'IST',
+        avatarUrl: user.avatar || '',
+      });
+      if (user.notifications) {
+        setNotifications(user.notifications);
+      }
+    }
+  }, [user, reset]);
+
+  const onSubmit = async (values: ProfileFormValues) => {
     if (!user?.id) return;
-    setStatus('loading');
+    setIsSaving(true);
     setErrorMessage('');
 
     try {
-      await api.put('/auth/profile', {
-        name,
-        email,
-        phone,
-        company,
-        currency,
-        timezone,
+      await profileApi.updateProfile({
+        name: values.name,
+        email: values.email,
+        phone: values.phone || '',
+        company: values.company || '',
+        currency: values.currency,
+        timezone: values.timezone,
+        avatarUrl: values.avatarUrl || '',
         notifications,
-        avatarUrl,
       });
 
       await supabase.auth.refreshSession();
 
       updateUser({
-        name,
-        email,
-        phone,
-        businessName: company,
-        currency,
-        timezone,
+        name: values.name,
+        email: values.email,
+        phone: values.phone || '',
+        businessName: values.company || '',
+        currency: values.currency,
+        timezone: values.timezone,
         notifications,
-        avatar: avatarUrl.trim() || '',
+        avatar: values.avatarUrl?.trim() || '',
       });
 
-      setStatus('success');
       toast.success('Profile preferences saved successfully!');
-      setTimeout(() => setStatus('idle'), 3000);
     } catch (error: unknown) {
-      setStatus('error');
       const msg = getErrorMessage(error, 'An unexpected error occurred while saving.');
       setErrorMessage(msg);
       toast.error(msg);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -107,30 +130,30 @@ export default function Profile({ onLogout }: ProfileProps) {
         subtitle="Configure your merchant profile and core business settings"
       />
 
-      <form onSubmit={handleSave} className="space-y-4 md:space-y-6">
-        {/* Profile Card Summary */}
-        <section className="bg-surface border-edge flex flex-col items-center gap-4 rounded-2xl border p-4 shadow-sm sm:flex-row md:gap-6 md:p-6">
-          <div className="bg-surface-subtle text-ink border-brand-tint dark:border-brand-accent/30 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 text-2xl font-bold shadow-sm md:h-20 md:w-20">
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
-            ) : (
-              <User className="text-ink-faint h-8 w-8 md:h-10 md:w-10" />
-            )}
-          </div>
-          <div className="min-w-0 space-y-1 text-center sm:text-left">
-            <h2 className="text-ink truncate text-lg font-bold md:text-xl">{name}</h2>
-            <p className="text-brand flex items-center justify-center gap-1 text-sm font-semibold sm:justify-start">
-              <ShieldCheck className="h-4 w-4 shrink-0" /> Operations Director (
-              {name.split(' ')[0]})
-            </p>
-            <p className="text-ink-muted text-xs">
-              Merchant Account ID:{' '}
-              {user?.id ? `RNT-${user.id.substring(0, 6).toUpperCase()}` : 'RNT-902-11A'}
-            </p>
-          </div>
-        </section>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 md:space-y-6">
+        <Card>
+          <CardContent className="flex flex-col items-center gap-4 p-4 sm:flex-row md:gap-6 md:p-6">
+            <div className="bg-surface-subtle text-ink border-brand-tint dark:border-brand-accent/30 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 text-2xl font-bold shadow-sm md:h-20 md:w-20">
+              {watchedAvatar ? (
+                <img src={watchedAvatar} alt="Avatar" className="h-full w-full object-cover" />
+              ) : (
+                <User className="text-ink-faint h-8 w-8 md:h-10 md:w-10" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1 text-center sm:text-left">
+              <h2 className="text-ink truncate text-lg font-bold md:text-xl">{watchedName}</h2>
+              <p className="text-brand flex items-center justify-center gap-1 text-sm font-semibold sm:justify-start">
+                <ShieldCheck className="h-4 w-4 shrink-0" /> Operations Director (
+                {(watchedName || 'User').split(' ')[0]})
+              </p>
+              <p className="text-ink-muted text-xs">
+                Merchant Account ID:{' '}
+                {user?.id ? `RNT-${user.id.substring(0, 6).toUpperCase()}` : 'RNT-902-11A'}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
 
-        {/* Appearance / Theme Mode */}
         <Card>
           <CardContent className="space-y-4 p-4 md:p-5">
             <div className="border-edge flex items-center gap-2 border-b pb-2">
@@ -151,45 +174,43 @@ export default function Profile({ onLogout }: ProfileProps) {
           </CardContent>
         </Card>
 
-        {/* Basic Details Form */}
         <Card>
           <CardContent className="space-y-4 p-4 md:p-5">
             <h3 className="text-ink-muted border-edge border-b pb-2 text-xs font-bold tracking-widest uppercase">
               Store Operator Information
             </h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Input label="Full Name" value={name} onChange={(e) => setName(e.target.value)} />
+              <Input label="Full Name" registration={register('name')} error={errors.name} />
               <Input
                 label="Email Address"
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                registration={register('email')}
+                error={errors.email}
                 disabled
               />
               <Input
                 label="Phone Number"
                 type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                registration={register('phone')}
+                error={errors.phone}
               />
               <Input
                 label="Company Name"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
+                registration={register('company')}
+                error={errors.company}
               />
               <Input
                 label="Avatar URL (Optional)"
                 type="url"
-                value={avatarUrl}
-                onChange={(e) => setAvatarUrl(e.target.value)}
                 placeholder="https://..."
                 className="md:col-span-2"
+                registration={register('avatarUrl')}
+                error={errors.avatarUrl}
               />
             </div>
           </CardContent>
         </Card>
 
-        {/* Global Hub Preferences */}
         <Card>
           <CardContent className="space-y-4 p-4 md:p-5">
             <h3 className="text-ink-muted border-edge border-b pb-2 text-xs font-bold tracking-widest uppercase">
@@ -198,103 +219,87 @@ export default function Profile({ onLogout }: ProfileProps) {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <SelectInput
                 label="Currency Module"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                options={[
-                  { value: 'INR', label: 'INR (₹) - Indian Rupee' },
-                  { value: 'EUR', label: 'EUR (€) - Euro' },
-                  { value: 'GBP', label: 'GBP (£) - British Pound' },
-                  { value: 'USD', label: 'USD ($) - US Dollar' },
-                ]}
+                options={CURRENCY_OPTIONS}
+                registration={register('currency')}
+                error={errors.currency}
               />
               <SelectInput
                 label="Timezone Location"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                options={[
-                  { value: 'IST', label: 'IST - Kolkata (UTC +5:30)' },
-                  { value: 'GMT', label: 'GMT - London (UTC +0)' },
-                  { value: 'GST', label: 'GST - Dubai (UTC +4)' },
-                  { value: 'SGT', label: 'SGT - Singapore (UTC +8)' },
-                  { value: 'EST', label: 'EST - New York (UTC -5)' },
-                  { value: 'PST', label: 'PST - Los Angeles (UTC -8)' },
-                ]}
+                options={TIMEZONE_OPTIONS}
+                registration={register('timezone')}
+                error={errors.timezone}
               />
             </div>
           </CardContent>
         </Card>
 
-        {/* Notification Defaults toggles */}
-        <section className="bg-surface border-edge space-y-3 rounded-2xl border p-4 shadow-sm md:space-y-4 md:p-5">
-          <div className="border-edge flex items-center gap-2 border-b pb-2">
-            <BellRing className="text-brand h-5 w-5" />
-            <h3 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
-              Dispatch Notification Alerts
-            </h3>
-          </div>
-          <div className="space-y-2 md:space-y-3">
-            {[
-              {
-                key: 'smsAlerts' as const,
-                title: 'SMS Handover Reminders',
-                desc: 'Notify renters automatically 2 hours prior to checkout',
-                checked: notifications.smsAlerts,
-              },
-              {
-                key: 'emailAlerts' as const,
-                title: 'Daily Activity Digest',
-                desc: 'Receive comprehensive morning agendas via email',
-                checked: notifications.emailAlerts,
-              },
-              {
-                key: 'lowInventory' as const,
-                title: 'Low Inventory / Overdue Warnings',
-                desc: 'Warning alerts when stock utilization rises past 90%',
-                checked: notifications.lowInventory,
-              },
-              {
-                key: 'weeklyReports' as const,
-                title: 'Weekly Summary Reports',
-                desc: 'Receive weekly revenue and fleet utilization summaries',
-                checked: notifications.weeklyReports,
-              },
-            ].map((item) => (
-              <div
-                key={item.key}
-                onClick={() =>
-                  setNotifications((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
-                }
-                className="hover:bg-surface-alt dark:hover:bg-surface-muted flex cursor-pointer items-center justify-between gap-4 rounded-xl p-2.5 transition-colors md:p-3"
-              >
-                <div>
-                  <span className="text-ink block text-sm font-semibold">{item.title}</span>
-                  <span className="text-ink-muted text-xs">{item.desc}</span>
-                </div>
+        <Card>
+          <CardContent className="space-y-3 p-4 md:space-y-4 md:p-5">
+            <div className="border-edge flex items-center gap-2 border-b pb-2">
+              <BellRing className="text-brand h-5 w-5" />
+              <h3 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
+                Dispatch Notification Alerts
+              </h3>
+            </div>
+            <div className="space-y-2 md:space-y-3">
+              {[
+                {
+                  key: 'smsAlerts' as const,
+                  title: 'SMS Handover Reminders',
+                  desc: 'Notify renters automatically 2 hours prior to checkout',
+                  checked: notifications.smsAlerts,
+                },
+                {
+                  key: 'emailAlerts' as const,
+                  title: 'Daily Activity Digest',
+                  desc: 'Receive comprehensive morning agendas via email',
+                  checked: notifications.emailAlerts,
+                },
+                {
+                  key: 'lowInventory' as const,
+                  title: 'Low Inventory / Overdue Warnings',
+                  desc: 'Warning alerts when stock utilization rises past 90%',
+                  checked: notifications.lowInventory,
+                },
+                {
+                  key: 'weeklyReports' as const,
+                  title: 'Weekly Summary Reports',
+                  desc: 'Receive weekly revenue and fleet utilization summaries',
+                  checked: notifications.weeklyReports,
+                },
+              ].map((item) => (
                 <button
+                  key={item.key}
                   type="button"
                   role="switch"
                   aria-checked={item.checked}
-                  aria-label={item.title}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setNotifications((prev) => ({ ...prev, [item.key]: !prev[item.key] }));
-                  }}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-                    item.checked ? 'bg-brand' : 'bg-edge-strong'
-                  }`}
+                  onClick={() =>
+                    setNotifications((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                  }
+                  className="hover:bg-surface-alt dark:hover:bg-surface-muted flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl p-2.5 text-left transition-colors md:p-3"
                 >
+                  <div>
+                    <span className="text-ink block text-sm font-semibold">{item.title}</span>
+                    <span className="text-ink-muted text-xs">{item.desc}</span>
+                  </div>
                   <span
-                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                      item.checked ? 'translate-x-5' : 'translate-x-0'
+                    aria-hidden="true"
+                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${
+                      item.checked ? 'bg-brand' : 'bg-edge-strong'
                     }`}
-                  />
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                        item.checked ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </span>
                 </button>
-              </div>
-            ))}
-          </div>
-        </section>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
 
-        {/* Actions bar */}
         <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
           <Button
             type="button"
@@ -309,7 +314,7 @@ export default function Profile({ onLogout }: ProfileProps) {
             type="submit"
             variant="primary"
             size="lg"
-            loading={status === 'loading'}
+            loading={isSaving}
             icon={<KeyRound className="h-4 w-4" />}
             className="w-full min-w-52 sm:w-auto"
           >
@@ -317,8 +322,11 @@ export default function Profile({ onLogout }: ProfileProps) {
           </Button>
         </div>
 
-        {status === 'error' && (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-center text-sm font-bold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-center text-sm font-bold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          >
             {errorMessage}
           </div>
         )}

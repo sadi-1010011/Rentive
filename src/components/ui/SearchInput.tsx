@@ -12,6 +12,7 @@ interface SearchInputProps {
   placeholder?: string;
   debounceMs?: number;
   className?: string;
+  ariaLabel?: string;
 }
 
 export function SearchInput({
@@ -20,11 +21,11 @@ export function SearchInput({
   placeholder = 'Search...',
   debounceMs = 300,
   className,
+  ariaLabel,
 }: SearchInputProps) {
   const [localValue, setLocalValue] = useState(externalValue || '');
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Sync external value
   useEffect(() => {
     if (externalValue !== undefined) {
       setLocalValue(externalValue);
@@ -42,6 +43,7 @@ export function SearchInput({
   };
 
   const handleClear = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setLocalValue('');
     onSearch('');
   };
@@ -54,12 +56,13 @@ export function SearchInput({
 
   return (
     <div className={cn('relative', className)}>
-      <Search className="text-ink-muted absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+      <Search className="text-ink-muted pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
       <input
         type="text"
         value={localValue}
         onChange={handleChange}
         placeholder={placeholder}
+        aria-label={ariaLabel || placeholder}
         className={cn(
           'bg-surface border-edge text-ink placeholder-ink-faint w-full rounded-xl border py-2.5 pr-9 pl-10 text-sm',
           'focus:ring-brand-accent/30 focus:border-brand-accent shadow-xs transition-colors focus:ring-2 focus:outline-none',
@@ -67,6 +70,7 @@ export function SearchInput({
       />
       {localValue && (
         <button
+          type="button"
           onClick={handleClear}
           className="hover:bg-surface-subtle text-ink-muted absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-md p-0.5"
           aria-label="Clear search"

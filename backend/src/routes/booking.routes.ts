@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { getBookings, getBookingById, createBooking, updateBooking, deleteBooking } from '../controllers/booking.controller';
+import {
+  getBookings,
+  getBookingById,
+  createBooking,
+  updateBooking,
+  deleteBooking,
+} from '../controllers/booking.controller';
 
 const router = Router();
 

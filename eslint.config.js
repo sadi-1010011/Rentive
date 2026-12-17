@@ -20,6 +20,6 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['dist/', 'node_modules/', '*.config.*'],
+    ignores: ['dist/', 'backend/dist/', 'node_modules/', 'backend/node_modules/', '*.config.*'],
   }
 );

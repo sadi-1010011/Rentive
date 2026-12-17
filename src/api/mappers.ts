@@ -1,0 +1,134 @@
+import type { Asset, Booking, Category, Customer, MaintenanceLog, NotificationType } from '@/types';
+import type {
+  ApiAsset,
+  ApiBooking,
+  ApiBookingAsset,
+  ApiCategory,
+  ApiCustomer,
+  ApiMaintenanceLog,
+  ApiNotification,
+} from '@/types/api';
+import { extractCancellationReason, formatDate, formatRelativeTime } from '@/lib/utils';
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: NotificationType;
+  time: string;
+  timeFull: string;
+  isRead: boolean;
+  link?: string;
+}
+
+export function mapApiAsset(a: ApiAsset): Asset {
+  return {
+    id: a.id,
+    name: a.name,
+    category: a.categories?.name || 'Uncategorized',
+    categoryId: a.category_id,
+    sku: a.sku,
+    image: a.image_url,
+    rate: a.daily_rate,
+    replacementValue: a.replacement_value,
+    healthScore: a.health_score,
+    status: a.status,
+    utilization: 0,
+  };
+}
+
+export function mapApiCategory(c: ApiCategory): Category {
+  return {
+    id: c.id,
+    title: c.name,
+    description: '',
+    image: c.image_url || '',
+    itemCount: c.assets ? c.assets[0]?.count || 0 : 0,
+  };
+}
+
+export function mapApiCustomer(c: ApiCustomer): Customer {
+  return {
+    id: c.id,
+    name: c.name,
+    email: c.email || '',
+    phone: c.phone || '',
+    avatar: c.avatar_url || '',
+    tier: c.tier || 'Standard',
+    dob: c.dob,
+  };
+}
+
+export function mapApiBooking(b: ApiBooking): Booking {
+  const { cleanNotes, reason } = extractCancellationReason(b.notes);
+  const bookedItems = b.booking_assets || [];
+  const firstAsset = bookedItems[0]?.assets;
+  const firstAssetName = firstAsset?.name;
+  const formattedAssetName = firstAssetName
+    ? bookedItems.length > 1
+      ? `${firstAssetName} +${bookedItems.length - 1} more`
+      : firstAssetName
+    : 'Multiple Items';
+
+  return {
+    id: b.id,
+    customerId: b.customer_id,
+    customerName: b.customers?.name || 'Unknown',
+    customerEmail: b.customers?.email || '',
+    customerPhone: b.customers?.phone || '',
+    customerAvatar: b.customers?.avatar_url || '',
+    customerTier: b.customers?.tier || 'Standard',
+    assetName: formattedAssetName,
+    assetId: firstAsset?.id || bookedItems[0]?.asset_id || b.asset_id,
+    rawStartDate: b.start_date,
+    rawEndDate: b.end_date,
+    createdAt: b.created_at || b.start_date,
+    startDate: formatDate(b.start_date),
+    endDate: formatDate(b.end_date),
+    status: b.status,
+    details: cleanNotes,
+    total: b.total_amount || 0,
+    subtotal: b.subtotal || 0,
+    discount: b.discount || 0,
+    advancePaid: b.advance_paid || 0,
+    securityDeposit: b.security_deposit || 0,
+    paymentMethod: b.payment_method || null,
+    discountType: b.discount_type || null,
+    discountValue: b.discount_value || null,
+    deliveryType: b.delivery_type || 'Pickup',
+    insuranceType: b.insurance_type || 'None',
+    rentedAssets: bookedItems.map((ba: ApiBookingAsset) => ({
+      id: ba.assets?.id || ba.asset_id,
+      name: ba.assets?.name || 'Asset',
+      rate: ba.assets?.daily_rate || 0,
+    })),
+    cancellationReason: b.cancellation_reason || reason,
+  };
+}
+
+export function mapApiMaintenanceLog(log: ApiMaintenanceLog): MaintenanceLog {
+  return {
+    id: log.id,
+    title: log.description || 'Maintenance Task',
+    date: formatDate(log.date),
+    rawDate: log.date,
+    status: log.status,
+    technician: log.technician || 'Unassigned',
+    cost: log.cost || 0,
+    description: log.description || '',
+    assetId: log.asset_id,
+  };
+}
+
+export function mapApiNotification(n: ApiNotification): NotificationItem {
+  return {
+    id: n.id,
+    title: n.title,
+    message: n.message,
+    type: n.type,
+    time: formatRelativeTime(n.created_at),
+    timeFull: new Date(n.created_at).toLocaleString(),
+    isRead: n.is_read,
+    link: n.link,
+  };
+}

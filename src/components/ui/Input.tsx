@@ -3,7 +3,7 @@
  * Supports text, email, tel, number, password, date, select, and textarea.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 import type { UseFormRegisterReturn, FieldError } from 'react-hook-form';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +24,7 @@ interface InputProps {
   max?: string | number;
   step?: string | number;
   icon?: React.ReactNode;
+  rightAdornment?: React.ReactNode;
 }
 
 export function Input({
@@ -43,8 +44,10 @@ export function Input({
   max,
   step,
   icon,
+  rightAdornment,
 }: InputProps) {
-  const inputId = `input-${label.toLowerCase().replace(/\s+/g, '-')}`;
+  const inputId = useId();
+  const errorId = `${inputId}-error`;
 
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -79,20 +82,24 @@ export function Input({
           step={step}
           aria-required={required}
           aria-invalid={!!error}
-          aria-describedby={error ? `${inputId}-error` : undefined}
+          aria-describedby={error ? errorId : undefined}
           className={cn(
             'bg-surface-field text-ink placeholder-ink-faint w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
             'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
             Boolean(icon) && 'pl-11',
+            Boolean(rightAdornment) && 'pr-11',
             error ? 'border-danger' : 'border-edge',
             disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
             inputClassName,
           )}
           {...registration}
         />
+        {rightAdornment && (
+          <div className="absolute inset-y-0 right-0 flex items-center pr-3">{rightAdornment}</div>
+        )}
       </div>
       {error && (
-        <p id={`${inputId}-error`} className="text-danger mt-1 text-xs" role="alert">
+        <p id={errorId} className="text-danger mt-1 text-xs" role="alert">
           {error.message}
         </p>
       )}
@@ -105,7 +112,7 @@ interface SelectInputProps {
   name?: string;
   value?: string;
   onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
-  options: Array<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string }>;
   error?: FieldError;
   required?: boolean;
   registration?: UseFormRegisterReturn;
@@ -127,7 +134,8 @@ export function SelectInput({
   disabled = false,
   placeholder,
 }: SelectInputProps) {
-  const inputId = `select-${label.toLowerCase().replace(/\s+/g, '-')}`;
+  const inputId = useId();
+  const errorId = `${inputId}-error`;
 
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -151,6 +159,7 @@ export function SelectInput({
         required={required}
         aria-required={required}
         aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
         className={cn(
           'bg-surface-field text-ink w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
           'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
@@ -171,7 +180,7 @@ export function SelectInput({
         ))}
       </select>
       {error && (
-        <p className="text-danger mt-1 text-xs" role="alert">
+        <p id={errorId} className="text-danger mt-1 text-xs" role="alert">
           {error.message}
         </p>
       )}
@@ -206,7 +215,8 @@ export function Textarea({
   rows = 3,
   disabled = false,
 }: TextareaProps) {
-  const inputId = `textarea-${label.toLowerCase().replace(/\s+/g, '-')}`;
+  const inputId = useId();
+  const errorId = `${inputId}-error`;
 
   return (
     <div className={cn('space-y-1.5', className)}>
@@ -232,6 +242,7 @@ export function Textarea({
         required={required}
         aria-required={required}
         aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
         className={cn(
           'bg-surface-field text-ink placeholder-ink-faint w-full resize-none rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
           'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
@@ -241,7 +252,7 @@ export function Textarea({
         {...registration}
       />
       {error && (
-        <p className="text-danger mt-1 text-xs" role="alert">
+        <p id={errorId} className="text-danger mt-1 text-xs" role="alert">
           {error.message}
         </p>
       )}

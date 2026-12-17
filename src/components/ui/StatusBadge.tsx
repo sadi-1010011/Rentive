@@ -3,7 +3,6 @@
  * Uses centralized status styles from constants.
  */
 
-import React from 'react';
 import { Badge } from './Badge';
 import {
   ASSET_STATUS_STYLES,

@@ -1,56 +1,50 @@
-import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
+import type { Response } from 'express';
+import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
+import { asyncHandler, HttpError } from '../utils/httpError';
+import { requireUuid } from '../utils/validation';
 
-export const getNotifications = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const getNotifications = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('notifications')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false });
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  res.json(data);
+});
 
-export const markAsRead = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const markAsRead = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const { id } = req.params;
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    
-    // If id is 'all', mark all as read
-    if (id === 'all') {
-      const { error } = await supabase
-        .from('notifications')
-        .update({ is_read: true })
-        .eq('tenant_id', tenantId)
-        .eq('is_read', false);
-      
-      if (error) throw error;
-      return res.json({ success: true });
-    }
-
-    // Mark specific notification as read
+  if (id === 'all') {
     const { error } = await supabase
       .from('notifications')
       .update({ is_read: true })
-      .eq('id', id)
-      .eq('tenant_id', tenantId);
+      .eq('tenant_id', tenantId)
+      .eq('is_read', false);
 
     if (error) throw error;
     res.json({ success: true });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+    return;
   }
-};
+
+  const notificationId = requireUuid(id, 'notification id');
+  const { data, error } = await supabase
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('id', notificationId)
+    .eq('tenant_id', tenantId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Notification not found');
+  res.json({ success: true });
+});

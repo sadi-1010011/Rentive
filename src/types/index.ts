@@ -25,9 +25,13 @@ export type DeliveryType = 'Delivery' | 'Pickup';
 
 export type InsuranceType = 'Premium' | 'Basic' | 'None';
 
+export type PaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Bank';
+
+export type DiscountType = 'Percentage' | 'Rupees';
+
 export type PaymentStatus = 'Paid' | 'Pending' | 'Overdue' | 'Refunded' | 'Partial';
 
-export type NotificationType = 'success' | 'error' | 'warning' | 'info';
+export type NotificationType = 'success' | 'error' | 'warning' | 'info' | 'alert';
 
 export type MaintenanceStatus = 'Completed' | 'Pending';
 
@@ -69,6 +73,7 @@ export interface Booking {
   endDate: string;
   rawStartDate?: string;
   rawEndDate?: string;
+  createdAt?: string;
   status: BookingStatus;
   details: string;
   total: number;
@@ -78,8 +83,8 @@ export interface Booking {
   discount?: number;
   advancePaid?: number;
   securityDeposit?: number;
-  paymentMethod?: 'Cash' | 'UPI' | 'Card' | 'Bank' | null;
-  discountType?: 'Percentage' | 'Rupees' | null;
+  paymentMethod?: PaymentMethod | null;
+  discountType?: DiscountType | null;
   discountValue?: number | null;
   rentedAssets?: { name: string; id?: string; rate: number }[];
   cancellationReason?: string;
@@ -89,6 +94,7 @@ export interface MaintenanceLog {
   id: string;
   title: string;
   date: string;
+  rawDate?: string;
   status: MaintenanceStatus;
   technician: string;
   cost: number;
@@ -127,20 +133,25 @@ export interface AppNotification {
   read: boolean;
 }
 
+export interface NotificationPreferences {
+  smsAlerts: boolean;
+  emailAlerts: boolean;
+  lowInventory: boolean;
+  weeklyReports: boolean;
+}
+
 export interface UserProfile {
+  id: string;
   name: string;
   email: string;
-  phone: string;
-  company: string;
-  avatar?: string;
-  currency: string;
-  timezone: string;
-  notifications: {
-    smsAlerts: boolean;
-    emailAlerts: boolean;
-    lowInventory: boolean;
-    weeklyReports: boolean;
-  };
+  businessName: string;
+  avatar: string;
+  hasCompletedOnboarding: boolean;
+  businessType?: string;
+  currency?: string;
+  timezone?: string;
+  phone?: string;
+  notifications?: NotificationPreferences;
 }
 
 // ─── Zod Schemas ────────────────────────────────────────────────────────────────
@@ -158,8 +169,8 @@ export type CreateAssetInput = z.infer<typeof assetSchema>;
 
 export const categorySchema = z.object({
   title: z.string().min(2, 'Title must be at least 2 characters'),
-  description: z.string().min(5, 'Description must be at least 5 characters'),
-  image: z.string().optional(),
+  description: z.string().optional(),
+  image: z.string().url('Must be a valid URL').or(z.literal('')).optional(),
 });
 
 export type CreateCategoryInput = z.infer<typeof categorySchema>;

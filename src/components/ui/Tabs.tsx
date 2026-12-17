@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { SPRING_SNAPPY } from '@/lib/motion';
@@ -29,13 +28,15 @@ export function Tabs<T extends string>({
   if (variant === 'underline') {
     return (
       <nav className={cn('border-edge border-b', className)}>
-        <ul className="no-scrollbar flex justify-between gap-1 overflow-x-auto px-1">
+        <ul role="tablist" className="no-scrollbar flex justify-between gap-1 overflow-x-auto px-1">
           {options.map((tab) => {
             const isActive = value === tab.value;
             return (
-              <li key={tab.value} className="relative">
+              <li key={tab.value} className="relative" role="presentation">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   onClick={() => onChange(tab.value)}
                   className={cn(
                     'relative flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 py-3 text-sm font-semibold whitespace-nowrap transition-colors',
@@ -66,6 +67,7 @@ export function Tabs<T extends string>({
 
   return (
     <div
+      role="tablist"
       className={cn(
         'bg-surface-subtle no-scrollbar inline-flex w-full overflow-x-auto rounded-xl p-1 md:w-auto',
         className,
@@ -77,6 +79,8 @@ export function Tabs<T extends string>({
           <button
             key={tab.value}
             type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onChange(tab.value)}
             className={cn(
               'relative flex min-h-9.5 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors sm:gap-1.5 sm:px-3.5 md:flex-none md:px-5',

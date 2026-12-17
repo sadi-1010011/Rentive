@@ -2,7 +2,6 @@
  * Skeleton — shimmer loading placeholders matching card/list shapes.
  */
 
-import React from 'react';
 import { cn } from '@/lib/utils';
 
 interface SkeletonProps {
@@ -10,7 +9,12 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ className }: SkeletonProps) {
-  return <div className={cn('bg-surface-subtle animate-pulse rounded-xl', className)} />;
+  return (
+    <div
+      aria-hidden="true"
+      className={cn('bg-surface-subtle animate-pulse rounded-xl', className)}
+    />
+  );
 }
 
 /**

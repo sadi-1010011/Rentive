@@ -15,26 +15,19 @@
   --color-brand-tint: #fff8e7;
   --color-brand-contrast: #ffffff;
 
-  --color-bg: #faf9f6;
   --color-canvas: #faf9f6;
-  --color-sidebar: #faf9f6;
   --color-surface: #ffffff;
   --color-surface-alt: #faf9f6;
   --color-surface-field: #faf9f6;
   --color-surface-muted: #f4f3f1;
   --color-surface-subtle: #efeeeb;
 
-  --color-text-primary: #1a1c1a;
-  --color-text-secondary: #4d4635;
-  --color-text-muted: #7f7663;
   --color-ink: #1a1c1a;
   --color-ink-secondary: #4d4635;
   --color-ink-muted: #7f7663;
   --color-ink-subtle: #5f5e5e;
   --color-ink-faint: #a39d91;
 
-  --color-border: #efeeeb;
-  --color-border-strong: #d0c5af;
   --color-edge: #efeeeb;
   --color-edge-strong: #d0c5af;
 
@@ -80,8 +73,8 @@
 }
 
 body {
-  background-color: var(--color-bg);
-  color: var(--color-text-primary);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   transition:
     background-color 0.2s ease,
@@ -102,50 +95,49 @@ html.dark {
   --color-brand-tint: rgba(212, 175, 55, 0.15);
   --color-brand-contrast: #111111;
 
-  --color-bg: #0e0e0d;
   --color-canvas: #0e0e0d;
-  --color-sidebar: #121210;
   --color-surface: #171715;
   --color-surface-alt: #121210;
   --color-surface-field: #1f1f1c;
   --color-surface-muted: #1f1f1c;
   --color-surface-subtle: #282723;
 
-  --color-text-primary: #f5f4f0;
-  --color-text-secondary: #c8c2b4;
-  --color-text-muted: #948d7e;
   --color-ink: #f5f4f0;
   --color-ink-secondary: #c8c2b4;
   --color-ink-muted: #948d7e;
   --color-ink-subtle: #948d7e;
   --color-ink-faint: #948d7e;
 
-  --color-border: #2a2924;
-  --color-border-strong: #3d3a31;
   --color-edge: #2a2924;
   --color-edge-strong: #3d3a31;
+
+  --color-success: #66bb6a;
+  --color-danger: #f87171;
+  --color-warning: #fbbf24;
 }
 
-input,
-textarea,
-select {
-  -webkit-user-select: auto;
-  user-select: auto;
-}
-
-@media (max-width: 767px) {
+@layer base {
   input,
   textarea,
   select {
-    font-size: 16px;
+    -webkit-user-select: auto;
+    user-select: auto;
   }
-}
 
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--font-display), var(--font-sans);
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display), var(--font-sans);
+  }
 }
 
 @utility pb-safe {

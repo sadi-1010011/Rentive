@@ -1,106 +1,84 @@
-import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
+import type { Response } from 'express';
+import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
-import { Database } from '../types/database.types';
+import type { Database } from '../types/database.types';
+import { asyncHandler, HttpError } from '../utils/httpError';
+import { optionalString, requireString, requireUuid } from '../utils/validation';
 
-type Category = Database['public']['Tables']['categories']['Row'];
 type CategoryInsert = Database['public']['Tables']['categories']['Insert'];
 type CategoryUpdate = Database['public']['Tables']['categories']['Update'];
 
-export const getCategories = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const getCategories = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*, assets(count)')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false });
+  const { data, error } = await supabase
+    .from('categories')
+    .select('*, assets(count)')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  res.json(data);
+});
 
-export const createCategory = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const createCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const { name, image_url } = req.body;
+  const validatedName = requireString(name, 'Name');
 
-    const { name, image_url } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+  const newCategory: CategoryInsert = {
+    tenant_id: tenantId,
+    name: validatedName,
+    image_url: optionalString(image_url) ?? null,
+  };
 
-    const newCategory: CategoryInsert = {
-      tenant_id: tenantId,
-      name,
-      image_url,
-    };
+  const supabase = getAdminClient();
+  const { data, error } = await supabase.from('categories').insert(newCategory).select().single();
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('categories')
-      .insert(newCategory)
-      .select()
-      .single();
+  if (error) throw error;
+  res.status(201).json(data);
+});
 
-    if (error) throw error;
-    res.status(201).json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+export const updateCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'category id');
+  const { name, image_url } = req.body;
 
-export const updateCategory = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+  const updates: CategoryUpdate = {
+    updated_at: new Date().toISOString(),
+  };
+  if (name !== undefined) updates.name = requireString(name, 'Name');
+  if (image_url !== undefined) updates.image_url = optionalString(image_url) ?? null;
 
-    const { name, image_url } = req.body;
+  const supabase = getAdminClient();
+  const { data, error } = await supabase
+    .from('categories')
+    .update(updates)
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .select()
+    .maybeSingle();
 
-    const updates: CategoryUpdate = {
-      updated_at: new Date().toISOString()
-    };
-    if (name !== undefined) updates.name = name;
-    if (image_url !== undefined) updates.image_url = image_url;
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Category not found');
+  res.json(data);
+});
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('categories')
-      .update(updates)
-      .eq('id', id)
-      .eq('tenant_id', tenantId)
-      .select()
-      .maybeSingle();
+export const deleteCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'category id');
+  const supabase = getAdminClient();
 
-    if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Category not found' });
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  const { data, error } = await supabase
+    .from('categories')
+    .delete()
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .select('id')
+    .maybeSingle();
 
-export const deleteCategory = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
-
-    const supabase = getAdminClient();
-    const { error } = await supabase
-      .from('categories')
-      .delete()
-      .eq('id', id)
-      .eq('tenant_id', tenantId);
-
-    if (error) throw error;
-    res.json({ message: 'Category deleted successfully' });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Category not found');
+  res.json({ message: 'Category deleted successfully' });
+});

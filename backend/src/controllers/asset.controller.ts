@@ -1,163 +1,167 @@
-import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
-import { getAdminClient } from '../services/supabase';
-import { Database } from '../types/database.types';
+import type { Response } from 'express';
+import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
+import { getAdminClient, TypedSupabaseClient } from '../services/supabase';
+import { reconcileAssetStatuses } from '../services/assetStatus.service';
+import type { Database } from '../types/database.types';
+import { asyncHandler, HttpError } from '../utils/httpError';
+import {
+  optionalNonNegativeNumber,
+  optionalString,
+  requireString,
+  requireUuid,
+  validateEnum,
+} from '../utils/validation';
 
-type Asset = Database['public']['Tables']['assets']['Row'];
 type AssetInsert = Database['public']['Tables']['assets']['Insert'];
 type AssetUpdate = Database['public']['Tables']['assets']['Update'];
 
-export const getAssets = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+const ASSET_STATUSES = ['Available', 'Rented', 'Maintenance'] as const;
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('assets')
-      .select('*, categories(name)')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false });
+async function verifyCategoryOwnership(
+  supabase: TypedSupabaseClient,
+  tenantId: string,
+  categoryId: string,
+): Promise<void> {
+  const validId = requireUuid(categoryId, 'category_id');
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id')
+    .eq('id', validId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
 
-    if (error) throw error;
-
-    // Reconcile asset availability against currently active bookings
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
-    const { data: activeLinks } = await supabase
-      .from('booking_assets')
-      .select('asset_id, bookings!inner(status, start_date, tenant_id)')
-      .in('bookings.status', ['Active', 'Out for Delivery'])
-      .eq('bookings.tenant_id', tenantId);
-
-    const activeAssetIds = new Set(
-      (activeLinks || [])
-        .filter((link: any) => new Date(link.bookings.start_date) <= todayEnd)
-        .map((link: any) => link.asset_id),
-    );
-
-    const reconciled = (data || []).map((asset) => {
-      if (asset.status === 'Maintenance') return asset;
-      if (activeAssetIds.has(asset.id)) {
-        return { ...asset, status: 'Rented' as const };
-      }
-      return asset;
-    });
-
-    res.json(reconciled);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  if (error) throw error;
+  if (!data) {
+    throw new HttpError(400, 'Selected category was not found');
   }
-};
+}
 
-export const getAssetById = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const getAssets = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('assets')
-      .select('*, categories(name)')
-      .eq('id', id)
-      .eq('tenant_id', tenantId)
-      .single();
+  const { data, error } = await supabase
+    .from('assets')
+    .select('*, categories(name)')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  if (error) throw error;
+
+  const reconciled = await reconcileAssetStatuses(supabase, tenantId, data || []);
+  res.json(reconciled);
+});
+
+export const getAssetById = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'asset id');
+  const supabase = getAdminClient();
+
+  const { data, error } = await supabase
+    .from('assets')
+    .select('*, categories(name)')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Asset not found');
+
+  const [reconciled] = await reconcileAssetStatuses(supabase, tenantId, [data]);
+  res.json(reconciled);
+});
+
+export const createAsset = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const { name, sku, category_id, daily_rate, replacement_value, image_url, status } = req.body;
+
+  const validatedName = requireString(name, 'Name');
+  const validatedSku = requireString(sku, 'SKU');
+  const validatedRate = optionalNonNegativeNumber(daily_rate, 'daily_rate') ?? 0;
+  const validatedReplacement =
+    optionalNonNegativeNumber(replacement_value, 'replacement_value') ?? 0;
+  const validatedStatus =
+    status !== undefined ? validateEnum(status, ASSET_STATUSES, 'status') : 'Available';
+
+  const supabase = getAdminClient();
+  if (category_id) {
+    await verifyCategoryOwnership(supabase, tenantId, category_id);
   }
-};
 
-export const createAsset = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+  const newAsset: AssetInsert = {
+    tenant_id: tenantId,
+    name: validatedName,
+    sku: validatedSku,
+    category_id: category_id || null,
+    daily_rate: validatedRate,
+    replacement_value: validatedReplacement,
+    image_url: optionalString(image_url) ?? null,
+    status: validatedStatus,
+    health_score: 100,
+  };
 
-    const { name, sku, category_id, daily_rate, replacement_value, image_url, status } = req.body;
-    if (!name || !sku) return res.status(400).json({ error: 'Name and SKU are required' });
+  const { data, error } = await supabase.from('assets').insert(newAsset).select().single();
+  if (error) throw error;
+  res.status(201).json(data);
+});
 
-    const newAsset: AssetInsert = {
-      tenant_id: tenantId,
-      name,
-      sku,
-      category_id: category_id || null,
-      daily_rate: daily_rate || 0,
-      replacement_value: replacement_value || 0,
-      image_url,
-      status: status || 'Available',
-      health_score: 100,
-    };
+export const updateAsset = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'asset id');
+  const { name, sku, category_id, daily_rate, replacement_value, image_url, status, health_score } =
+    req.body;
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('assets')
-      .insert(newAsset)
-      .select()
-      .single();
-
-    if (error) throw error;
-    res.status(201).json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  const supabase = getAdminClient();
+  if (category_id) {
+    await verifyCategoryOwnership(supabase, tenantId, category_id);
   }
-};
 
-export const updateAsset = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
-
-    const { name, sku, category_id, daily_rate, replacement_value, image_url, status, health_score } = req.body;
-
-    const updates: AssetUpdate = {
-      updated_at: new Date().toISOString()
-    };
-    if (name !== undefined) updates.name = name;
-    if (sku !== undefined) updates.sku = sku;
-    if (category_id !== undefined) updates.category_id = category_id || null;
-    if (daily_rate !== undefined) updates.daily_rate = daily_rate;
-    if (replacement_value !== undefined) updates.replacement_value = replacement_value;
-    if (image_url !== undefined) updates.image_url = image_url;
-    if (status !== undefined) updates.status = status;
-    if (health_score !== undefined) updates.health_score = health_score;
-
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('assets')
-      .update(updates)
-      .eq('id', id)
-      .eq('tenant_id', tenantId)
-      .select()
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Asset not found' });
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  const updates: AssetUpdate = {
+    updated_at: new Date().toISOString(),
+  };
+  if (name !== undefined) updates.name = requireString(name, 'Name');
+  if (sku !== undefined) updates.sku = requireString(sku, 'SKU');
+  if (category_id !== undefined) updates.category_id = category_id || null;
+  if (daily_rate !== undefined) {
+    updates.daily_rate = optionalNonNegativeNumber(daily_rate, 'daily_rate') ?? 0;
   }
-};
-
-export const deleteAsset = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
-
-    const supabase = getAdminClient();
-    const { error } = await supabase
-      .from('assets')
-      .delete()
-      .eq('id', id)
-      .eq('tenant_id', tenantId);
-
-    if (error) throw error;
-    res.json({ message: 'Asset deleted successfully' });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
+  if (replacement_value !== undefined) {
+    updates.replacement_value =
+      optionalNonNegativeNumber(replacement_value, 'replacement_value') ?? 0;
   }
-};
+  if (image_url !== undefined) updates.image_url = optionalString(image_url) ?? null;
+  if (status !== undefined) updates.status = validateEnum(status, ASSET_STATUSES, 'status');
+  if (health_score !== undefined) {
+    updates.health_score = optionalNonNegativeNumber(health_score, 'health_score') ?? 100;
+  }
+
+  const { data, error } = await supabase
+    .from('assets')
+    .update(updates)
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .select()
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Asset not found');
+  res.json(data);
+});
+
+export const deleteAsset = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'asset id');
+  const supabase = getAdminClient();
+
+  const { data, error } = await supabase
+    .from('assets')
+    .delete()
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Asset not found');
+  res.json({ message: 'Asset deleted successfully' });
+});

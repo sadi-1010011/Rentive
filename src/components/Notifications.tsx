@@ -1,102 +1,60 @@
-import React from 'react';
-import { Bell, CheckCircle2, AlertTriangle, Info, Package, Check } from 'lucide-react';
-import { PageHeader, Button, EmptyState, SkeletonRow, Tabs } from '@/components/ui';
+import { useState } from 'react';
+import { Bell, Check, Package, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/lib/api';
-import { getErrorMessage, type ApiNotification } from '@/types/api';
-import { toast } from '@/hooks/useToast';
-import { formatRelativeTime } from '@/lib/utils';
+import { PageHeader, Button, EmptyState, SkeletonRow, Tabs } from '@/components/ui';
+import { ROUTES } from '@/constants';
+import { useMarkNotificationReadMutation, useNotificationsQuery } from '@/hooks/queries';
+import type { NotificationType } from '@/types';
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  message: string;
-  type: ApiNotification['type'];
-  time: string;
-  timeFull: string;
-  isRead: boolean;
-  link?: string;
-}
+const TYPE_VISUALS: Record<NotificationType, { bg: string; icon: typeof Info; iconClass: string }> =
+  {
+    success: {
+      bg: 'bg-green-50 dark:bg-green-950/60',
+      icon: CheckCircle2,
+      iconClass: 'text-green-600',
+    },
+    warning: {
+      bg: 'bg-orange-50 dark:bg-orange-950/60',
+      icon: Package,
+      iconClass: 'text-orange-500',
+    },
+    alert: {
+      bg: 'bg-red-50 dark:bg-red-950/60',
+      icon: AlertTriangle,
+      iconClass: 'text-red-500',
+    },
+    error: {
+      bg: 'bg-red-50 dark:bg-red-950/60',
+      icon: AlertTriangle,
+      iconClass: 'text-red-500',
+    },
+    info: {
+      bg: 'bg-blue-50 dark:bg-blue-950/60',
+      icon: Info,
+      iconClass: 'text-blue-500',
+    },
+  };
 
 export default function Notifications() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = React.useState<'All' | 'Unread'>('All');
+  const [filter, setFilter] = useState<'All' | 'Unread'>('All');
 
-  const { data: notifications = [], isLoading } = useQuery<NotificationItem[]>({
-    queryKey: ['notifications'],
-    queryFn: async () => {
-      const { data } = await api.get<ApiNotification[]>('/notifications');
-      return data.map((n: ApiNotification) => ({
-        id: n.id,
-        title: n.title,
-        message: n.message,
-        type: n.type,
-        time: formatRelativeTime(n.created_at),
-        timeFull: new Date(n.created_at).toLocaleString(),
-        isRead: n.is_read,
-        link: n.link,
-      }));
-    },
-  });
-
-  const markAsReadMutation = useMutation({
-    mutationFn: (id: string) => api.put(`/notifications/${id}/read`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'unreadCount'] });
-    },
-    onError: (err: unknown) => {
-      toast.error(getErrorMessage(err, 'Failed to mark notification as read.'));
-    },
-  });
+  const { data: notifications = [], isLoading } = useNotificationsQuery();
+  const markAsReadMutation = useMarkNotificationReadMutation();
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
-  const handleMarkAllAsRead = () => {
-    markAsReadMutation.mutate('all');
-  };
-
-  const handleNotificationClick = (id: string, link?: string) => {
-    markAsReadMutation.mutate(id);
+  const handleNotificationClick = (id: string, isRead: boolean, link?: string) => {
+    if (!isRead) {
+      markAsReadMutation.mutate(id);
+    }
     if (link) {
       navigate(link);
     }
   };
 
-  const filteredNotifications = notifications.filter((n) => {
-    if (filter === 'Unread') return !n.isRead;
-    return true;
-  });
-
-  const getIcon = (type: string) => {
-    switch (type) {
-      case 'success':
-        return <CheckCircle2 className="h-5 w-5 text-green-600" />;
-      case 'warning':
-        return <Package className="h-5 w-5 text-orange-500" />;
-      case 'alert':
-        return <AlertTriangle className="h-5 w-5 text-red-500" />;
-      case 'info':
-      default:
-        return <Info className="h-5 w-5 text-blue-500" />;
-    }
-  };
-
-  const getBgColor = (type: string) => {
-    switch (type) {
-      case 'success':
-        return 'bg-green-50 dark:bg-green-950/60';
-      case 'warning':
-        return 'bg-orange-50 dark:bg-orange-950/60';
-      case 'alert':
-        return 'bg-red-50 dark:bg-red-950/60';
-      case 'info':
-      default:
-        return 'bg-blue-50 dark:bg-blue-950/60';
-    }
-  };
+  const filteredNotifications =
+    filter === 'Unread' ? notifications.filter((n) => !n.isRead) : notifications;
 
   if (isLoading) {
     return (
@@ -104,7 +62,7 @@ export default function Notifications() {
         <PageHeader
           title="Notifications"
           subtitle="Stay updated with your workspace activities"
-          backTo="/"
+          backTo={ROUTES.DASHBOARD}
           icon={<Bell className="text-brand h-6 w-6" />}
         />
         <div className="space-y-2.5 md:space-y-3">
@@ -121,14 +79,14 @@ export default function Notifications() {
       <PageHeader
         title="Notifications"
         subtitle="Stay updated with your workspace activities"
-        backTo="/"
+        backTo={ROUTES.DASHBOARD}
         icon={<Bell className="text-brand h-6 w-6" />}
         actions={
           unreadCount > 0 ? (
             <Button
               variant="secondary"
               size="sm"
-              onClick={handleMarkAllAsRead}
+              onClick={() => markAsReadMutation.mutate('all')}
               icon={<Check className="h-4 w-4" />}
             >
               Mark all read
@@ -156,48 +114,59 @@ export default function Notifications() {
             className="bg-surface border-edge-strong rounded-2xl border border-dashed"
           />
         ) : (
-          filteredNotifications.map((notification) => (
-            <div
-              key={notification.id}
-              onClick={() => handleNotificationClick(notification.id, notification.link)}
-              className={`flex cursor-pointer gap-3 rounded-xl border p-3.5 transition-all md:gap-4 md:p-4 ${
-                notification.isRead
-                  ? 'bg-surface border-edge hover:border-edge-strong opacity-75'
-                  : 'bg-brand-tint/35 border-brand/25 hover:border-brand dark:border-brand-accent/40 shadow-sm'
-              }`}
-            >
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full md:h-10 md:w-10 ${getBgColor(notification.type)}`}
+          filteredNotifications.map((notification) => {
+            const visual = TYPE_VISUALS[notification.type] || TYPE_VISUALS.info;
+            const Icon = visual.icon;
+
+            return (
+              <button
+                key={notification.id}
+                type="button"
+                onClick={() =>
+                  handleNotificationClick(notification.id, notification.isRead, notification.link)
+                }
+                className={`flex w-full cursor-pointer gap-3 rounded-xl border p-3.5 text-left transition-all md:gap-4 md:p-4 ${
+                  notification.isRead
+                    ? 'bg-surface border-edge hover:border-edge-strong opacity-75'
+                    : 'bg-brand-tint/35 border-brand/25 hover:border-brand dark:border-brand-accent/40 shadow-sm'
+                }`}
               >
-                {getIcon(notification.type)}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="mb-1 flex items-start justify-between gap-2">
-                  <h3
-                    className={`text-sm font-bold ${notification.isRead ? 'text-ink-secondary' : 'text-ink'}`}
-                  >
-                    {notification.title}
-                  </h3>
-                  <span
-                    title={notification.timeFull}
-                    className="text-ink-muted shrink-0 text-[11px] font-medium whitespace-nowrap md:text-xs"
-                  >
-                    {notification.time}
-                  </span>
-                </div>
-                <p
-                  className={`text-sm leading-snug ${notification.isRead ? 'text-ink-muted' : 'text-ink-secondary'}`}
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full md:h-10 md:w-10 ${visual.bg}`}
                 >
-                  {notification.message}
-                </p>
-              </div>
+                  <Icon className={`h-5 w-5 ${visual.iconClass}`} />
+                </div>
 
-              {!notification.isRead && (
-                <div className="bg-brand mt-1.5 h-2 w-2 shrink-0 rounded-full" />
-              )}
-            </div>
-          ))
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex items-start justify-between gap-2">
+                    <h3
+                      className={`text-sm font-bold ${notification.isRead ? 'text-ink-secondary' : 'text-ink'}`}
+                    >
+                      {notification.title}
+                    </h3>
+                    <span
+                      title={notification.timeFull}
+                      className="text-ink-muted shrink-0 text-[11px] font-medium whitespace-nowrap md:text-xs"
+                    >
+                      {notification.time}
+                    </span>
+                  </div>
+                  <p
+                    className={`text-sm leading-snug ${notification.isRead ? 'text-ink-muted' : 'text-ink-secondary'}`}
+                  >
+                    {notification.message}
+                  </p>
+                </div>
+
+                {!notification.isRead && (
+                  <span
+                    aria-label="Unread"
+                    className="bg-brand mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                  />
+                )}
+              </button>
+            );
+          })
         )}
       </div>
     </div>

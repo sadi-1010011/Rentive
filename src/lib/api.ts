@@ -17,6 +17,7 @@ const getApiUrl = () => {
 
 const api = axios.create({
   baseURL: getApiUrl(),
+  timeout: 15_000,
 });
 
 api.interceptors.request.use(async (config) => {
@@ -28,5 +29,16 @@ api.interceptors.request.use(async (config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      // Clear stale local session on unauthorized responses; AuthGate handles redirect
+      void supabase.auth.signOut({ scope: 'local' });
+    }
+    return Promise.reject(error);
+  },
+);
 
 export default api;

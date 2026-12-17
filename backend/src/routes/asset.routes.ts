@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { requireAuth } from '../middlewares/auth.middleware';
 import {
   getAssets,
   getAssetById,
@@ -9,8 +8,6 @@ import {
 } from '../controllers/asset.controller';
 
 const router = Router();
-
-router.use(requireAuth);
 
 router.get('/', getAssets);
 router.get('/:id', getAssetById);

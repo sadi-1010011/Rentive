@@ -1,9 +1,8 @@
 /**
  * Toast — notification toasts with auto-dismiss.
- * Use via the ToastContext (Phase 2) or standalone.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, CheckCircle2, AlertTriangle, Info, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -60,25 +59,36 @@ interface ToastItemProps {
 
 function ToastItem({ toast, onDismiss }: ToastItemProps) {
   const [visible, setVisible] = useState(false);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const styles = toastStyles[toast.type];
   const Icon = styles.icon;
+  const isAssertive = toast.type === 'error' || toast.type === 'warning';
+
+  const triggerDismiss = () => {
+    setVisible(false);
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = setTimeout(() => onDismiss(toast.id), 200);
+  };
 
   useEffect(() => {
-    // Animate in
-    requestAnimationFrame(() => setVisible(true));
+    const rafId = requestAnimationFrame(() => setVisible(true));
 
-    // Auto-dismiss
     const timer = setTimeout(() => {
       setVisible(false);
-      setTimeout(() => onDismiss(toast.id), 200);
+      exitTimerRef.current = setTimeout(() => onDismiss(toast.id), 200);
     }, toast.duration || 4000);
 
-    return () => clearTimeout(timer);
-  }, [toast, onDismiss]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(timer);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    };
+  }, [toast.id, toast.duration, onDismiss]);
 
   return (
     <div
-      role="alert"
+      role={isAssertive ? 'alert' : 'status'}
+      aria-live={isAssertive ? 'assertive' : 'polite'}
       className={cn(
         'flex items-center gap-3 rounded-xl border px-4 py-3 shadow-lg transition-all duration-200',
         styles.bg,
@@ -91,10 +101,8 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
         {toast.message}
       </p>
       <button
-        onClick={() => {
-          setVisible(false);
-          setTimeout(() => onDismiss(toast.id), 200);
-        }}
+        type="button"
+        onClick={triggerDismiss}
         className={cn(
           'cursor-pointer rounded-lg p-1 transition-colors hover:bg-black/5',
           toastTextColor[toast.type],

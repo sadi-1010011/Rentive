@@ -1,4 +1,13 @@
-import type { BookingStatus, CustomerTier } from './index';
+import type {
+  AssetStatus,
+  BookingStatus,
+  CustomerTier,
+  DeliveryType,
+  DiscountType,
+  InsuranceType,
+  MaintenanceStatus,
+  PaymentMethod,
+} from './index';
 
 // ─── Raw Backend API DTOs (snake_case from Supabase/Express) ────────────────────
 
@@ -19,7 +28,7 @@ export interface ApiAsset {
   daily_rate: number;
   replacement_value: number;
   health_score: number;
-  status: 'Available' | 'Rented' | 'Maintenance';
+  status: AssetStatus;
 }
 
 export interface ApiBookingAsset {
@@ -27,6 +36,7 @@ export interface ApiBookingAsset {
   assets?: {
     id: string;
     name: string;
+    sku?: string;
     daily_rate: number;
   } | null;
 }
@@ -53,11 +63,11 @@ export interface ApiBooking {
   discount?: number;
   advance_paid?: number;
   security_deposit?: number;
-  payment_method?: 'Cash' | 'UPI' | 'Card' | 'Bank' | null;
-  discount_type?: 'Percentage' | 'Rupees' | null;
+  payment_method?: PaymentMethod | null;
+  discount_type?: DiscountType | null;
   discount_value?: number | null;
-  delivery_type?: 'Delivery' | 'Pickup';
-  insurance_type?: 'Premium' | 'Basic' | 'None';
+  delivery_type?: DeliveryType;
+  insurance_type?: InsuranceType;
   cancellation_reason?: string;
 }
 
@@ -87,7 +97,7 @@ export interface ApiMaintenanceLog {
   asset_id: string;
   description?: string;
   date: string;
-  status: 'Pending' | 'Completed';
+  status: MaintenanceStatus;
   technician?: string;
   cost?: number;
 }
@@ -179,7 +189,7 @@ export interface CreateAssetPayload {
 
 export interface UpdateAssetPayload extends Partial<CreateAssetPayload> {
   id: string;
-  status?: 'Available' | 'Rented' | 'Maintenance';
+  status?: AssetStatus;
 }
 
 export interface CreateCustomerPayload {
@@ -188,6 +198,9 @@ export interface CreateCustomerPayload {
   phone: string;
   dob?: string | null;
   tier: CustomerTier;
+  avatar_url?: string;
+  kyc_status?: string;
+  id_url?: string | null;
   id_document_url?: string | null;
 }
 
@@ -203,11 +216,11 @@ export interface CreateBookingPayload {
   discount: number;
   advance_paid: number;
   security_deposit: number;
-  payment_method: 'Cash' | 'UPI' | 'Card' | 'Bank' | null;
-  discount_type: 'Percentage' | 'Rupees' | null;
+  payment_method: PaymentMethod | null;
+  discount_type: DiscountType | null;
   discount_value: number | null;
-  delivery_type: 'Delivery' | 'Pickup';
-  insurance_type: 'Premium' | 'Basic' | 'None';
+  delivery_type: DeliveryType;
+  insurance_type: InsuranceType;
 }
 
 export interface UpdateBookingPayload extends Partial<CreateBookingPayload> {
@@ -220,13 +233,16 @@ export interface CreateMaintenancePayload {
   date: string;
   technician?: string;
   cost?: number;
-  status?: 'Pending' | 'Completed';
+  status?: MaintenanceStatus;
 }
 
 export function getErrorMessage(
   error: unknown,
   fallback = 'An unexpected error occurred.',
 ): string {
+  if (typeof error === 'string' && error.trim()) {
+    return error;
+  }
   if (error && typeof error === 'object') {
     const maybeAxios = error as { response?: { data?: { error?: string } }; message?: string };
     if (maybeAxios.response?.data?.error) {

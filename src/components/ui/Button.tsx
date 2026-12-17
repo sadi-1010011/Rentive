@@ -42,10 +42,12 @@ export function Button({
   children,
   className,
   disabled,
+  type = 'button',
   ...props
 }: ButtonProps) {
   return (
     <button
+      type={type}
       className={cn(
         'focus-visible:ring-brand-accent/60 inline-flex cursor-pointer items-center justify-center font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none',
         variantStyles[variant],

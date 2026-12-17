@@ -1,0 +1,109 @@
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import type { AnalyticsReportDto, AnalyticsTrendItem } from '@/types/api';
+
+interface AnalyticsKpiGridProps {
+  summary: AnalyticsReportDto['summary'];
+  currencySymbol: string;
+}
+
+function TrendBadge({ trend }: { trend?: AnalyticsTrendItem }) {
+  if (!trend) return null;
+  const isNeutral = ['0%', 'Stable', 'New'].includes(trend.value);
+  return (
+    <span
+      className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${
+        isNeutral
+          ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+          : trend.positive
+            ? 'bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400'
+            : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'
+      }`}
+    >
+      {!isNeutral &&
+        (trend.positive ? (
+          <ArrowUpRight className="mr-0.5 h-3 w-3" />
+        ) : (
+          <ArrowDownRight className="mr-0.5 h-3 w-3" />
+        ))}
+      {trend.value}
+    </span>
+  );
+}
+
+export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridProps) {
+  return (
+    <div className="grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            Net Profit
+          </span>
+          <TrendBadge trend={summary?.trends?.profit} />
+        </div>
+        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+          {summary?.totalProfit || `${currencySymbol}0`}
+        </p>
+        <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          {summary?.grossRevenue
+            ? `Gross ${summary.grossRevenue} − ${summary.totalExpenses || `${currencySymbol}0`} maint.`
+            : 'Net revenue margin'}
+        </span>
+      </div>
+
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            Avg. Util
+          </span>
+          <TrendBadge trend={summary?.trends?.utilization} />
+        </div>
+        <p className="text-brand text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+          {summary?.avgUtil || '0%'}
+        </p>
+        <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          Active tracking fleet
+        </span>
+      </div>
+
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            Service Tickets
+          </span>
+          {summary?.trends?.serviceTickets && (
+            <span
+              className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${
+                summary.trends.serviceTickets.positive
+                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+                  : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'
+              }`}
+            >
+              {summary.trends.serviceTickets.value}
+            </span>
+          )}
+        </div>
+        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+          {summary?.serviceTickets || '0 Active'}
+        </p>
+        <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          Under maintenance
+        </span>
+      </div>
+
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            Avg. Rental Term
+          </span>
+          <TrendBadge trend={summary?.trends?.avgRentalTerm} />
+        </div>
+        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+          {summary?.avgRentalTerm || '0 Days'}
+        </p>
+        <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          Average loop cycle
+        </span>
+      </div>
+    </div>
+  );
+}

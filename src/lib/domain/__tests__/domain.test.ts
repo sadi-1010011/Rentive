@@ -1,0 +1,227 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildAnalyticsCsv,
+  buildCalendarAgendaItems,
+  buildTodayAgendaItems,
+  calculateBookingPricing,
+  calculateDiscountAmount,
+  getConflictingAssetIds,
+  reconcileEffectiveAssets,
+} from '@/lib/domain';
+import { DELIVERY_FEE, INSURANCE_RATES } from '@/constants';
+import type { Asset, Booking } from '@/types';
+
+const makeAsset = (overrides: Partial<Asset> = {}): Asset => ({
+  id: 'asset-1',
+  name: 'Sony A7IV',
+  category: 'Cameras',
+  sku: 'CAM-001',
+  image: 'https://example.com/cam.jpg',
+  rate: 1000,
+  replacementValue: 20000,
+  healthScore: 100,
+  status: 'Available',
+  utilization: 0,
+  ...overrides,
+});
+
+const makeBooking = (overrides: Partial<Booking> = {}): Booking => ({
+  id: 'booking-1',
+  customerName: 'Alex Rivera',
+  customerEmail: 'alex@example.com',
+  customerTier: 'Standard',
+  assetName: 'Sony A7IV',
+  assetId: 'asset-1',
+  startDate: 'Dec 18, 2026',
+  endDate: 'Dec 20, 2026',
+  rawStartDate: '2026-12-18T12:00:00.000Z',
+  rawEndDate: '2026-12-20T12:00:00.000Z',
+  status: 'Ready for Pickup',
+  details: '',
+  total: 3000,
+  deliveryType: 'Pickup',
+  insuranceType: 'None',
+  rentedAssets: [{ id: 'asset-1', name: 'Sony A7IV', rate: 1000 }],
+  ...overrides,
+});
+
+describe('bookingPricing', () => {
+  it('computes inclusive days, subtotal, delivery, insurance, and discount', () => {
+    const result = calculateBookingPricing({
+      assets: [makeAsset({ rate: 500 }), makeAsset({ id: 'asset-2', rate: 300 })],
+      startDate: '2026-12-18',
+      endDate: '2026-12-20',
+      deliveryType: 'Delivery',
+      insuranceType: 'Premium',
+      discountType: 'Percentage',
+      discountValue: '10',
+    });
+
+    // 3 inclusive days * (500 + 300) = 2400
+    expect(result.days).toBe(3);
+    expect(result.subtotal).toBe(2400);
+    expect(result.deliveryFee).toBe(DELIVERY_FEE);
+    expect(result.insuranceFee).toBe(INSURANCE_RATES.Premium * 3 * 2);
+    expect(result.discountAmount).toBe(240);
+    expect(result.total).toBe(2400 + DELIVERY_FEE + INSURANCE_RATES.Premium * 6 - 240);
+  });
+
+  it('clamps negative totals to 0 for large rupee discounts', () => {
+    expect(calculateDiscountAmount(500, 'Rupees', 1000)).toBe(1000);
+    const result = calculateBookingPricing({
+      assets: [makeAsset({ rate: 100 })],
+      startDate: '2026-12-18',
+      endDate: '2026-12-18',
+      deliveryType: 'Pickup',
+      insuranceType: 'None',
+      discountType: 'Rupees',
+      discountValue: 500,
+    });
+    expect(result.total).toBe(0);
+  });
+});
+
+describe('bookingAvailability', () => {
+  it('detects overlapping active/upcoming bookings and ignores Draft/Completed/Cancelled', () => {
+    const bookings: Booking[] = [
+      makeBooking({
+        id: 'b1',
+        status: 'Active',
+        rawStartDate: '2026-12-18',
+        rawEndDate: '2026-12-20',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 100 }],
+      }),
+      makeBooking({
+        id: 'b2',
+        status: 'Draft',
+        assetId: 'a2',
+        rawStartDate: '2026-12-18',
+        rawEndDate: '2026-12-20',
+        rentedAssets: [{ id: 'a2', name: 'A2', rate: 100 }],
+      }),
+      makeBooking({
+        id: 'b3',
+        status: 'Completed',
+        assetId: 'a3',
+        rawStartDate: '2026-12-18',
+        rawEndDate: '2026-12-20',
+        rentedAssets: [{ id: 'a3', name: 'A3', rate: 100 }],
+      }),
+      makeBooking({
+        id: 'b4',
+        status: 'Ready for Pickup',
+        assetId: 'a4',
+        rawStartDate: '2026-12-22',
+        rawEndDate: '2026-12-25',
+        rentedAssets: [{ id: 'a4', name: 'A4', rate: 100 }],
+      }),
+    ];
+
+    const conflicts = getConflictingAssetIds(bookings, '2026-12-19', '2026-12-21');
+    expect(conflicts.has('a1')).toBe(true);
+    expect(conflicts.has('a2')).toBe(false);
+    expect(conflicts.has('a3')).toBe(false);
+    expect(conflicts.has('a4')).toBe(false);
+
+    // Excluding b1 when editing draft
+    const excluded = getConflictingAssetIds(bookings, '2026-12-19', '2026-12-21', 'b1');
+    expect(excluded.has('a1')).toBe(false);
+  });
+});
+
+describe('assetReconciliation', () => {
+  it('marks assets with current active bookings as Rented while preserving Maintenance', () => {
+    const refToday = new Date(2026, 11, 18, 12, 0, 0);
+    const assets = [
+      makeAsset({ id: 'a1', status: 'Available' }),
+      makeAsset({ id: 'a2', status: 'Maintenance' }),
+      makeAsset({ id: 'a3', status: 'Available' }),
+    ];
+    const bookings = [
+      makeBooking({
+        id: 'b1',
+        status: 'Active',
+        assetId: 'a1',
+        rawStartDate: '2026-12-18',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 100 }],
+      }),
+      makeBooking({
+        id: 'b2',
+        status: 'Active',
+        assetId: 'a2',
+        rawStartDate: '2026-12-18',
+        rentedAssets: [{ id: 'a2', name: 'A2', rate: 100 }],
+      }),
+      makeBooking({
+        id: 'b3',
+        status: 'Active',
+        assetId: 'a3',
+        rawStartDate: '2026-12-25', // future start
+        rentedAssets: [{ id: 'a3', name: 'A3', rate: 100 }],
+      }),
+    ];
+
+    const reconciled = reconcileEffectiveAssets(assets, bookings, refToday);
+    expect(reconciled.find((a) => a.id === 'a1')?.status).toBe('Rented');
+    expect(reconciled.find((a) => a.id === 'a2')?.status).toBe('Maintenance');
+    expect(reconciled.find((a) => a.id === 'a3')?.status).toBe('Available');
+  });
+});
+
+describe('agenda builders', () => {
+  it('generates today handover and return items cleanly', () => {
+    const refToday = new Date(2026, 11, 18, 10, 0, 0);
+    const bookings = [
+      makeBooking({
+        id: 'b1',
+        status: 'Ready for Pickup',
+        deliveryType: 'Delivery',
+        rawStartDate: '2026-12-18',
+        rawEndDate: '2026-12-20',
+      }),
+      makeBooking({
+        id: 'b2',
+        status: 'Active',
+        rawStartDate: '2026-12-15',
+        rawEndDate: '2026-12-18',
+      }),
+    ];
+
+    const todayItems = buildTodayAgendaItems(bookings, new Set(['start-b1']), refToday);
+    expect(todayItems).toHaveLength(2);
+    expect(todayItems[0]).toMatchObject({
+      id: 'start-b1',
+      type: 'DELIVERY',
+      isCompleted: true,
+    });
+    expect(todayItems[1]).toMatchObject({
+      id: 'end-b2',
+      type: 'RETURN',
+      isCompleted: false,
+    });
+
+    const calendarItems = buildCalendarAgendaItems(bookings, refToday);
+    expect(calendarItems).toHaveLength(4);
+  });
+});
+
+describe('analyticsExport', () => {
+  it('escapes quotes in CSV output', () => {
+    const csv = buildAnalyticsCsv(
+      { summary: { totalProfit: '₹1,000' } },
+      [{ month: 'Dec', value: 1000 }],
+      [
+        {
+          id: 'SKU"1',
+          name: 'Cam "Pro"',
+          image: '',
+          utilization: '50%',
+          insurance: 'Yes',
+          earnings: '₹1,000',
+        },
+      ],
+    );
+    expect(csv).toContain('"Cam ""Pro"""');
+    expect(csv).toContain('"Dec","1000"');
+  });
+});

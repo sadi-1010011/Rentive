@@ -29,23 +29,3 @@ export const pageTransitionVariants: Variants = {
     transition: { duration: 0.16, ease: 'easeIn' },
   },
 };
-
-export const listContainerVariants: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.04,
-      delayChildren: 0.02,
-    },
-  },
-};
-
-export const listItemVariants: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.32, ease: EASE_OUT_EXPO },
-  },
-};

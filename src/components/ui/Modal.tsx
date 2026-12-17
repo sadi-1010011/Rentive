@@ -14,6 +14,7 @@ interface ModalProps {
   onClose: () => void;
   title?: string;
   subtitle?: string;
+  ariaLabel?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -21,18 +22,24 @@ interface ModalProps {
   className?: string;
 }
 
-const sizeStyles: Record<string, string> = {
+const sizeStyles: Record<NonNullable<ModalProps['size']>, string> = {
   sm: 'md:max-w-sm',
   md: 'md:max-w-md',
   lg: 'md:max-w-lg',
   xl: 'md:max-w-xl',
 };
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+let openModalCount = 0;
+
 export function Modal({
   isOpen,
   onClose,
   title,
   subtitle,
+  ariaLabel,
   children,
   footer,
   size = 'md',
@@ -40,28 +47,57 @@ export function Modal({
   className,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    document.addEventListener('keydown', handleEscape);
+    openModalCount += 1;
     document.body.style.overflow = 'hidden';
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        );
+        if (focusable.length === 0) return;
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+
     return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = '';
+      document.removeEventListener('keydown', handleKeyDown);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = '';
+      }
+      previousFocusRef.current?.focus();
     };
   }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen || !dialogRef.current) return;
-    const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
+    const focusable = dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
     if (focusable.length > 0) {
       focusable[0].focus();
     }
@@ -74,7 +110,7 @@ export function Modal({
           className="fixed inset-0 z-50 flex items-end justify-center p-0 md:items-center md:p-4"
           role="dialog"
           aria-modal="true"
-          aria-label={title}
+          aria-label={ariaLabel || title}
         >
           {/* Backdrop */}
           <motion.div
@@ -115,6 +151,7 @@ export function Modal({
                 </div>
                 {showCloseButton && (
                   <button
+                    type="button"
                     onClick={onClose}
                     className="hover:bg-surface-subtle text-ink-muted flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl p-2 transition-colors"
                     aria-label="Close dialog"

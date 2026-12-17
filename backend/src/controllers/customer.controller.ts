@@ -1,149 +1,122 @@
-import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
+import type { Response } from 'express';
+import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
-import { Database } from '../types/database.types';
+import type { Database } from '../types/database.types';
+import { asyncHandler, HttpError } from '../utils/httpError';
+import { optionalString, requireString, requireUuid, validateEmail } from '../utils/validation';
 
 type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
 type CustomerUpdate = Database['public']['Tables']['customers']['Update'];
 
-export const getCustomers = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const getCustomers = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false });
+  const { data, error } = await supabase
+    .from('customers')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false });
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  res.json(data);
+});
 
-export const getCustomerById = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const getCustomerById = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'customer id');
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('id', id)
-      .eq('tenant_id', tenantId)
-      .single();
+  const { data, error } = await supabase
+    .from('customers')
+    .select('*')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Customer not found');
+  res.json(data);
+});
 
-export const createCustomer = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const createCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const { name, email, phone, kyc_status, id_url, id_document_url } = req.body;
 
-    const { name, email, phone, kyc_status, id_url } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+  const validatedName = requireString(name, 'Name');
+  const validatedEmail = email ? validateEmail(email) : null;
 
-    const newCustomer: CustomerInsert = {
+  const newCustomer: CustomerInsert = {
+    tenant_id: tenantId,
+    name: validatedName,
+    email: validatedEmail,
+    phone: optionalString(phone) ?? null,
+    kyc_status: optionalString(kyc_status) || 'Pending',
+  };
+
+  const supabase = getAdminClient();
+  const { data, error } = await supabase.from('customers').insert(newCustomer).select().single();
+  if (error) throw error;
+
+  const docUrl = optionalString(id_url) || optionalString(id_document_url);
+  if (docUrl) {
+    const { error: docError } = await supabase.from('customer_documents').insert({
+      customer_id: data.id,
       tenant_id: tenantId,
-      name,
-      email,
-      phone,
-      kyc_status: kyc_status || 'Pending',
-    };
+      document_type: 'Identity Document',
+      document_url: docUrl,
+      verification_status: 'Pending',
+    });
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('customers')
-      .insert(newCustomer)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    // Handle identity document URL if provided
-    if (id_url) {
-      const { error: docError } = await supabase
-        .from('customer_documents')
-        .insert({
-          customer_id: data.id,
-          tenant_id: tenantId,
-          document_type: 'Identity Document',
-          document_url: id_url,
-          verification_status: 'Pending'
-        });
-      
-      if (docError) {
-        console.error('Failed to save customer document:', docError);
-        // We still return 201 because the customer was created, 
-        // but maybe we could add a warning in a real app.
-      }
+    if (docError) {
+      process.stderr.write(`Failed to save customer document: ${docError.message}\n`);
     }
-
-    res.status(201).json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
   }
-};
 
-export const updateCustomer = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+  res.status(201).json(data);
+});
 
-    const { name, email, phone, kyc_status } = req.body;
+export const updateCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'customer id');
+  const { name, email, phone, kyc_status } = req.body;
 
-    const updates: CustomerUpdate = {
-      name,
-      email,
-      phone,
-      kyc_status,
-      updated_at: new Date().toISOString()
-    };
+  const updates: CustomerUpdate = {
+    updated_at: new Date().toISOString(),
+  };
+  if (name !== undefined) updates.name = requireString(name, 'Name');
+  if (email !== undefined) updates.email = email ? validateEmail(email) : null;
+  if (phone !== undefined) updates.phone = optionalString(phone) ?? null;
+  if (kyc_status !== undefined) updates.kyc_status = optionalString(kyc_status) ?? null;
 
-    const supabase = getAdminClient();
-    const { data, error } = await supabase
-      .from('customers')
-      .update(updates)
-      .eq('id', id)
-      .eq('tenant_id', tenantId)
-      .select()
-      .single();
+  const supabase = getAdminClient();
+  const { data, error } = await supabase
+    .from('customers')
+    .update(updates)
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .select()
+    .maybeSingle();
 
-    if (error) throw error;
-    res.json(data);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Customer not found');
+  res.json(data);
+});
 
-export const deleteCustomer = async (req: AuthRequest, res: Response) => {
-  try {
-    const tenantId = req.user?.id;
-    const { id } = req.params;
-    if (!tenantId) return res.status(401).json({ error: 'Unauthorized' });
+export const deleteCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'customer id');
+  const supabase = getAdminClient();
 
-    const supabase = getAdminClient();
-    const { error } = await supabase
-      .from('customers')
-      .delete()
-      .eq('id', id)
-      .eq('tenant_id', tenantId);
+  const { data, error } = await supabase
+    .from('customers')
+    .delete()
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .select('id')
+    .maybeSingle();
 
-    if (error) throw error;
-    res.json({ message: 'Customer deleted successfully' });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message });
-  }
-};
+  if (error) throw error;
+  if (!data) throw new HttpError(404, 'Customer not found');
+  res.json({ message: 'Customer deleted successfully' });
+});

@@ -13,20 +13,33 @@ interface CardProps {
 }
 
 export function Card({ children, className, onClick, hoverable = false }: CardProps) {
-  const Component = onClick ? 'button' : 'div';
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className={cn(
+          'bg-surface border-edge w-full cursor-pointer rounded-2xl border text-left shadow-sm',
+          hoverable && 'hover:border-edge-strong transition-all duration-150 hover:shadow-md',
+          className,
+        )}
+        onClick={onClick}
+      >
+        {children}
+      </button>
+    );
+  }
+
   return (
-    <Component
+    <div
       className={cn(
         'bg-surface border-edge rounded-2xl border shadow-sm',
         hoverable &&
           'hover:border-edge-strong cursor-pointer transition-all duration-150 hover:shadow-md',
-        onClick && 'w-full cursor-pointer text-left',
         className,
       )}
-      onClick={onClick}
     >
       {children}
-    </Component>
+    </div>
   );
 }
 

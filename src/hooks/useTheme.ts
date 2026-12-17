@@ -1,9 +1,8 @@
 import { create } from 'zustand';
+import { STORAGE_KEYS } from '@/constants';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
-
-const STORAGE_KEY = 'rentive-theme';
 
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined' || !window.matchMedia) return 'light';
@@ -12,15 +11,23 @@ function getSystemTheme(): ResolvedTheme {
 
 function getStoredTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'system';
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored === 'light' || stored === 'dark' || stored === 'system') {
-    return stored;
+  try {
+    const stored = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+      return stored;
+    }
+  } catch {
+    // Ignore storage access errors in restricted contexts
   }
   return 'system';
 }
 
+function resolveTheme(mode: ThemeMode): ResolvedTheme {
+  return mode === 'system' ? getSystemTheme() : mode;
+}
+
 function applyThemeToDOM(mode: ThemeMode): ResolvedTheme {
-  const resolved: ResolvedTheme = mode === 'system' ? getSystemTheme() : mode;
+  const resolved = resolveTheme(mode);
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
     root.classList.toggle('dark', resolved === 'dark');
@@ -41,14 +48,17 @@ interface ThemeState {
 }
 
 const initialMode = getStoredTheme();
-const initialResolved = applyThemeToDOM(initialMode);
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
   theme: initialMode,
-  resolvedTheme: initialResolved,
+  resolvedTheme: resolveTheme(initialMode),
   setTheme: (theme) => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, theme);
+      try {
+        localStorage.setItem(STORAGE_KEYS.THEME, theme);
+      } catch {
+        // Ignore storage access errors
+      }
     }
     const resolvedTheme = applyThemeToDOM(theme);
     set({ theme, resolvedTheme });
@@ -61,3 +71,9 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     }
   },
 }));
+
+export function initTheme(): void {
+  const mode = useThemeStore.getState().theme;
+  const resolvedTheme = applyThemeToDOM(mode);
+  useThemeStore.setState({ resolvedTheme });
+}

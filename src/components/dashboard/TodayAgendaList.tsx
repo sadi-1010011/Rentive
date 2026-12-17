@@ -1,0 +1,109 @@
+import { CheckCircle2, ChevronRight, ExternalLink } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { StatusBadge } from '@/components/ui';
+import { ROUTES } from '@/constants';
+import type { AgendaItem } from '@/lib/domain';
+
+interface TodayAgendaListProps {
+  items: AgendaItem[];
+  isUpdating: boolean;
+  onViewDetails: (item: AgendaItem) => void;
+  onTriggerAction: (item: AgendaItem) => void;
+}
+
+export function TodayAgendaList({
+  items,
+  isUpdating,
+  onViewDetails,
+  onTriggerAction,
+}: TodayAgendaListProps) {
+  const navigate = useNavigate();
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-ink-secondary dark:text-ink-muted text-xs font-bold tracking-widest uppercase">
+          Today's Agenda
+        </h3>
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.CALENDAR)}
+          className="text-brand hover:text-brand-accent flex cursor-pointer items-center gap-1 text-xs font-bold transition-colors"
+        >
+          View Calendar <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="bg-surface border-edge divide-edge divide-y rounded-2xl border shadow-sm">
+        {items.map((item) => {
+          const [timeValue, meridiem] = item.time.split(' ');
+          return (
+            <div
+              key={item.id}
+              className={`dark:hover:bg-surface-muted flex flex-col justify-between gap-4 p-4 transition-all hover:bg-[#fcfbf9] md:flex-row md:items-center ${
+                item.isCompleted ? 'bg-surface-alt opacity-60' : ''
+              }`}
+            >
+              <div className="flex w-full items-start gap-4">
+                <div className="flex min-w-18.75 shrink-0 flex-col items-center pt-0.5">
+                  <span className="text-ink text-sm font-extrabold">{timeValue}</span>
+                  <span className="text-ink-muted text-[10px] font-bold">{meridiem}</span>
+                  <StatusBadge
+                    status={item.isCompleted ? 'Completed' : item.status}
+                    type="booking"
+                    className="mt-1.5 px-1.5 py-0.5 text-[9px]"
+                  />
+                </div>
+
+                <div className="flex w-full flex-col justify-between gap-3 md:flex-row md:items-center md:gap-4">
+                  <div>
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <h4 className="text-ink text-sm font-bold">{item.assetName}</h4>
+                      <span className="text-brand bg-brand-tint border-edge-strong/30 dark:border-brand-accent/30 hidden rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-widest whitespace-nowrap uppercase md:block">
+                        {item.type}
+                      </span>
+                    </div>
+                    <p className="text-ink-secondary text-xs font-medium">
+                      Renter: <span className="text-ink font-semibold">{item.renter}</span>
+                    </p>
+                  </div>
+
+                  <div className="mt-1 flex w-full items-center gap-2 md:mt-0 md:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => onViewDetails(item)}
+                      className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle hover:border-edge-strong text-ink group shrink-0 cursor-pointer rounded-lg border p-2 transition-all"
+                      title="View Details"
+                      aria-label={`View details for ${item.assetName}`}
+                    >
+                      <ExternalLink className="text-ink-muted group-hover:text-ink h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={item.isCompleted || isUpdating}
+                      onClick={() => onTriggerAction(item)}
+                      className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all md:flex-none ${
+                        item.isCompleted
+                          ? 'bg-surface-subtle text-ink-subtle cursor-default'
+                          : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'
+                      }`}
+                    >
+                      {item.isCompleted ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+                      {item.isCompleted ? item.actionCompletedText : item.actionText}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {items.length === 0 && (
+          <div className="text-ink-muted p-8 text-center text-sm italic">
+            No items on the agenda for today.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
