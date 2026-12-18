@@ -35,7 +35,7 @@ export function BookingsList({
 }: BookingsListProps) {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         <SkeletonCard />
         <SkeletonCard />
         <SkeletonCard />
@@ -45,7 +45,7 @@ export function BookingsList({
 
   return (
     <div
-      className={`grid grid-cols-1 gap-5 transition-all duration-300 ease-out md:grid-cols-2 lg:grid-cols-3 ${
+      className={`grid grid-cols-1 gap-5 transition-all duration-300 ease-out md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4 ${
         isTransitioning ? 'translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
       }`}
     >

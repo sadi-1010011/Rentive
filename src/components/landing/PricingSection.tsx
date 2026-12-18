@@ -22,13 +22,13 @@ export function PricingSection() {
   const formatPrice = (val: number) => new Intl.NumberFormat(meta.locale).format(val);
 
   return (
-    <section id="pricing" className="py-16 sm:py-24">
+    <section id="pricing" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-10 max-w-2xl text-center">
           <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
             Simple Pricing
           </p>
-          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">
+          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
             Transparent plans that scale with your fleet.
           </h2>
           <p className="text-ink-secondary mt-3 text-sm sm:text-base">
@@ -107,7 +107,7 @@ export function PricingSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
-                className={`bg-surface relative flex flex-col rounded-3xl border p-6 sm:p-8 ${
+                className={`bg-surface relative flex flex-col rounded-3xl border p-6 sm:p-6 lg:p-7 ${
                   tier.highlighted
                     ? 'border-brand-accent ring-brand-accent/25 shadow-xl ring-1'
                     : 'border-edge shadow-sm'
@@ -127,7 +127,7 @@ export function PricingSection() {
                 </div>
 
                 <div className="my-6 flex items-baseline gap-1.5">
-                  <span className="font-display text-ink tabular-nums text-4xl font-bold tracking-tight">
+                  <span className="font-display text-ink tabular-nums text-4xl font-bold tracking-tight md:text-3xl lg:text-[2.1rem]">
                     {meta.symbol}
                     {formatPrice(price)}
                   </span>

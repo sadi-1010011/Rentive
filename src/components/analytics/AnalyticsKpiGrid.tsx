@@ -32,15 +32,15 @@ function TrendBadge({ trend }: { trend?: AnalyticsTrendItem }) {
 
 export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">
-      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+    <div className="grid grid-cols-2 gap-4 md:gap-3.5 lg:grid-cols-4 lg:gap-4">
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
         <div className="flex items-center justify-between">
           <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
             Net Profit
           </span>
           <TrendBadge trend={summary?.trends?.profit} />
         </div>
-        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
           {summary?.totalProfit || `${currencySymbol}0`}
         </p>
         <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
@@ -50,14 +50,14 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
         </span>
       </div>
 
-      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
         <div className="flex items-center justify-between">
           <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
             Avg. Util
           </span>
           <TrendBadge trend={summary?.trends?.utilization} />
         </div>
-        <p className="text-brand text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+        <p className="text-brand text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
           {summary?.avgUtil || '0%'}
         </p>
         <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
@@ -65,7 +65,7 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
         </span>
       </div>
 
-      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
         <div className="flex items-center justify-between">
           <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
             Service Tickets
@@ -82,7 +82,7 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
             </span>
           )}
         </div>
-        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
           {summary?.serviceTickets || '0 Active'}
         </p>
         <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
@@ -90,14 +90,14 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
         </span>
       </div>
 
-      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm">
+      <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
         <div className="flex items-center justify-between">
           <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
             Avg. Rental Term
           </span>
           <TrendBadge trend={summary?.trends?.avgRentalTerm} />
         </div>
-        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-3xl">
+        <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
           {summary?.avgRentalTerm || '0 Days'}
         </p>
         <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">

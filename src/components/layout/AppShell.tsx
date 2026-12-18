@@ -80,7 +80,7 @@ export function AppShell({ unreadCount, children }: AppShellProps) {
       <div className="bg-canvas text-ink flex min-h-screen flex-col font-sans transition-colors duration-200 md:flex-row">
         <DesktopSidebar user={user} unreadCount={unreadCount} isRouteActive={isRouteActive} />
 
-        <main className="mx-auto min-h-screen w-full max-w-6xl flex-1 px-4 pb-28 md:p-8 md:pb-8">
+        <main className="mx-auto min-h-screen w-full max-w-7xl flex-1 px-4 pb-28 md:px-5 md:py-5 md:pb-6 lg:px-7 lg:py-6 xl:px-8">
           <MobileHeader user={user} unreadCount={unreadCount} />
 
           <AnimatePresence mode="wait">

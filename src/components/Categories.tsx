@@ -126,7 +126,7 @@ export default function Categories() {
           )}
 
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
@@ -150,7 +150,7 @@ export default function Categories() {
               className="bg-surface border-edge-strong rounded-2xl border border-dashed"
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {filteredCategories.map((cat, index) => (
                 <motion.div
                   key={cat.id}

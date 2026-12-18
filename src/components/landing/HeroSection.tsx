@@ -30,7 +30,7 @@ export function HeroSection() {
   return (
     <section
       id="top"
-      className="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-20 lg:pb-28"
+      className="relative overflow-hidden pt-10 pb-16 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20"
     >
       {/* Subtle luxury warm ambient glows */}
       <div className="bg-brand-accent/12 pointer-events-none absolute top-[-12%] left-[8%] h-[420px] w-[420px] rounded-full blur-3xl" />
@@ -51,12 +51,12 @@ export function HeroSection() {
             </span>
           </div>
 
-          <h1 className="font-display text-ink text-4xl leading-[1.08] font-bold tracking-tight sm:text-5xl lg:text-[3.5rem]">
+          <h1 className="font-display text-ink text-4xl leading-[1.08] font-bold tracking-tight sm:text-[2.65rem] lg:text-[2.85rem] xl:text-[3.1rem]">
             Run your entire rental business.{' '}
             <span className="text-brand dark:text-brand-accent">Without spreadsheet chaos.</span>
           </h1>
 
-          <p className="text-ink-secondary mt-5 max-w-xl text-base leading-relaxed sm:text-lg">
+          <p className="text-ink-secondary mt-5 max-w-xl text-base leading-relaxed sm:text-[15.5px] lg:text-[16.5px]">
             Track assets, eliminate double-bookings, scan QR codes, manage security deposits, send
             GST-ready PDF invoices, and automate WhatsApp confirmations — from your phone or desk.
           </p>
@@ -65,7 +65,7 @@ export function HeroSection() {
             <Link
               to={ROUTES.SIGNUP}
               onClick={() => trackEvent('lp_cta_start_free_click', { location: 'hero' })}
-              className="bg-brand hover:bg-brand-hover text-brand-contrast shadow-brand/20 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-lg transition-all hover:-translate-y-0.5 active:translate-y-0 sm:text-base"
+              className="bg-brand hover:bg-brand-hover text-brand-contrast shadow-brand/20 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-lg transition-all hover:-translate-y-0.5 active:translate-y-0 sm:px-5 sm:py-3"
             >
               Start 14-Day Free Trial
               <ArrowRight className="h-4.5 w-4.5" />
@@ -73,7 +73,7 @@ export function HeroSection() {
 
             <a
               href="#apps"
-              className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all sm:text-base"
+              className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all sm:px-5 sm:py-3"
             >
               <Smartphone className="text-brand-accent h-4.5 w-4.5" />
               Get iOS &amp; Android App
@@ -150,7 +150,7 @@ export function HeroSection() {
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.22 }}
-                  className="font-display tabular-nums text-4xl font-bold tracking-tight text-white sm:text-[2.75rem]"
+                  className="font-display tabular-nums text-4xl font-bold tracking-tight text-white sm:text-[2.15rem] lg:text-[2.35rem]"
                 >
                   {active.amount}
                 </motion.p>

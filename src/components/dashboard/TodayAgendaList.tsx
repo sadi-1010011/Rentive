@@ -40,7 +40,7 @@ export function TodayAgendaList({
           return (
             <div
               key={item.id}
-              className={`dark:hover:bg-surface-muted flex flex-col justify-between gap-4 p-4 transition-all hover:bg-[#fcfbf9] md:flex-row md:items-center ${
+              className={`dark:hover:bg-surface-muted flex flex-col justify-between gap-4 p-4 transition-all hover:bg-[#fcfbf9] lg:flex-row lg:items-center ${
                 item.isCompleted ? 'bg-surface-alt opacity-60' : ''
               }`}
             >
@@ -55,7 +55,7 @@ export function TodayAgendaList({
                   />
                 </div>
 
-                <div className="flex w-full flex-col justify-between gap-3 md:flex-row md:items-center md:gap-4">
+                <div className="flex w-full flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-4">
                   <div>
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       <h4 className="text-ink text-sm font-bold">{item.assetName}</h4>
@@ -68,7 +68,7 @@ export function TodayAgendaList({
                     </p>
                   </div>
 
-                  <div className="mt-1 flex w-full items-center gap-2 md:mt-0 md:w-auto">
+                  <div className="mt-1 flex w-full items-center gap-2 lg:mt-0 lg:w-auto">
                     <button
                       type="button"
                       onClick={() => onViewDetails(item)}
@@ -82,7 +82,7 @@ export function TodayAgendaList({
                       type="button"
                       disabled={item.isCompleted || isUpdating}
                       onClick={() => onTriggerAction(item)}
-                      className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all md:flex-none ${
+                      className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all lg:flex-none ${
                         item.isCompleted
                           ? 'bg-surface-subtle text-ink-subtle cursor-default'
                           : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'

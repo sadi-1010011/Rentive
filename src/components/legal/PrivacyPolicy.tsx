@@ -1,91 +1,188 @@
-import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ThemeSwitcher } from '@/components/ui';
+import { PublicLayout } from '@/components/landing/PublicLayout';
+import { SeoHead } from '@/components/shared/SeoHead';
 import { ROUTES } from '@/constants';
 import { BRAND_META, SUPPORT_CONTACT } from '@/constants/marketing';
 
-export default function PrivacyPolicy() {
+const SECTIONS = [
+  {
+    id: 'information-collected',
+    title: '1. Information We Collect',
+    body: [
+      `When you register for or use ${BRAND_META.name}, we collect account information you provide directly — such as your full name, email address, phone number, business name, industry category, preferred currency, timezone, and notification preferences.`,
+      'As you run your rental operations, we store the workspace data you choose to add, including inventory items, SKUs, categories, pricing rules, bookings, customer records, maintenance logs, and generated invoice metadata.',
+      'We also collect basic technical and diagnostic information (such as browser type, device OS, and error telemetry) strictly to maintain performance, security, and uptime.',
+    ],
+  },
+  {
+    id: 'device-permissions',
+    title: '2. Device Permissions & Mobile Apps (Android & iOS)',
+    body: [
+      'On our Android, iOS, and Web applications, optional permissions such as camera access and photo library access are requested only when you scan asset QR codes or upload product and profile images.',
+      'We do not access your camera, gallery, or notifications in the background or for advertising purposes.',
+    ],
+  },
+  {
+    id: 'how-we-use-data',
+    title: '3. How We Use Your Data',
+    body: [
+      `We use collected information solely to provide, secure, and improve ${BRAND_META.name} — including account authentication, conflict-free scheduling, deposit and payment calculations, PDF invoice generation, revenue analytics, and responsive customer support.`,
+      'We never sell, rent, or trade your business or customer data to third-party advertisers or data brokers.',
+    ],
+  },
+  {
+    id: 'security-rls',
+    title: '4. Data Security & Workspace Isolation',
+    body: [
+      'Authentication is handled via Supabase Auth (supporting email/password, Google OAuth, and GitHub OAuth) with encrypted token transport over HTTPS.',
+      'All workspace records are stored in PostgreSQL protected by strict Row Level Security (RLS), ensuring each business account can only read or modify its own data.',
+    ],
+  },
+  {
+    id: 'cookies-storage',
+    title: '5. Cookies & Local Storage',
+    body: [
+      'We use essential browser storage solely to keep you signed in, remember your Light / Dark / System theme preference, cache workspace views for fast mobile loading, and support Progressive Web App (PWA) installation.',
+    ],
+  },
+  {
+    id: 'third-parties',
+    title: '6. Third-Party Services & WhatsApp Sharing',
+    body: [
+      'When you choose to share a booking confirmation, invoice, or reminder via WhatsApp, the pre-filled message is opened in WhatsApp under your own account and is governed by WhatsApp’s privacy policy.',
+      'Infrastructure providers (such as cloud hosting and Supabase database/auth services) process data strictly under contractual confidentiality and security obligations.',
+    ],
+  },
+  {
+    id: 'retention-deletion',
+    title: '7. Data Retention & Account Deletion',
+    body: [
+      'We retain your workspace data for as long as your account remains active or as needed to provide the service. You may export analytics CSV reports and download PDF invoices at any time.',
+      `To permanently delete your account and all associated workspace records, email ${SUPPORT_CONTACT.email} from your registered address or contact our support desk. Verified deletion requests are processed promptly.`,
+    ],
+  },
+  {
+    id: 'your-rights',
+    title: '8. Your Rights & Privacy Choices',
+    body: [
+      'Depending on your jurisdiction, you have the right to access, correct, export, restrict, or delete personal information we hold about you, as well as withdraw optional consent such as notification preferences inside your Profile settings.',
+    ],
+  },
+  {
+    id: 'childrens-privacy',
+    title: '9. Children’s Privacy',
+    body: [
+      `${BRAND_META.name} is designed for commercial rental business operators and is not intended for individuals under 18 years of age. We do not knowingly collect personal information from minors.`,
+    ],
+  },
+  {
+    id: 'policy-updates',
+    title: '10. Changes to This Policy',
+    body: [
+      'We may update this Privacy Policy periodically as our platform grows. Material changes will be reflected on this page with an updated effective date.',
+    ],
+  },
+] as const;
+
+interface PrivacyPolicyProps {
+  isAuthenticated?: boolean;
+}
+
+export default function PrivacyPolicy({ isAuthenticated = false }: PrivacyPolicyProps) {
   return (
-    <div className="bg-canvas text-ink min-h-screen font-sans">
-      <header className="border-edge bg-canvas/85 sticky top-0 z-20 border-b backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
-          <Link
-            to={ROUTES.LANDING}
-            className="text-ink-secondary hover:text-ink inline-flex items-center gap-1.5 text-sm font-semibold"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to {BRAND_META.name}
-          </Link>
-          <ThemeSwitcher compact layoutId="privacyThemeSwitcher" />
-        </div>
-      </header>
+    <PublicLayout isAuthenticated={isAuthenticated}>
+      {() => (
+        <>
+          <SeoHead
+            title="Privacy Policy"
+            description={`Read how ${BRAND_META.name} collects, protects, and manages your rental business data across Web, Android, and iOS.`}
+            path={ROUTES.PRIVACY}
+          />
 
-      <main className="mx-auto max-w-3xl space-y-8 px-4 py-12 sm:px-6 sm:py-16">
-        <div className="space-y-2">
-          <p className="text-brand text-xs font-bold tracking-widest uppercase">Legal</p>
-          <h1 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">
-            Privacy Policy
-          </h1>
-          <p className="text-ink-muted text-sm">Last updated: December {BRAND_META.year}</p>
-        </div>
+          <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+            <div className="border-edge mb-10 border-b pb-8">
+              <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+                Legal
+              </p>
+              <h1 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">
+                Privacy Policy
+              </h1>
+              <p className="text-ink-muted mt-2 text-sm">
+                Effective date: December {BRAND_META.year} · Applies to {BRAND_META.name} Web,
+                Android &amp; iOS apps
+              </p>
+            </div>
 
-        <section className="text-ink-secondary space-y-6 text-sm leading-relaxed">
-          <div>
-            <h2 className="font-display text-ink mb-2 text-lg font-bold">1. Information We Collect</h2>
-            <p>
-              When you create a {BRAND_META.name} account, we collect account details such as your
-              name, email address, phone number, business name, and preferences (currency, timezone,
-              and notification settings). As you operate your workspace, we store the inventory,
-              booking, customer, maintenance, and invoice records you enter.
-            </p>
-          </div>
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+              {/* Sticky Desktop Table of Contents */}
+              <aside className="hidden lg:col-span-3 lg:block">
+                <div className="bg-surface border-edge sticky top-24 rounded-2xl border p-4">
+                  <p className="text-ink mb-3 text-xs font-bold tracking-wider uppercase">
+                    On this page
+                  </p>
+                  <nav className="space-y-1.5" aria-label="Privacy policy sections">
+                    {SECTIONS.map((s) => (
+                      <a
+                        key={s.id}
+                        href={`#${s.id}`}
+                        className="text-ink-secondary hover:text-brand block text-xs leading-snug transition-colors"
+                      >
+                        {s.title}
+                      </a>
+                    ))}
+                  </nav>
+                </div>
+              </aside>
 
-          <div>
-            <h2 className="font-display text-ink mb-2 text-lg font-bold">2. How We Use Your Data</h2>
-            <p>
-              We use your data strictly to deliver, maintain, and improve the {BRAND_META.name} Web,
-              Android, and iOS applications — including authentication, conflict-free scheduling,
-              PDF invoice generation, analytics reporting, and customer support. We do not sell your
-              data to third parties.
-            </p>
-          </div>
+              {/* Policy Content */}
+              <article className="space-y-8 lg:col-span-9">
+                {SECTIONS.map((section) => (
+                  <section key={section.id} id={section.id} className="scroll-mt-24 space-y-2.5">
+                    <h2 className="font-display text-ink text-lg font-bold sm:text-xl">
+                      {section.title}
+                    </h2>
+                    {section.body.map((para) => (
+                      <p
+                        key={para}
+                        className="text-ink-secondary text-sm leading-relaxed"
+                      >
+                        {para}
+                      </p>
+                    ))}
+                  </section>
+                ))}
 
-          <div>
-            <h2 className="font-display text-ink mb-2 text-lg font-bold">
-              3. Data Security &amp; Isolation
-            </h2>
-            <p>
-              Workspaces are authenticated using Supabase Auth and isolated at the database level
-              with PostgreSQL Row Level Security (RLS), ensuring each business can only access its
-              own records.
-            </p>
-          </div>
-
-          <div>
-            <h2 className="font-display text-ink mb-2 text-lg font-bold">4. Your Choices &amp; Export</h2>
-            <p>
-              You may update your profile details, export analytics reports to CSV, download PDF
-              invoices, or request deletion of your account and associated workspace data at any
-              time by contacting us.
-            </p>
-          </div>
-
-          <div>
-            <h2 className="font-display text-ink mb-2 text-lg font-bold">5. Contact Us</h2>
-            <p>
-              For privacy inquiries or data deletion requests, reach out to{' '}
-              <a href={SUPPORT_CONTACT.mailtoUrl} className="text-brand font-semibold hover:underline">
-                {SUPPORT_CONTACT.email}
-              </a>{' '}
-              or call{' '}
-              <a href={SUPPORT_CONTACT.telUrl} className="text-brand font-semibold hover:underline">
-                {SUPPORT_CONTACT.phone}
-              </a>
-              .
-            </p>
-          </div>
-        </section>
-      </main>
-    </div>
+                <section className="bg-surface-alt border-edge rounded-2xl border p-6">
+                  <h2 className="font-display text-ink mb-2 text-lg font-bold">
+                    11. Contact Our Privacy Team
+                  </h2>
+                  <p className="text-ink-secondary text-sm leading-relaxed">
+                    For privacy inquiries, data exports, or account deletion requests, reach us at{' '}
+                    <a
+                      href={SUPPORT_CONTACT.mailtoUrl}
+                      className="text-brand font-semibold hover:underline"
+                    >
+                      {SUPPORT_CONTACT.email}
+                    </a>
+                    , call{' '}
+                    <a
+                      href={SUPPORT_CONTACT.telUrl}
+                      className="text-brand font-semibold hover:underline"
+                    >
+                      {SUPPORT_CONTACT.phone}
+                    </a>
+                    , or visit our{' '}
+                    <Link to={ROUTES.CONTACT} className="text-brand font-semibold hover:underline">
+                      Contact page
+                    </Link>
+                    .
+                  </p>
+                </section>
+              </article>
+            </div>
+          </section>
+        </>
+      )}
+    </PublicLayout>
   );
 }

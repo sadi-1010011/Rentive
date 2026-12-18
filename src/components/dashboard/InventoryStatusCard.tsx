@@ -22,14 +22,16 @@ export function InventoryStatusCard({
   ];
 
   return (
-    <div className="bg-surface border-edge relative flex h-full flex-col overflow-hidden rounded-2xl border p-6 shadow-sm">
+    <div className="bg-surface border-edge relative flex h-full flex-col overflow-hidden rounded-2xl border p-6 shadow-sm md:p-5 lg:p-6">
       <div className="flex-1">
-        <h4 className="text-ink mb-1 text-lg font-bold">Inventory Status</h4>
-        <p className="text-ink-secondary dark:text-ink-muted mb-6 text-sm">
+        <h4 className="text-ink mb-1 text-lg font-bold md:text-base lg:text-lg">
+          Inventory Status
+        </h4>
+        <p className="text-ink-secondary dark:text-ink-muted mb-6 text-sm md:mb-4 md:text-[13px]">
           Real-time status of your assets.
         </p>
 
-        <div className="mb-6 space-y-4">
+        <div className="mb-6 space-y-4 md:mb-5 md:space-y-3">
           {rows.map((row) => (
             <div key={row.label}>
               <div className="mb-1.5 flex justify-between text-xs font-semibold">
@@ -51,7 +53,7 @@ export function InventoryStatusCard({
         variant="primary"
         size="lg"
         onClick={() => navigate(ROUTES.INVENTORY)}
-        className="dark:bg-brand dark:hover:bg-brand-hover mt-auto min-h-12 w-full bg-[#111111] hover:bg-[#222222]"
+        className="dark:bg-brand dark:hover:bg-brand-hover mt-auto min-h-12 w-full bg-[#111111] hover:bg-[#222222] md:min-h-10 md:py-2.5 md:text-sm"
       >
         Manage Inventory
       </Button>

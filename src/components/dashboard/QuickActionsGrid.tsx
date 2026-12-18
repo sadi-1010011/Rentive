@@ -38,7 +38,7 @@ export function QuickActionsGrid({ onOpenQRScanner }: QuickActionsGridProps) {
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4 md:gap-4">
+    <div className="grid grid-cols-2 gap-3.5 md:grid-cols-2 md:gap-3 lg:grid-cols-4 lg:gap-4">
       {actions.map((action) => {
         const Icon = action.icon;
         return (
@@ -47,12 +47,14 @@ export function QuickActionsGrid({ onOpenQRScanner }: QuickActionsGridProps) {
             type="button"
             whileTap={{ scale: 0.96 }}
             onClick={action.onClick}
-            className="bg-surface group border-edge flex min-h-28 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border p-5 shadow-sm transition-shadow hover:shadow-md md:p-6"
+            className="bg-surface group border-edge flex min-h-28 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border p-5 shadow-sm transition-shadow hover:shadow-md md:min-h-22 md:gap-2.5 md:p-4 lg:min-h-24 lg:p-4.5"
           >
-            <div className="bg-brand-tint text-brand group-hover:bg-brand flex h-12 w-12 items-center justify-center rounded-full transition-colors group-hover:text-white dark:group-hover:text-[#111111]">
-              <Icon className="h-6 w-6" />
+            <div className="bg-brand-tint text-brand group-hover:bg-brand flex h-12 w-12 items-center justify-center rounded-full transition-colors group-hover:text-white md:h-10 md:w-10 lg:h-11 lg:w-11 dark:group-hover:text-[#111111]">
+              <Icon className="h-6 w-6 md:h-5 md:w-5" />
             </div>
-            <span className="text-ink text-center text-sm font-bold">{action.label}</span>
+            <span className="text-ink text-center text-sm font-bold md:text-[13px]">
+              {action.label}
+            </span>
           </motion.button>
         );
       })}

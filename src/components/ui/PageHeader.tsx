@@ -40,7 +40,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'border-edge flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center',
+        'border-edge flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center md:pb-3.5',
         hideTitleOnMobile && !actions ? 'hidden md:flex' : 'flex',
         hideTitleOnMobile ? 'justify-end md:justify-between' : 'justify-between',
         className,
@@ -60,11 +60,15 @@ export function PageHeader({
           </button>
         )}
         <div className="min-w-0">
-          <h1 className="text-ink flex items-center gap-2.5 truncate text-2xl font-bold tracking-tight md:text-3xl">
+          <h1 className="text-ink flex items-center gap-2.5 truncate text-2xl font-bold tracking-tight md:text-[22px] lg:text-2xl">
             {icon}
             <span className="truncate">{title}</span>
           </h1>
-          {subtitle && <p className="text-ink-muted mt-1 text-sm font-medium">{subtitle}</p>}
+          {subtitle && (
+            <p className="text-ink-muted mt-1 text-sm font-medium md:mt-0.5 md:text-xs lg:text-[13px]">
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
 

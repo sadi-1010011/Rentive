@@ -6,6 +6,8 @@
 
 export const ROUTES = {
   LANDING: '/',
+  ABOUT: '/about',
+  CONTACT: '/contact',
   LOGIN: '/login',
   SIGNUP: '/signup',
   PRIVACY: '/privacy',

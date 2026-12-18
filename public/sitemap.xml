@@ -6,8 +6,13 @@
     <changefreq>weekly</changefreq>
   </url>
   <url>
-    <loc>/login</loc>
-    <priority>0.6</priority>
+    <loc>/about</loc>
+    <priority>0.8</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>/contact</loc>
+    <priority>0.8</priority>
     <changefreq>monthly</changefreq>
   </url>
   <url>
@@ -16,13 +21,18 @@
     <changefreq>monthly</changefreq>
   </url>
   <url>
+    <loc>/login</loc>
+    <priority>0.5</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
     <loc>/privacy</loc>
-    <priority>0.3</priority>
+    <priority>0.4</priority>
     <changefreq>yearly</changefreq>
   </url>
   <url>
     <loc>/terms</loc>
-    <priority>0.3</priority>
+    <priority>0.4</priority>
     <changefreq>yearly</changefreq>
   </url>
 </urlset>

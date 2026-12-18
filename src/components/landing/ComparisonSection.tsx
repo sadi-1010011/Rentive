@@ -5,13 +5,13 @@ import { EASE_OUT_EXPO } from '@/lib/motion';
 
 export function ComparisonSection() {
   return (
-    <section className="border-edge bg-surface-alt border-y py-16 sm:py-24">
+    <section className="border-edge bg-surface-alt border-y py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-12 max-w-2xl text-center">
           <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
             Why Operators Switch
           </p>
-          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">
+          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
             Replace guesswork with calm control.
           </h2>
           <p className="text-ink-secondary mt-3 text-sm sm:text-base">

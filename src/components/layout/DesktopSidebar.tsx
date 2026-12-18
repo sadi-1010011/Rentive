@@ -44,17 +44,19 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
   ];
 
   return (
-    <aside className="bg-surface-alt border-edge sticky top-0 hidden h-screen w-64 flex-col justify-between border-r p-6 md:flex">
-      <div className="space-y-8">
+    <aside className="bg-surface-alt border-edge sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r md:flex md:w-52 md:p-3.5 lg:w-56 lg:p-4 xl:w-60 xl:p-5">
+      <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <img
               src="/favicon.svg"
               alt="Rentive logo"
-              className="h-10 w-10 rounded-xl shadow-sm"
+              className="h-8 w-8 rounded-xl shadow-sm lg:h-9 lg:w-9"
             />
             <div>
-              <h2 className="text-ink font-sans text-xl font-bold tracking-tight">Rentive</h2>
+              <h2 className="text-ink font-sans text-lg font-bold tracking-tight lg:text-xl">
+                Rentive
+              </h2>
               <span className="text-ink-muted text-[9px] font-bold tracking-wider uppercase">
                 Workspace Hub
               </span>
@@ -62,7 +64,7 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
           </div>
         </div>
 
-        <nav className="space-y-1" aria-label="Main Navigation">
+        <nav className="space-y-0.5" aria-label="Main Navigation">
           {PRIMARY_NAV.map((item) => {
             const Icon = item.icon;
             const isActive = isRouteActive(item.path);
@@ -72,7 +74,7 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => navigate(item.path)}
-                className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-4 py-3.5 text-sm font-semibold tracking-wide transition-colors duration-150 ${
+                className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors duration-150 lg:px-3.5 lg:text-sm ${
                   isActive
                     ? 'text-brand'
                     : 'text-ink-secondary dark:hover:bg-surface-muted hover:text-ink hover:bg-white/60'
@@ -85,9 +87,9 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
                     className="bg-surface border-edge absolute inset-0 rounded-xl border shadow-sm"
                   />
                 )}
-                <div className="relative z-10 flex items-center gap-3.5">
+                <div className="relative z-10 flex items-center gap-3">
                   <Icon
-                    className={`h-5 w-5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
+                    className={`h-4 w-4 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
                   />
                   <span>{item.label}</span>
                 </div>
@@ -97,7 +99,7 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
               </button>
             );
           })}
-          <div className="border-edge mt-4 space-y-1 border-t pt-4">
+          <div className="border-edge mt-3 space-y-0.5 border-t pt-3">
             {secondaryNav.map((item) => {
               const Icon = item.icon;
               const isActive = isRouteActive(item.path);
@@ -107,7 +109,7 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => navigate(item.path)}
-                  className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold tracking-wide transition-colors duration-150 ${
+                  className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors duration-150 lg:px-3.5 lg:text-sm ${
                     isActive
                       ? 'text-brand'
                       : 'text-ink-secondary dark:hover:bg-surface-muted hover:text-ink hover:bg-white/60'
@@ -120,9 +122,9 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
                       className="bg-surface border-edge absolute inset-0 rounded-xl border shadow-sm"
                     />
                   )}
-                  <div className="relative z-10 flex items-center gap-3.5">
+                  <div className="relative z-10 flex items-center gap-3">
                     <Icon
-                      className={`h-4.5 w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
+                      className={`h-4 w-4 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
                     />
                     <span>{item.label}</span>
                   </div>
@@ -140,18 +142,18 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
         </nav>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <ThemeSwitcher compact layoutId="sidebarThemeSwitcher" />
         <button
           type="button"
           onClick={() => navigate(ROUTES.PROFILE)}
-          className="bg-surface hover:bg-surface-muted border-edge flex w-full cursor-pointer items-center gap-3 rounded-xl border p-4 text-left shadow-sm transition-colors"
+          className="bg-surface hover:bg-surface-muted border-edge flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left shadow-sm transition-colors lg:p-3"
         >
-          <div className="bg-surface-subtle text-ink flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-xs font-bold shadow-inner">
+          <div className="bg-surface-subtle text-ink flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold shadow-inner lg:h-9 lg:w-9">
             {user?.avatar ? (
               <img src={user.avatar} alt="Avatar" className="h-full w-full object-cover" />
             ) : (
-              <User className="text-ink-faint h-5 w-5" />
+              <User className="text-ink-faint h-4.5 w-4.5" />
             )}
           </div>
           <div className="min-w-0">

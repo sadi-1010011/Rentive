@@ -21,7 +21,7 @@ export function RevenueMetricCard({ period, onPeriodChange, data }: RevenueMetri
   const active = data[period];
 
   return (
-    <div className="group hover:border-brand-accent/30 relative flex min-h-44 flex-col justify-between overflow-hidden rounded-3xl border border-[#2a2a2a] bg-linear-to-br from-[#111111] to-[#1a1a1a] p-6 text-white shadow-xl transition-all duration-500">
+    <div className="group hover:border-brand-accent/30 relative flex min-h-44 flex-col justify-between overflow-hidden rounded-3xl border border-[#2a2a2a] bg-linear-to-br from-[#111111] to-[#1a1a1a] p-6 text-white shadow-xl transition-all duration-500 md:min-h-36 md:rounded-2xl md:p-5 lg:min-h-40 lg:p-6">
       <div className="from-brand-accent/10 group-hover:from-brand-accent/20 pointer-events-none absolute top-0 right-0 h-64 w-64 translate-x-1/3 -translate-y-1/3 transform rounded-full bg-linear-to-bl to-transparent blur-3xl transition-all duration-500" />
       <div className="from-brand-accent/5 group-hover:from-brand-accent/10 pointer-events-none absolute bottom-0 left-0 h-48 w-48 -translate-x-1/3 translate-y-1/3 transform rounded-full bg-linear-to-tr to-transparent blur-2xl transition-all duration-500" />
 
@@ -35,7 +35,7 @@ export function RevenueMetricCard({ period, onPeriodChange, data }: RevenueMetri
                   key={key}
                   type="button"
                   onClick={() => onPeriodChange(key)}
-                  className={`relative cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-bold tracking-wider transition-colors ${
+                  className={`relative cursor-pointer rounded-full px-3 py-1.5 text-[11px] font-bold tracking-wider transition-colors md:px-2.5 md:py-1 md:text-[10px] lg:px-3 lg:text-[11px] ${
                     isActive ? 'text-[#111111]' : 'text-gray-400 hover:text-gray-200'
                   }`}
                 >
@@ -59,13 +59,13 @@ export function RevenueMetricCard({ period, onPeriodChange, data }: RevenueMetri
           <p className="text-sm font-medium tracking-wide text-gray-400">Total Revenue</p>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 md:flex-wrap lg:flex-nowrap">
           <motion.p
             key={period}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-            className="bg-linear-to-r from-white to-gray-300 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent tabular-nums drop-shadow-sm md:text-5xl"
+            className="bg-linear-to-r from-white to-gray-300 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent tabular-nums drop-shadow-sm md:text-3xl lg:text-[2.25rem] xl:text-[2.5rem]"
           >
             {active.amount}
           </motion.p>

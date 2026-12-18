@@ -101,8 +101,8 @@ export default function CalendarView() {
         backTo={ROUTES.DASHBOARD}
       />
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <div className="bg-surface border-edge rounded-2xl border p-6 shadow-sm md:col-span-2">
+      <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-3">
+        <div className="bg-surface border-edge rounded-2xl border p-6 shadow-sm md:p-5 lg:col-span-2 lg:p-6">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-ink text-lg font-bold">
               {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}

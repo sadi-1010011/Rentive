@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ArrowRight, Smartphone } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { SeoHead } from '@/components/shared/SeoHead';
 import { ROUTES } from '@/constants';
+import { FAQ_ITEMS } from '@/constants/marketing';
 import { trackEvent } from '@/lib/analytics';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { ComparisonSection } from './ComparisonSection';
@@ -15,7 +17,9 @@ import { IndustriesSection } from './IndustriesSection';
 import { LandingFooter } from './LandingFooter';
 import { LandingNavbar } from './LandingNavbar';
 import { MobileAppsSection } from './MobileAppsSection';
+import { PlatformHighlightsStrip } from './PlatformHighlightsStrip';
 import { PricingSection } from './PricingSection';
+import { RoiCalculatorSection } from './RoiCalculatorSection';
 import type { AppPlatform } from './StoreBadges';
 import { StoreBadgeModal } from './StoreBadgeModal';
 import { TrustSecuritySection } from './TrustSecuritySection';
@@ -24,9 +28,34 @@ interface LandingPageProps {
   isAuthenticated?: boolean;
 }
 
+const FAQ_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQ_ITEMS.map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: {
+      '@type': 'Answer',
+      text: item.answer,
+    },
+  })),
+};
+
 export default function LandingPage({ isAuthenticated = false }: LandingPageProps) {
   const [comingSoonPlatform, setComingSoonPlatform] = useState<AppPlatform | null>(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
+  const { hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.replace('#', ''));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [hash]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -42,14 +71,22 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
 
   return (
     <MotionConfig reducedMotion="user">
+      <SeoHead
+        title="Rentive — Rental Management Software for Web, Android & iOS"
+        description="Track inventory, prevent double-bookings, scan QR codes, manage security deposits, generate GST-ready PDF invoices, and automate WhatsApp confirmations from one elegant dashboard."
+        path={ROUTES.LANDING}
+        jsonLd={FAQ_SCHEMA}
+      />
       <div className="bg-canvas text-ink min-h-screen font-sans transition-colors duration-200">
         <LandingNavbar isAuthenticated={isAuthenticated} />
 
         <main>
           <HeroSection />
+          <PlatformHighlightsStrip />
           <ComparisonSection />
           <FeatureShowcase />
           <IndustriesSection />
+          <RoiCalculatorSection />
           <HowItWorksSection />
           <MobileAppsSection onOpenComingSoon={setComingSoonPlatform} />
           <TrustSecuritySection />
@@ -71,11 +108,16 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
               className="border-edge bg-surface/92 fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-2xl border p-2 shadow-xl backdrop-blur-xl md:hidden"
             >
               <Link
-                to={ROUTES.SIGNUP}
-                onClick={() => trackEvent('lp_cta_start_free_click', { location: 'sticky_mobile' })}
+                to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.SIGNUP}
+                onClick={() =>
+                  trackEvent(
+                    isAuthenticated ? 'lp_cta_dashboard_click' : 'lp_cta_start_free_click',
+                    { location: 'sticky_mobile' },
+                  )
+                }
                 className="bg-brand hover:bg-brand-hover text-brand-contrast inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
               >
-                Start Free Trial
+                {isAuthenticated ? 'Open Dashboard' : 'Start Free Trial'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <a

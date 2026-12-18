@@ -195,11 +195,11 @@ export default function Dashboard() {
   if (isLoadingAssets || isLoadingBookings) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-2">
           <SkeletonMetric />
           <SkeletonMetric />
         </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-2">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -267,7 +267,7 @@ export default function Dashboard() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-2">
         <RevenueMetricCard
           period={revenuePeriod}
           onPeriodChange={setRevenuePeriod}

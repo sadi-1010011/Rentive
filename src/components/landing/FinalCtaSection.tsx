@@ -7,11 +7,11 @@ export function FinalCtaSection() {
   return (
     <section className="py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] px-6 py-14 text-center text-[#f5f4f0] shadow-2xl sm:px-12 sm:py-20">
+        <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] px-6 py-14 text-center text-[#f5f4f0] shadow-2xl sm:px-10 sm:py-14 lg:py-16">
           <div className="pointer-events-none absolute top-[-30%] left-1/2 h-72 w-[36rem] -translate-x-1/2 rounded-full bg-[#d4af37]/15 blur-3xl" />
 
           <div className="relative mx-auto max-w-2xl space-y-6">
-            <h2 className="font-display text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-5xl">
+            <h2 className="font-display text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-[2.15rem] lg:text-[2.5rem]">
               Ready to retire your rental spreadsheet?
             </h2>
             <p className="text-sm leading-relaxed text-[#c8c2b4] sm:text-base">

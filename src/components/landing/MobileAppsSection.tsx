@@ -20,9 +20,9 @@ interface MobileAppsSectionProps {
 
 export function MobileAppsSection({ onOpenComingSoon }: MobileAppsSectionProps) {
   return (
-    <section id="apps" className="py-16 sm:py-24">
+    <section id="apps" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] p-7 text-[#f5f4f0] shadow-2xl sm:p-12 lg:p-14">
+        <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] p-7 text-[#f5f4f0] shadow-2xl sm:p-9 lg:p-11">
           <div className="pointer-events-none absolute top-[-20%] right-[-10%] h-80 w-80 rounded-full bg-[#d4af37]/15 blur-3xl" />
           <div className="pointer-events-none absolute bottom-[-25%] left-[-10%] h-64 w-64 rounded-full bg-[#d4af37]/10 blur-3xl" />
 
@@ -34,7 +34,7 @@ export function MobileAppsSection({ onOpenComingSoon }: MobileAppsSectionProps) 
                 Android &amp; iOS Apps
               </div>
 
-              <h2 className="font-display text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-4xl">
+              <h2 className="font-display text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-[2rem] lg:text-[2.2rem]">
                 Your entire rental counter. Right in your pocket.
               </h2>
 

@@ -15,6 +15,8 @@ import Splash from './components/Splash';
 import Auth from './components/Auth';
 import Onboarding from './components/Onboarding';
 
+const AboutPage = lazy(() => import('./components/pages/AboutPage'));
+const ContactPage = lazy(() => import('./components/pages/ContactPage'));
 const PrivacyPolicy = lazy(() => import('./components/legal/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./components/legal/TermsOfService'));
 const Dashboard = lazy(() => import('./components/Dashboard'));
@@ -37,6 +39,8 @@ function RouteFallback() {
 
 const PUBLIC_PATHS = new Set<string>([
   ROUTES.LANDING,
+  ROUTES.ABOUT,
+  ROUTES.CONTACT,
   ROUTES.LOGIN,
   ROUTES.SIGNUP,
   ROUTES.PRIVACY,
@@ -60,15 +64,31 @@ export default function App() {
     Boolean(isAuthenticated && user?.hasCompletedOnboarding),
   );
 
-  // Instant public routes (Landing, Legal) — zero splash delay and zero auth redirect
+  // Instant public routes (Landing, About, Contact, Legal) — zero splash delay and zero auth redirect
   if (location.pathname === ROUTES.LANDING) {
     return <LandingPage isAuthenticated={isAuthenticated === true} />;
+  }
+
+  if (location.pathname === ROUTES.ABOUT) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <AboutPage isAuthenticated={isAuthenticated === true} />
+      </Suspense>
+    );
+  }
+
+  if (location.pathname === ROUTES.CONTACT) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <ContactPage isAuthenticated={isAuthenticated === true} />
+      </Suspense>
+    );
   }
 
   if (location.pathname === ROUTES.PRIVACY) {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <PrivacyPolicy />
+        <PrivacyPolicy isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   }
@@ -76,7 +96,7 @@ export default function App() {
   if (location.pathname === ROUTES.TERMS) {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <TermsOfService />
+        <TermsOfService isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   }

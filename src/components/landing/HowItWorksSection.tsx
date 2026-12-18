@@ -28,13 +28,13 @@ const STEPS = [
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="py-16 sm:py-24">
+    <section id="how-it-works" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-12 max-w-2xl text-center">
           <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
             How It Works
           </p>
-          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">
+          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
             Live in under 2 minutes. Zero training required.
           </h2>
         </div>

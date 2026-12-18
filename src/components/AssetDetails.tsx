@@ -146,7 +146,7 @@ export default function AssetDetails() {
     return (
       <div className="animate-fadeIn space-y-6">
         <PageHeader title="Asset Details" backTo={ROUTES.INVENTORY} />
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 md:gap-6 lg:grid-cols-2">
           <SkeletonCard />
           <SkeletonCard />
         </div>
@@ -179,7 +179,7 @@ export default function AssetDetails() {
           actions={<StatusBadge status={effectiveStatus} type="asset" />}
         />
 
-        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 md:gap-8">
+        <div className="grid grid-cols-1 items-start gap-5 md:gap-6 lg:grid-cols-2 lg:gap-7">
           <AssetHeroGallery
             asset={asset}
             effectiveStatus={effectiveStatus}

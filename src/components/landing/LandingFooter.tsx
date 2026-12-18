@@ -11,26 +11,22 @@ interface LandingFooterProps {
 export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
   return (
     <footer className="border-edge bg-surface-alt border-t pt-14 pb-24 sm:pb-12">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           {/* Brand Column */}
-          <div className="space-y-4 md:col-span-5">
-            <a href="#top" className="inline-flex items-center gap-2.5">
+          <div className="space-y-4 md:col-span-4">
+            <Link to={ROUTES.LANDING} className="inline-flex items-center gap-2.5">
               <img src="/favicon.svg" alt="Rentive logo" className="h-9 w-9 rounded-xl shadow-sm" />
               <span className="font-display text-ink text-xl font-bold tracking-tight">
                 {BRAND_META.name}
               </span>
-            </a>
+            </Link>
             <p className="text-ink-secondary max-w-xs text-xs leading-relaxed">
               Modern rental management software for physical-asset operators across Web, Android,
               and iOS.
             </p>
             <div className="pt-1">
-              <StoreBadges
-                size="sm"
-                location="footer"
-                onOpenComingSoon={onOpenComingSoon}
-              />
+              <StoreBadges size="sm" location="footer" onOpenComingSoon={onOpenComingSoon} />
             </div>
           </div>
 
@@ -39,34 +35,34 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
             <p className="text-ink text-xs font-bold tracking-wider uppercase">Product</p>
             <ul className="space-y-2.5 text-xs">
               {[
-                ['Features', '#features'],
-                ['Industries', '#industries'],
-                ['How It Works', '#how-it-works'],
-                ['Mobile Apps', '#apps'],
-                ['Pricing', '#pricing'],
-                ['FAQ', '#faq'],
-              ].map(([label, href]) => (
-                <li key={href}>
-                  <a href={href} className="text-ink-secondary hover:text-ink transition-colors">
+                ['Features', '/#features'],
+                ['Industries', '/#industries'],
+                ['How It Works', '/#how-it-works'],
+                ['Mobile Apps', '/#apps'],
+                ['Pricing', '/#pricing'],
+                ['FAQ', '/#faq'],
+              ].map(([label, to]) => (
+                <li key={to}>
+                  <Link to={to} className="text-ink-secondary hover:text-ink transition-colors">
                     {label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Access & Legal */}
-          <div className="space-y-3 md:col-span-2">
-            <p className="text-ink text-xs font-bold tracking-wider uppercase">Platform</p>
+          {/* Company & Legal */}
+          <div className="space-y-3 md:col-span-3">
+            <p className="text-ink text-xs font-bold tracking-wider uppercase">Company &amp; Legal</p>
             <ul className="space-y-2.5 text-xs">
               <li>
-                <Link to={ROUTES.LOGIN} className="text-ink-secondary hover:text-ink">
-                  Log In
+                <Link to={ROUTES.ABOUT} className="text-ink-secondary hover:text-ink">
+                  About Us
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.SIGNUP} className="text-ink-secondary hover:text-ink">
-                  Start Free Trial
+                <Link to={ROUTES.CONTACT} className="text-ink-secondary hover:text-ink">
+                  Contact &amp; Support
                 </Link>
               </li>
               <li>
@@ -79,19 +75,29 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                   Terms of Service
                 </Link>
               </li>
+              <li>
+                <Link to={ROUTES.LOGIN} className="text-ink-secondary hover:text-ink">
+                  Log In
+                </Link>
+              </li>
+              <li>
+                <Link to={ROUTES.SIGNUP} className="text-ink-secondary hover:text-ink">
+                  Start Free Trial
+                </Link>
+              </li>
             </ul>
           </div>
 
           {/* Contact Column (centralized from SUPPORT_CONTACT) */}
           <div className="space-y-3 md:col-span-3">
-            <p className="text-ink text-xs font-bold tracking-wider uppercase">Contact</p>
+            <p className="text-ink text-xs font-bold tracking-wider uppercase">Get in Touch</p>
             <ul className="space-y-2.5 text-xs">
               <li>
                 <a
                   href={SUPPORT_CONTACT.mailtoUrl}
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
-                  <Mail className="text-brand-accent h-3.5 w-3.5" />
+                  <Mail className="text-brand-accent h-3.5 w-3.5 shrink-0" />
                   {SUPPORT_CONTACT.email}
                 </a>
               </li>
@@ -100,7 +106,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                   href={SUPPORT_CONTACT.telUrl}
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
-                  <Phone className="text-brand-accent h-3.5 w-3.5" />
+                  <Phone className="text-brand-accent h-3.5 w-3.5 shrink-0" />
                   {SUPPORT_CONTACT.phone}
                 </a>
               </li>
@@ -111,7 +117,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                   rel="noopener noreferrer"
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
-                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                  <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                   Chat on WhatsApp
                 </a>
               </li>

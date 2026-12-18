@@ -5,45 +5,91 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="Rentive is a modern rental management platform for tracking physical assets, bookings, customers, maintenance schedules, and revenue analytics."
+      content="Rentive is an all-in-one rental management platform for tracking inventory, preventing double-bookings, scanning QR codes, managing security deposits, generating GST-ready PDF invoices, and automating WhatsApp reminders across Web, Android, and iOS."
     />
+    <meta
+      name="keywords"
+      content="rental management software, equipment rental app, camera rental software, inventory tracking, booking calendar, security deposit tracking, rental invoicing, GST invoice, WhatsApp rental reminders, Rentive"
+    />
+    <meta name="author" content="Rentive" />
+    <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#faf9f6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Rentive" />
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Rentive — Rental Management" />
+    <meta property="og:site_name" content="Rentive" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Rentive — Rental Management Software for Web, Android & iOS" />
     <meta
       property="og:description"
-      content="Manage your rental assets, bookings, customers, and analytics from one minimal, mobile-first dashboard."
+      content="Track assets, prevent double-bookings, manage deposits, send GST-ready PDF invoices, and automate WhatsApp confirmations from one elegant dashboard."
     />
     <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Rentive — Rental Management Platform" />
+
+    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Rentive — Rental Management" />
+    <meta name="twitter:title" content="Rentive — Rental Management Software for Web, Android & iOS" />
     <meta
       name="twitter:description"
       content="Track assets, prevent double-bookings, scan QR codes, and send GST-ready PDF invoices & WhatsApp confirmations across Web, Android, and iOS."
     />
     <meta name="twitter:image" content="/og-image.png" />
+
+    <!-- Icons -->
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" sizes="any" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
-    <title>Rentive — Rental Management</title>
+
+    <title>Rentive — Rental Management Software for Web, Android &amp; iOS</title>
+
+    <!-- Structured Data (Organization, WebSite, SoftwareApplication) -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "Rentive",
-        "applicationCategory": "BusinessApplication",
-        "operatingSystem": "Web, Android, iOS",
-        "description": "Modern rental management platform for tracking physical assets, bookings, security deposits, GST-ready PDF invoices, WhatsApp confirmations, maintenance logs, and revenue analytics.",
-        "offers": {
-          "@type": "Offer",
-          "price": "999",
-          "priceCurrency": "INR"
-        }
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Rentive",
+            "email": "rentive.hub@gmail.com",
+            "telephone": "+916238998062",
+            "logo": "/pwa-512x512.png",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "telephone": "+916238998062",
+              "email": "rentive.hub@gmail.com",
+              "contactType": "customer support",
+              "availableLanguage": ["English"]
+            }
+          },
+          {
+            "@type": "WebSite",
+            "name": "Rentive",
+            "description": "Modern rental management platform for physical-asset businesses."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Rentive",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, Android, iOS",
+            "description": "All-in-one rental management software for tracking inventory, preventing double-bookings, managing security deposits, generating GST-ready PDF invoices, sending WhatsApp reminders, maintenance logs, and revenue analytics.",
+            "offers": {
+              "@type": "AggregateOffer",
+              "lowPrice": "799",
+              "highPrice": "4999",
+              "priceCurrency": "INR",
+              "offerCount": "3"
+            }
+          }
+        ]
       }
     </script>
+
     <script>
       (function () {
         try {
@@ -63,4 +109,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
