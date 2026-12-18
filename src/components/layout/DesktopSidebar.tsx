@@ -4,7 +4,6 @@ import {
   CalendarCheck2,
   CalendarDays,
   FolderTree,
-  KeyRound,
   LayoutGridIcon,
   Package,
   User,
@@ -49,9 +48,11 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
       <div className="space-y-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="bg-surface border-edge flex h-10 w-10 items-center justify-center rounded-full border shadow-sm">
-              <KeyRound className="text-brand-accent h-5 w-5 stroke-[1.5]" />
-            </div>
+            <img
+              src="/favicon.svg"
+              alt="Rentive logo"
+              className="h-10 w-10 rounded-xl shadow-sm"
+            />
             <div>
               <h2 className="text-ink font-sans text-xl font-bold tracking-tight">Rentive</h2>
               <span className="text-ink-muted text-[9px] font-bold tracking-wider uppercase">

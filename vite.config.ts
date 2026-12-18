@@ -12,11 +12,16 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'script-defer',
-        includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'maskable-icon-512x512.png'],
+        includeAssets: [
+          'favicon.ico',
+          'favicon.svg',
+          'apple-touch-icon-180x180.png',
+          'maskable-icon-512x512.png',
+        ],
         manifest: {
           name: 'Rentive',
           short_name: 'Rentive',
-          description: 'Rentive - Rental Management Application',
+          description: 'Manage your rental assets, bookings, customers, and analytics.',
           theme_color: '#faf9f6',
           background_color: '#faf9f6',
           display: 'standalone',
@@ -24,6 +29,12 @@ export default defineConfig(() => {
           id: '/',
           orientation: 'portrait',
           icons: [
+            {
+              src: 'favicon.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'any'
+            },
             {
               src: 'pwa-64x64.png',
               sizes: '64x64',

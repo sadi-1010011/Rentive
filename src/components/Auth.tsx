@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v4';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  KeyRound,
   Mail,
   Lock,
   User,
@@ -16,12 +16,14 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { Button, Input, ThemeSwitcher } from '@/components/ui';
+import { ROUTES } from '@/constants';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
 import { getErrorMessage } from '@/types/api';
 
 interface AuthProps {
   onLogin: () => void;
+  initialMode?: AuthMode;
 }
 
 type AuthMode = 'login' | 'signup' | 'forgotPassword';
@@ -34,8 +36,19 @@ const authFormSchema = z.object({
 
 type AuthFormValues = z.infer<typeof authFormSchema>;
 
-export default function Auth({ onLogin }: AuthProps) {
-  const [mode, setMode] = useState<AuthMode>('login');
+export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
+  const [searchParams] = useSearchParams();
+  const resolvedMode = ((): AuthMode => {
+    const q = searchParams.get('mode');
+    if (q === 'signup' || q === 'login' || q === 'forgotPassword') return q;
+    return initialMode;
+  })();
+
+  const [mode, setMode] = useState<AuthMode>(resolvedMode);
+
+  useEffect(() => {
+    setMode(resolvedMode);
+  }, [resolvedMode]);
   const [showPassword, setShowPassword] = useState(false);
   const [isResetSent, setIsResetSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +79,7 @@ export default function Auth({ onLogin }: AuthProps) {
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: `${window.location.origin}${ROUTES.DASHBOARD}`,
         },
       });
       if (oauthErr) throw oauthErr;
@@ -134,6 +147,15 @@ export default function Auth({ onLogin }: AuthProps) {
 
   return (
     <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
+      <div className="absolute top-4 left-4 z-20">
+        <Link
+          to={ROUTES.LANDING}
+          className="text-ink-secondary hover:text-ink inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to home
+        </Link>
+      </div>
       <div className="absolute top-4 right-4 z-20">
         <ThemeSwitcher compact layoutId="authThemeSwitcher" />
       </div>
@@ -148,9 +170,11 @@ export default function Auth({ onLogin }: AuthProps) {
         className="bg-surface shadow-ink/5 border-edge z-10 w-full max-w-md rounded-2xl border p-6 shadow-xl md:p-10"
       >
         <div className="mb-8 flex flex-col items-center">
-          <div className="bg-surface-field border-edge mb-4 flex h-14 w-14 items-center justify-center rounded-full border shadow-sm">
-            <KeyRound className="text-brand-accent h-7 w-7 stroke-[1.5]" />
-          </div>
+          <img
+            src="/favicon.svg"
+            alt="Rentive logo"
+            className="mb-4 h-12 w-12 rounded-xl shadow-sm"
+          />
           <h1 className="font-display text-ink text-center text-2xl font-bold tracking-tight">
             {mode === 'login' && 'Welcome back'}
             {mode === 'signup' && 'Create an account'}

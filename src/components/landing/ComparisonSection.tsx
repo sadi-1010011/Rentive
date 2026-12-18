@@ -1,0 +1,76 @@
+import { motion } from 'motion/react';
+import { CheckCircle2, XCircle } from 'lucide-react';
+import { COMPARISON_POINTS } from '@/constants/marketing';
+import { EASE_OUT_EXPO } from '@/lib/motion';
+
+export function ComparisonSection() {
+  return (
+    <section className="border-edge bg-surface-alt border-y py-16 sm:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="mx-auto mb-12 max-w-2xl text-center">
+          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+            Why Operators Switch
+          </p>
+          <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">
+            Replace guesswork with calm control.
+          </h2>
+          <p className="text-ink-secondary mt-3 text-sm sm:text-base">
+            Every hour spent chasing pending balances or fixing overlapping bookings is revenue left
+            on the table.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
+            className="bg-surface border-edge rounded-2xl border p-6 sm:p-8"
+          >
+            <div className="mb-6 flex items-center gap-2.5">
+              <span className="bg-danger/10 text-danger flex h-8 w-8 items-center justify-center rounded-lg">
+                <XCircle className="h-4.5 w-4.5" />
+              </span>
+              <h3 className="font-display text-ink text-lg font-bold">Without Rentive</h3>
+            </div>
+            <ul className="space-y-4">
+              {COMPARISON_POINTS.without.map((point) => (
+                <li key={point} className="text-ink-secondary flex items-start gap-3 text-sm">
+                  <XCircle className="text-danger/70 mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: EASE_OUT_EXPO }}
+            className="bg-brand-tint/60 border-brand-accent/40 rounded-2xl border p-6 shadow-sm sm:p-8"
+          >
+            <div className="mb-6 flex items-center gap-2.5">
+              <span className="bg-brand text-brand-contrast flex h-8 w-8 items-center justify-center rounded-lg">
+                <CheckCircle2 className="h-4.5 w-4.5" />
+              </span>
+              <h3 className="font-display text-ink text-lg font-bold">With Rentive</h3>
+            </div>
+            <ul className="space-y-4">
+              {COMPARISON_POINTS.with.map((point) => (
+                <li
+                  key={point}
+                  className="text-ink flex items-start gap-3 text-sm font-medium"
+                >
+                  <CheckCircle2 className="text-success mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}

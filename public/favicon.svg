@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="rentive-bg" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1f1f1c" />
+      <stop offset="100%" stop-color="#141412" />
+    </linearGradient>
+    <linearGradient id="rentive-gold" x1="150" y1="120" x2="360" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ead078" />
+      <stop offset="52%" stop-color="#d4af37" />
+      <stop offset="100%" stop-color="#b69024" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#rentive-bg)" />
+  <rect x="18" y="18" width="476" height="476" rx="94" stroke="#d4af37" stroke-opacity="0.22" stroke-width="4" />
+  <path
+    d="M174 378V148C174 140.268 180.268 134 188 134H272C308.451 134 338 163.549 338 200C338 236.451 308.451 266 272 266H174"
+    stroke="url(#rentive-gold)"
+    stroke-width="42"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M254 266L338 378"
+    stroke="url(#rentive-gold)"
+    stroke-width="42"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

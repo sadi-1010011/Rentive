@@ -5,7 +5,6 @@
 
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { KeyRound } from 'lucide-react';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 
 interface SplashProps {
@@ -48,9 +47,11 @@ export default function Splash({ onComplete }: SplashProps) {
           transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
           className="flex flex-col items-center"
         >
-          <div className="bg-surface border-edge mb-6 flex h-24 w-24 items-center justify-center rounded-full border shadow-md">
-            <KeyRound className="text-brand-accent h-10 w-10 stroke-[1.5]" />
-          </div>
+          <img
+            src="/favicon.svg"
+            alt="Rentive logo"
+            className="mb-6 h-20 w-20 rounded-2xl shadow-md"
+          />
           <h1 className="text-ink text-center font-sans text-4xl font-semibold tracking-tight">
             Rentive
           </h1>

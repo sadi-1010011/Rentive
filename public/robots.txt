@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /inventory
+Disallow: /bookings
+Disallow: /analytics
+Disallow: /calendar
+Disallow: /categories
+Disallow: /notifications
+Disallow: /profile
+
+Sitemap: /sitemap.xml

@@ -1,0 +1,43 @@
+import { ArrowRight, Smartphone } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/constants';
+import { trackEvent } from '@/lib/analytics';
+
+export function FinalCtaSection() {
+  return (
+    <section className="py-16 sm:py-20">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] px-6 py-14 text-center text-[#f5f4f0] shadow-2xl sm:px-12 sm:py-20">
+          <div className="pointer-events-none absolute top-[-30%] left-1/2 h-72 w-[36rem] -translate-x-1/2 rounded-full bg-[#d4af37]/15 blur-3xl" />
+
+          <div className="relative mx-auto max-w-2xl space-y-6">
+            <h2 className="font-display text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-5xl">
+              Ready to retire your rental spreadsheet?
+            </h2>
+            <p className="text-sm leading-relaxed text-[#c8c2b4] sm:text-base">
+              Launch your Rentive workspace in under 2 minutes. Free for 14 days — built for Web,
+              Android, and iOS.
+            </p>
+            <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
+              <Link
+                to={ROUTES.SIGNUP}
+                onClick={() => trackEvent('lp_cta_start_free_click', { location: 'final_cta' })}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#d4af37] px-7 py-3.5 text-sm font-bold text-[#111111] shadow-lg transition-all hover:bg-[#e5c158] sm:w-auto sm:text-base"
+              >
+                Start Free Now
+                <ArrowRight className="h-4.5 w-4.5" />
+              </Link>
+              <a
+                href="#apps"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white transition-all hover:bg-white/16 sm:w-auto sm:text-base"
+              >
+                <Smartphone className="h-4.5 w-4.5" />
+                Download Apps
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

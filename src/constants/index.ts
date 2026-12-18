@@ -5,7 +5,12 @@
 // ─── Route Paths ────────────────────────────────────────────────────────────────
 
 export const ROUTES = {
-  DASHBOARD: '/',
+  LANDING: '/',
+  LOGIN: '/login',
+  SIGNUP: '/signup',
+  PRIVACY: '/privacy',
+  TERMS: '/terms',
+  DASHBOARD: '/dashboard',
   INVENTORY: '/inventory',
   INVENTORY_ASSET_DETAIL: '/inventory/asset/:assetId',
   CATEGORIES: '/categories',
@@ -171,6 +176,12 @@ export const DEFAULT_AVATAR =
   'https://lh3.googleusercontent.com/aida-public/AB6AXuDZ-QNSbU7zsrjDUfOIDTLY8PKHHR_Ugng3szzCxAmrc_H0Zp-3bUU4YpgNo4XEY3pByPzrR7jGjmyBIJoG0Fvm0JTZrvFsgyc-bhYbCz-3obwRMeX5gUDNPBat18xytZudURSNUg9WYwLCgEMYHiwAXn3Z2qRPoswVv5hzT4k59d0O3vT8URLtyoucfikm0ezq8-ESsB18MXvB6VjESHH9gadfWECpElTL9CO2QL7aYbubQRy1INc9';
 
 export const SUPPORT_CONTACT = {
-  email: 'billing@rentive.com',
-  phone: '+1 (800) 555-RENT',
+  email: 'rentive.hub@gmail.com',
+  phone: '+91 6238998062',
+  rawPhone: '6238998062',
+  whatsappDigits: '916238998062',
+  whatsappUrl:
+    'https://wa.me/916238998062?text=Hi%20Rentive%20team%2C%20I%27d%20like%20to%20learn%20more%20about%20Rentive.',
+  telUrl: 'tel:+916238998062',
+  mailtoUrl: 'mailto:rentive.hub@gmail.com',
 } as const;
