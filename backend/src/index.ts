@@ -13,6 +13,9 @@ import bookingRoutes from './routes/booking.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import maintenanceRoutes from './routes/maintenance.routes';
 import notificationRoutes from './routes/notifications.routes';
+import billingRoutes from './routes/billing.routes';
+import publicRoutes from './routes/public.routes';
+import remindersRoutes from './routes/reminders.routes';
 
 dotenv.config();
 
@@ -70,8 +73,17 @@ app.use(
   }),
 );
 
-// Request body size limit
-app.use(express.json({ limit: '1mb' }));
+// Request body size limit (capture rawBody for Razorpay webhook HMAC verification)
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      if (buf && buf.length > 0) {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+      }
+    },
+  }),
+);
 
 // Basic health check route
 app.get('/api/health', (_req, res) => {
@@ -79,6 +91,9 @@ app.get('/api/health', (_req, res) => {
 });
 
 // Mount routes
+app.use('/api/public', publicRoutes);
+app.use('/api/reminders', remindersRoutes);
+app.use('/api/billing', billingRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/categories', requireAuth, categoryRoutes);
 app.use('/api/assets', requireAuth, assetRoutes);

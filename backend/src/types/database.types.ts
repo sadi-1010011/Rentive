@@ -121,6 +121,7 @@ export type Database = {
           payment_method: string | null;
           discount_type: string | null;
           discount_value: number | null;
+          share_token: string | null;
           updated_at: string | null;
         };
         Insert: {
@@ -145,6 +146,7 @@ export type Database = {
           payment_method?: string | null;
           discount_type?: string | null;
           discount_value?: number | null;
+          share_token?: string | null;
           updated_at?: string | null;
         };
         Update: {
@@ -169,6 +171,7 @@ export type Database = {
           payment_method?: string | null;
           discount_type?: string | null;
           discount_value?: number | null;
+          share_token?: string | null;
           updated_at?: string | null;
         };
         Relationships: [
@@ -187,6 +190,114 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      contact_inquiries: {
+        Row: {
+          business_type: string | null;
+          created_at: string;
+          email: string;
+          id: string;
+          message: string;
+          name: string;
+          phone: string | null;
+          status: string;
+          topic: string;
+        };
+        Insert: {
+          business_type?: string | null;
+          created_at?: string;
+          email: string;
+          id?: string;
+          message: string;
+          name: string;
+          phone?: string | null;
+          status?: string;
+          topic?: string;
+        };
+        Update: {
+          business_type?: string | null;
+          created_at?: string;
+          email?: string;
+          id?: string;
+          message?: string;
+          name?: string;
+          phone?: string | null;
+          status?: string;
+          topic?: string;
+        };
+        Relationships: [];
+      };
+      subscriptions: {
+        Row: {
+          billing_cycle: string;
+          created_at: string;
+          current_period_end: string | null;
+          id: string;
+          plan_id: string;
+          razorpay_customer_id: string | null;
+          razorpay_order_id: string | null;
+          razorpay_payment_id: string | null;
+          razorpay_subscription_id: string | null;
+          status: string;
+          tenant_id: string;
+          trial_ends_at: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          billing_cycle?: string;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          plan_id?: string;
+          razorpay_customer_id?: string | null;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          razorpay_subscription_id?: string | null;
+          status?: string;
+          tenant_id: string;
+          trial_ends_at?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          billing_cycle?: string;
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          plan_id?: string;
+          razorpay_customer_id?: string | null;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          razorpay_subscription_id?: string | null;
+          status?: string;
+          tenant_id?: string;
+          trial_ends_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      waitlist_leads: {
+        Row: {
+          created_at: string;
+          email: string;
+          id: string;
+          platform: string;
+          source: string;
+        };
+        Insert: {
+          created_at?: string;
+          email: string;
+          id?: string;
+          platform?: string;
+          source?: string;
+        };
+        Update: {
+          created_at?: string;
+          email?: string;
+          id?: string;
+          platform?: string;
+          source?: string;
+        };
+        Relationships: [];
       };
       categories: {
         Row: {
@@ -394,6 +505,57 @@ export type Database = {
         };
         Relationships: [];
       };
+      payments: {
+        Row: {
+          amount: number;
+          booking_id: string;
+          created_at: string;
+          id: string;
+          kind: string;
+          method: string;
+          note: string | null;
+          paid_at: string;
+          tenant_id: string;
+        };
+        Insert: {
+          amount: number;
+          booking_id: string;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          method?: string;
+          note?: string | null;
+          paid_at?: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          booking_id?: string;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          method?: string;
+          note?: string | null;
+          paid_at?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'payments_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'payments_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -410,6 +572,7 @@ export type Database = {
           insurance_premium_rate: number | null;
           invoice_prefix: string | null;
           invoice_terms: string | null;
+          logo_url: string | null;
           onboarding_completed: boolean | null;
           phone: string | null;
           preferences: Json | null;
@@ -435,6 +598,7 @@ export type Database = {
           insurance_premium_rate?: number | null;
           invoice_prefix?: string | null;
           invoice_terms?: string | null;
+          logo_url?: string | null;
           onboarding_completed?: boolean | null;
           phone?: string | null;
           preferences?: Json | null;
@@ -460,6 +624,7 @@ export type Database = {
           insurance_premium_rate?: number | null;
           invoice_prefix?: string | null;
           invoice_terms?: string | null;
+          logo_url?: string | null;
           onboarding_completed?: boolean | null;
           phone?: string | null;
           preferences?: Json | null;

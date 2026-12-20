@@ -14,6 +14,7 @@ import {
   Info,
   Plus,
   Trash2,
+  Upload,
   Wrench,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -47,6 +48,7 @@ import type { CreateAssetPayload } from '@/types/api';
 import { AssetCard } from './inventory/AssetCard';
 import { AssetForm } from './inventory/AssetForm';
 import { AvailabilityFilterPanel } from './inventory/AvailabilityFilterPanel';
+import { CsvImportModal } from './inventory/CsvImportModal';
 import { FleetStatusStrip } from './inventory/FleetStatusStrip';
 
 export default function Inventory() {
@@ -71,6 +73,7 @@ export default function Inventory() {
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
   const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
   const [actionAsset, setActionAsset] = useState<Asset | null>(null);
+  const [showCsvImport, setShowCsvImport] = useState(false);
   const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') || 'All');
   const [showAvailabilityCheck, setShowAvailabilityCheck] = useState(
     searchParams.get('checkAvailability') === 'true',
@@ -148,6 +151,11 @@ export default function Inventory() {
     });
   }, [effectiveAssets, searchQuery, statusFilter, selectedCategory, conflictingAssetIds]);
 
+  const existingSkus = useMemo(
+    () => new Set(assets.map((a) => a.sku.toLowerCase())),
+    [assets],
+  );
+
   const fleetCounts = useMemo(() => {
     let available = 0;
     let rented = 0;
@@ -206,7 +214,15 @@ export default function Inventory() {
               subtitle="Manage and track your full rental equipment."
               hideTitleOnMobile
               actions={
-                <div className="hidden shrink-0 md:block">
+                <div className="hidden shrink-0 items-center gap-2 md:flex">
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    icon={<Upload className="h-4 w-4" />}
+                    onClick={() => setShowCsvImport(true)}
+                  >
+                    Import CSV
+                  </Button>
                   <Button
                     variant="primary"
                     size="md"
@@ -258,6 +274,15 @@ export default function Inventory() {
                 {availabilityFrom && availabilityTo && (
                   <span className="bg-brand absolute top-2 right-2 h-2 w-2 rounded-full" />
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCsvImport(true)}
+                className="bg-surface border-edge-strong dark:border-edge text-ink hover:bg-surface-muted flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border shadow-xs transition-colors md:hidden"
+                title="Import Assets from CSV"
+                aria-label="Import Assets from CSV"
+              >
+                <Upload className="h-4.5 w-4.5" />
               </button>
             </div>
 
@@ -497,6 +522,13 @@ export default function Inventory() {
         confirmLabel="Delete"
         variant="danger"
         loading={deleteAssetMutation.isPending}
+      />
+
+      <CsvImportModal
+        isOpen={showCsvImport}
+        onClose={() => setShowCsvImport(false)}
+        categories={categories}
+        existingSkus={existingSkus}
       />
 
       {!showAddForm && (

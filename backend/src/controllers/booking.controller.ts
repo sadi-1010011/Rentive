@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import {
   calculateAuthoritativeBookingTotals,
+  summarizePayments,
   syncAssetsForBookingStatus,
   validateBookingAssetsAvailability,
   verifyCustomerOwnership,
@@ -38,6 +40,36 @@ const BOOKING_STATUSES = [
   'Completed',
   'Cancelled',
 ] as const;
+
+const PAYMENT_KINDS = [
+  'advance',
+  'balance',
+  'deposit_hold',
+  'deposit_refund',
+  'damage_fee',
+  'late_fee',
+] as const;
+
+async function syncAdvancePaidFromLedger(
+  supabase: ReturnType<typeof getAdminClient>,
+  tenantId: string,
+  bookingId: string,
+): Promise<number> {
+  const { data: rows, error } = await supabase
+    .from('payments')
+    .select('amount, kind')
+    .eq('booking_id', bookingId)
+    .eq('tenant_id', tenantId);
+  if (error) throw error;
+  const summary = summarizePayments(rows || []);
+  const { error: updateErr } = await supabase
+    .from('bookings')
+    .update({ advance_paid: summary.rentPaid, updated_at: new Date().toISOString() })
+    .eq('id', bookingId)
+    .eq('tenant_id', tenantId);
+  if (updateErr) throw updateErr;
+  return summary.rentPaid;
+}
 
 function isRpcMissingError(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
@@ -271,6 +303,21 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     }
   } else {
     throw rpcError;
+  }
+
+  if (newBooking.advance_paid && newBooking.advance_paid > 0) {
+    try {
+      await supabase.from('payments').insert({
+        tenant_id: tenantId,
+        booking_id: booking.id,
+        amount: newBooking.advance_paid,
+        kind: 'advance',
+        method: newBooking.payment_method || 'Cash',
+        note: 'Initial advance recorded at booking creation',
+      });
+    } catch {
+      // Non-fatal if ledger insert fails
+    }
   }
 
   if (newBooking.status !== 'Draft') {
@@ -537,4 +584,305 @@ export const deleteBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   if (error) throw error;
   res.json({ message: 'Booking deleted successfully' });
+});
+
+export const ensureBookingShareToken = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error } = await supabase
+    .from('bookings')
+    .select('id, share_token')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!existing) throw new HttpError(404, 'Booking not found');
+
+  if (existing.share_token) {
+    res.json({ shareToken: existing.share_token });
+    return;
+  }
+
+  const token = crypto.randomBytes(18).toString('base64url');
+  const { error: updateErr } = await supabase
+    .from('bookings')
+    .update({ share_token: token, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('tenant_id', tenantId);
+
+  if (updateErr) throw updateErr;
+  res.json({ shareToken: token });
+});
+
+export const getBookingPayments = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const bookingId = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: booking, error: bookingErr } = await supabase
+    .from('bookings')
+    .select('id, security_deposit, total_amount, advance_paid')
+    .eq('id', bookingId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (bookingErr) throw bookingErr;
+  if (!booking) throw new HttpError(404, 'Booking not found');
+
+  const { data: payments, error } = await supabase
+    .from('payments')
+    .select('*')
+    .eq('booking_id', bookingId)
+    .eq('tenant_id', tenantId)
+    .order('paid_at', { ascending: false });
+
+  if (error) throw error;
+
+  const list = payments || [];
+  res.json({
+    payments: list,
+    summary: summarizePayments(list),
+  });
+});
+
+export const addBookingPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const bookingId = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: booking, error: bookingErr } = await supabase
+    .from('bookings')
+    .select('id, status')
+    .eq('id', bookingId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (bookingErr) throw bookingErr;
+  if (!booking) throw new HttpError(404, 'Booking not found');
+
+  const rawAmount = Number(req.body?.amount);
+  if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+    throw new HttpError(400, 'Payment amount must be a positive number.');
+  }
+  const amount = Math.round(rawAmount * 100) / 100;
+  const kind = validateEnum(req.body?.kind, PAYMENT_KINDS, 'kind');
+  const method = optionalString(req.body?.method) || 'Cash';
+  const note = optionalString(req.body?.note) ?? null;
+  const paidAtRaw = optionalString(req.body?.paid_at);
+  let paidAt = new Date().toISOString();
+  if (paidAtRaw) {
+    const parsed = new Date(paidAtRaw);
+    if (isNaN(parsed.getTime())) {
+      throw new HttpError(400, 'Invalid paid_at timestamp.');
+    }
+    paidAt = parsed.toISOString();
+  }
+
+  const { data: payment, error } = await supabase
+    .from('payments')
+    .insert({
+      tenant_id: tenantId,
+      booking_id: bookingId,
+      amount,
+      kind,
+      method,
+      note,
+      paid_at: paidAt,
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  let syncedAdvancePaid: number | undefined;
+  if (kind === 'advance' || kind === 'balance') {
+    syncedAdvancePaid = await syncAdvancePaidFromLedger(supabase, tenantId, bookingId);
+  }
+
+  const { data: allPayments } = await supabase
+    .from('payments')
+    .select('amount, kind')
+    .eq('booking_id', bookingId)
+    .eq('tenant_id', tenantId);
+
+  res.status(201).json({
+    payment,
+    advancePaid: syncedAdvancePaid,
+    summary: summarizePayments(allPayments || []),
+  });
+});
+
+export const deleteBookingPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const bookingId = requireUuid(req.params.id, 'booking id');
+  const paymentId = requireUuid(req.params.paymentId, 'payment id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('payments')
+    .select('id, kind')
+    .eq('id', paymentId)
+    .eq('booking_id', bookingId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Payment entry not found');
+
+  const { error: delErr } = await supabase
+    .from('payments')
+    .delete()
+    .eq('id', paymentId)
+    .eq('tenant_id', tenantId);
+  if (delErr) throw delErr;
+
+  if (existing.kind === 'advance' || existing.kind === 'balance') {
+    await syncAdvancePaidFromLedger(supabase, tenantId, bookingId);
+  }
+
+  const { data: remaining } = await supabase
+    .from('payments')
+    .select('amount, kind')
+    .eq('booking_id', bookingId)
+    .eq('tenant_id', tenantId);
+
+  res.json({
+    message: 'Payment entry removed',
+    summary: summarizePayments(remaining || []),
+  });
+});
+
+export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const bookingId = requireUuid(req.params.id, 'booking id');
+  const rawNewEnd = requireString(req.body?.new_end_date, 'new_end_date');
+  const supabase = getAdminClient();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('bookings')
+    .select('*')
+    .eq('id', bookingId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Booking not found');
+  if (existing.status === 'Cancelled' || existing.status === 'Completed') {
+    throw new HttpError(400, `Cannot extend a ${existing.status.toLowerCase()} booking.`);
+  }
+
+  const currentEnd = new Date(existing.end_date);
+  const newEnd = new Date(rawNewEnd);
+  if (isNaN(newEnd.getTime())) {
+    throw new HttpError(400, 'Invalid new_end_date format.');
+  }
+  const currentStart = new Date(existing.start_date);
+  if (newEnd <= currentEnd) {
+    throw new HttpError(400, 'New return date must be after the current end date.');
+  }
+
+  const { data: links, error: linksErr } = await supabase
+    .from('booking_assets')
+    .select('asset_id')
+    .eq('booking_id', bookingId);
+  if (linksErr) throw linksErr;
+
+  const assetIds = (links || []).map((l) => l.asset_id).filter(Boolean);
+
+  await validateBookingAssetsAvailability(
+    supabase,
+    tenantId,
+    assetIds,
+    currentStart,
+    newEnd,
+    existing.status,
+    bookingId,
+  );
+
+  const pricing = await calculateAuthoritativeBookingTotals(
+    supabase,
+    tenantId,
+    assetIds,
+    currentStart,
+    newEnd,
+    existing.delivery_type,
+    existing.insurance_type,
+    existing.discount_type,
+    existing.discount_value,
+  );
+
+  const previousTotal = Number(existing.total_amount ?? 0);
+  const newTotal = pricing.total_amount;
+  const addedDays = Math.max(
+    1,
+    Math.round(
+      (new Date(newEnd.getFullYear(), newEnd.getMonth(), newEnd.getDate()).getTime() -
+        new Date(
+          currentEnd.getFullYear(),
+          currentEnd.getMonth(),
+          currentEnd.getDate(),
+        ).getTime()) /
+        (24 * 60 * 60 * 1000),
+    ),
+  );
+
+  const updates: BookingUpdate = {
+    end_date: newEnd.toISOString(),
+    subtotal: pricing.subtotal,
+    discount: pricing.discount,
+    tax_amount: pricing.tax_amount,
+    tax_rate: pricing.tax_rate,
+    tax_name: pricing.tax_name,
+    total_amount: newTotal,
+    updated_at: new Date().toISOString(),
+  };
+
+  let updatedBooking: Database['public']['Tables']['bookings']['Row'];
+  const { data: rpcUpdated, error: rpcError } = await supabase.rpc('update_booking_atomic', {
+    p_booking_id: bookingId,
+    p_tenant_id: tenantId,
+    p_updates: updates as unknown as Json,
+    p_replace_assets: false,
+    p_asset_ids: assetIds,
+  });
+
+  if (!rpcError && rpcUpdated) {
+    updatedBooking = rpcUpdated;
+  } else if (isRpcMissingError(rpcError)) {
+    const { data: fallbackRow, error: updErr } = await supabase
+      .from('bookings')
+      .update(updates)
+      .eq('id', bookingId)
+      .eq('tenant_id', tenantId)
+      .select()
+      .single();
+    if (updErr) throw updErr;
+    updatedBooking = fallbackRow;
+  } else {
+    throw rpcError;
+  }
+
+  try {
+    await supabase.from('notifications').insert({
+      tenant_id: tenantId,
+      title: 'Booking Extended',
+      message: `Booking ${bookingId.slice(0, 8).toUpperCase()} extended by ${addedDays} day${addedDays === 1 ? '' : 's'} to ${newEnd.toLocaleDateString()}.`,
+      type: 'info',
+      link: `/bookings?bookingId=${bookingId}`,
+      is_read: false,
+    });
+  } catch {
+    // Non-fatal
+  }
+
+  res.json({
+    booking: updatedBooking,
+    previousTotal,
+    newTotal,
+    deltaAmount: Math.round((newTotal - previousTotal) * 100) / 100,
+    addedDays,
+  });
 });

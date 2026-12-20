@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getMaintenanceLogs,
+  getMaintenanceSummary,
   createMaintenanceLog,
   updateMaintenanceLog,
   deleteMaintenanceLog,
@@ -9,6 +10,7 @@ import {
 const router = Router();
 
 router.get('/', getMaintenanceLogs);
+router.get('/summary', getMaintenanceSummary);
 router.post('/', createMaintenanceLog);
 router.put('/:id', updateMaintenanceLog);
 router.delete('/:id', deleteMaintenanceLog);

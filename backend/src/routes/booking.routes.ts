@@ -1,10 +1,15 @@
 import { Router } from 'express';
 import {
-  getBookings,
-  getBookingById,
+  addBookingPayment,
   createBooking,
-  updateBooking,
   deleteBooking,
+  deleteBookingPayment,
+  ensureBookingShareToken,
+  extendBooking,
+  getBookingById,
+  getBookingPayments,
+  getBookings,
+  updateBooking,
 } from '../controllers/booking.controller';
 
 const router = Router();
@@ -12,6 +17,11 @@ const router = Router();
 router.get('/', getBookings);
 router.get('/:id', getBookingById);
 router.post('/', createBooking);
+router.post('/:id/share-token', ensureBookingShareToken);
+router.post('/:id/extend', extendBooking);
+router.get('/:id/payments', getBookingPayments);
+router.post('/:id/payments', addBookingPayment);
+router.delete('/:id/payments/:paymentId', deleteBookingPayment);
 router.put('/:id', updateBooking);
 router.delete('/:id', deleteBooking);
 

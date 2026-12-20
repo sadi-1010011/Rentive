@@ -1,0 +1,150 @@
+import type { Request, Response } from 'express';
+import { escapeEmailHtml, getAdminAlertEmail, sendEmail } from '../services/email.service';
+import { getAdminClient } from '../services/supabase';
+import { asyncHandler, HttpError } from '../utils/httpError';
+import { optionalString, requireString, validateEmail } from '../utils/validation';
+
+const WAITLIST_PLATFORMS = ['android', 'ios', 'web', 'unknown'] as const;
+
+export const submitWaitlist = asyncHandler(async (req: Request, res: Response) => {
+  const email = validateEmail(req.body?.email);
+  const rawPlatform = optionalString(req.body?.platform)?.toLowerCase() || 'unknown';
+  const platform = (WAITLIST_PLATFORMS as readonly string[]).includes(rawPlatform)
+    ? rawPlatform
+    : 'unknown';
+  const source = optionalString(req.body?.source) || 'landing_page';
+
+  const supabase = getAdminClient();
+
+  const { data: existing } = await supabase
+    .from('waitlist_leads')
+    .select('id')
+    .ilike('email', email)
+    .eq('platform', platform)
+    .maybeSingle();
+
+  if (!existing) {
+    const { error } = await supabase.from('waitlist_leads').insert({
+      email,
+      platform,
+      source,
+    });
+    if (error && error.code !== '23505') throw error;
+
+    // Best-effort admin email notification via Resend
+    await sendEmail({
+      to: getAdminAlertEmail(),
+      subject: `[Rentive] New ${platform.toUpperCase()} app waitlist signup`,
+      html: `<p><strong>Email:</strong> ${escapeEmailHtml(email)}</p><p><strong>Platform:</strong> ${escapeEmailHtml(platform)}</p><p><strong>Source:</strong> ${escapeEmailHtml(source)}</p>`,
+      replyTo: email,
+    });
+  }
+
+  res.status(201).json({
+    saved: true,
+    alreadyJoined: Boolean(existing),
+    message: 'You are on the early-link list.',
+  });
+});
+
+export const submitContactInquiry = asyncHandler(async (req: Request, res: Response) => {
+  const name = requireString(req.body?.name, 'Name');
+  const email = validateEmail(req.body?.email);
+  const phone = optionalString(req.body?.phone) ?? null;
+  const businessType = optionalString(req.body?.business_type) ?? null;
+  const topic = optionalString(req.body?.topic) || 'General';
+  const message = requireString(req.body?.message, 'Message');
+
+  const supabase = getAdminClient();
+  const { data, error } = await supabase
+    .from('contact_inquiries')
+    .insert({
+      name,
+      email,
+      phone,
+      business_type: businessType,
+      topic,
+      message,
+    })
+    .select('id')
+    .single();
+
+  if (error) throw error;
+
+  const emailResult = await sendEmail({
+    to: getAdminAlertEmail(),
+    subject: `[Rentive Inquiry] ${topic} — ${name}`,
+    replyTo: email,
+    html: `
+      <h2>New Contact Inquiry</h2>
+      <p><strong>Name:</strong> ${escapeEmailHtml(name)}</p>
+      <p><strong>Email:</strong> ${escapeEmailHtml(email)}</p>
+      <p><strong>Phone:</strong> ${escapeEmailHtml(phone || 'Not provided')}</p>
+      <p><strong>Business Type:</strong> ${escapeEmailHtml(businessType || 'Not provided')}</p>
+      <p><strong>Topic:</strong> ${escapeEmailHtml(topic)}</p>
+      <hr />
+      <p>${escapeEmailHtml(message).replace(/\n/g, '<br/>')}</p>
+    `,
+  });
+
+  res.status(201).json({
+    saved: true,
+    id: data.id,
+    emailSent: emailResult.sent,
+    emailConfigured: emailResult.configured,
+  });
+});
+
+export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Response) => {
+  const token = requireString(req.params.token, 'token');
+  if (token.length < 12 || token.length > 128) {
+    throw new HttpError(400, 'Invalid invoice token.');
+  }
+
+  const supabase = getAdminClient();
+  const { data: booking, error } = await supabase
+    .from('bookings')
+    .select(
+      'id, tenant_id, start_date, end_date, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
+    )
+    .eq('share_token', token)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!booking) {
+    throw new HttpError(404, 'Invoice not found or link has expired.');
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select(
+      'business_name, business_address, phone, currency, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
+    )
+    .eq('id', booking.tenant_id)
+    .maybeSingle();
+
+  const prefix = profile?.invoice_prefix || 'INV';
+  const invoiceNumber = `${prefix}-${booking.id.slice(0, 8).toUpperCase()}`;
+
+  // Strip internal tenant_id from public response
+  const { tenant_id: _omit, ...safeBooking } = booking;
+  void _omit;
+
+  res.json({
+    invoiceNumber,
+    booking: safeBooking,
+    business: {
+      name: profile?.business_name || 'Rentive',
+      address: profile?.business_address || '',
+      phone: profile?.phone || '',
+      currency: profile?.currency || 'INR',
+      taxId: profile?.tax_id || '',
+      taxName: profile?.tax_name || 'GST',
+      invoiceTerms: profile?.invoice_terms || '',
+      logoUrl: profile?.logo_url || '',
+      defaultDeliveryFee: Number(profile?.default_delivery_fee ?? 50),
+      insuranceBasicRate: Number(profile?.insurance_basic_rate ?? 10),
+      insurancePremiumRate: Number(profile?.insurance_premium_rate ?? 25),
+    },
+  });
+});

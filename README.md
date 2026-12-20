@@ -30,25 +30,27 @@ The app is built as a **monorepo** with a React frontend and a Node.js/Express b
 ### Core Business Features
 | Feature | Description |
 |---|---|
-| **Dashboard** | Real-time overview with revenue cards (Today/Week/Month/Year), today's agenda (pickups, returns), and quick actions |
-| **Inventory Management** | Full CRUD for rental assets with image uploads, daily rates, replacement values, health scores, and status tracking |
-| **Booking System** | End-to-end booking lifecycle — create, update, track status (Upcoming → Active → Completed/Cancelled), with advance payment tracking |
-| **Customer Management** | Customer profiles with contact details, document uploads (ID proofs), tier classification, and rental history |
+| **Dashboard** | Real-time overview with revenue cards (Today/Week/Month/Year), today's agenda (pickups, returns), quick actions, and live QR camera scanner |
+| **Inventory Management** | Full CRUD for rental assets with Supabase Storage uploads, CSV bulk import, printable QR labels, daily rates, replacement values, and status tracking |
+| **Booking System** | End-to-end 4-step booking lifecycle with server-side authoritative pricing, atomic transactions, conflict checks, **Extend Booking**, **Payments & Deposit Ledger**, and shareable live invoice links (`/i/:token`) |
+| **Customer CRM & KYC** | Dedicated `/customers` directory & detail views with contact actions, tier classification, rental history, and private signed KYC document uploads |
+| **Maintenance Queue** | Dedicated `/maintenance` fleet service queue with KPI summary, overdue tracking, repair spend, and one-tap completion |
 | **Analytics** | YTD revenue, month-over-month growth, revenue by payment method, top-earning assets, and category utilization insights |
 | **Calendar View** | Visual calendar with booking events (handovers & returns) rendered from real data |
 | **Categories** | Organize assets into categories with live asset counts |
-| **Notifications** | Persistent notification system backed by a database table with read/unread tracking |
-| **Maintenance Logs** | Track maintenance schedules and history per asset |
+| **Notifications** | Persistent notification center backed by a database table with unread counts & daily reminder job endpoint |
+| **Public Site & SEO** | Product landing page (`/`), About (`/about`), Contact (`/contact`), Privacy (`/privacy`), Terms (`/terms`), custom 404, and tokenized public invoices (`/i/:token`) |
 
 ### Platform Features
 | Feature | Description |
 |---|---|
-| **Authentication** | Email/password signup & login via Supabase Auth with JWT-based API protection |
+| **Authentication** | Email/password & OAuth signup/login via Supabase Auth (client SDK) with JWT-verified Express API protection and in-app password change / account deletion |
 | **Onboarding Wizard** | Guided first-time setup to configure business name, type, and preferences |
-| **Profile & Settings** | Editable profile with avatar, currency, timezone, and notification preferences |
-| **PWA Support** | Installable as a Progressive Web App on mobile and desktop |
-| **Mobile-First UI** | Responsive design with bottom navigation bar and touch-optimized interactions |
-| **PDF Invoice Generation** | Generate and download professional rental invoices via html2pdf.js |
+| **Billing, Tax & Subscriptions** | Configurable GST/tax rates, GSTIN, business logo, invoice prefix/terms, and Razorpay subscription billing (graceful fallback when keys are unset) |
+| **Hybrid Pagination & Prefetch** | Composite-indexed server pagination (`LoadMoreFooter` on mobile, `PaginationBar` on desktop) plus idle/intent route prefetching |
+| **PWA Support** | Installable Progressive Web App with offline status banner and custom install prompt |
+| **Mobile-First UI** | Responsive design with floating mobile dock, desktop sidebar, light/dark themes, and touch-optimized interactions |
+| **PDF & Live Invoices** | Downloadable PDF invoices (`html2pdf.js`) plus print-ready tokenized web invoices (`/i/:token`) |
 
 ---
 
@@ -95,50 +97,49 @@ The app is built as a **monorepo** with a React frontend and a Node.js/Express b
 
 | Table | Description |
 |---|---|
-| `profiles` | User profiles (name, business name, avatar, preferences) |
+| `profiles` | Tenant profiles, business logo, GST/tax/invoice settings, currency, timezone, preferences |
 | `categories` | Asset categories (name, image) |
 | `assets` | Rental items (name, SKU, daily rate, health score, status, image) |
-| `customers` | Customer records (name, email, phone, tier) |
-| `customer_documents` | ID proofs and documents uploaded per customer |
-| `bookings` | Booking records (dates, status, amounts, payment method) |
+| `customers` | Customer records (name, email, phone, tier, DOB, address, notes, KYC status) |
+| `customer_documents` | Private ID proofs and KYC documents per customer (signed URL access) |
+| `bookings` | Booking records (dates, status, server-computed amounts, tax snapshot, share token) |
 | `booking_assets` | Junction table linking bookings to assets |
-| `maintenance_logs` | Maintenance history per asset |
+| `payments` | Immutable payment & deposit ledger (`advance`, `balance`, `deposit_hold`, `deposit_refund`, `damage_fee`, `late_fee`) |
+| `maintenance_logs` | Fleet maintenance tickets & repair history per asset |
 | `notifications` | User notifications (title, message, type, read status) |
+| `subscriptions` | Tenant plan, 14-day trial tracking, and Razorpay billing metadata |
+| `waitlist_leads` | Mobile app launch waitlist emails from landing page modals |
+| `contact_inquiries` | Contact page form submissions persisted from public site |
 
-All tables enforce **Row Level Security (RLS)** — each user only sees their own data via `tenant_id`.
+All tables enforce **Row Level Security (RLS)** — tenant isolation is enforced via `tenant_id` / `auth.uid()`.
 
 ---
 
 ## 🔌 API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/health` | Health check |
-| `POST` | `/api/auth/signup` | Register a new user |
-| `POST` | `/api/auth/login` | Authenticate a user |
-| `PUT` | `/api/auth/profile` | Update user profile |
-| `GET` | `/api/assets` | List all assets |
-| `POST` | `/api/assets` | Create a new asset |
-| `PUT` | `/api/assets/:id` | Update an asset |
-| `DELETE` | `/api/assets/:id` | Delete an asset |
-| `GET` | `/api/categories` | List categories (with asset counts) |
-| `POST` | `/api/categories` | Create a category |
-| `PUT` | `/api/categories/:id` | Update a category |
-| `DELETE` | `/api/categories/:id` | Delete a category |
-| `GET` | `/api/bookings` | List all bookings |
-| `POST` | `/api/bookings` | Create a booking |
-| `PUT` | `/api/bookings/:id` | Update a booking |
-| `DELETE` | `/api/bookings/:id` | Delete a booking |
-| `GET` | `/api/customers` | List all customers |
-| `POST` | `/api/customers` | Create a customer |
-| `PUT` | `/api/customers/:id` | Update a customer |
-| `DELETE` | `/api/customers/:id` | Delete a customer |
-| `GET` | `/api/analytics` | Fetch analytics data |
-| `GET` | `/api/maintenance` | List maintenance logs |
-| `GET` | `/api/notifications` | Get user notifications |
-| `PUT` | `/api/notifications/:id/read` | Mark notification as read |
+> **Authentication:** Signup, login, OAuth, and password reset run directly through the **Supabase Auth** client SDK. The Express API verifies the resulting Supabase JWT via `Authorization: Bearer <token>`.
 
-All routes except `/api/auth/*` and `/api/health` require a valid `Authorization: Bearer <token>` header.
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/health` | Public | Health check |
+| `POST` | `/api/public/waitlist` | Public (rate-limited) | Save mobile app waitlist signup |
+| `POST` | `/api/public/contact` | Public (rate-limited) | Persist contact inquiry & send Resend email alert |
+| `GET` | `/api/public/invoices/:token` | Public (rate-limited) | Read-only tokenized public invoice payload |
+| `POST` | `/api/billing/webhook` | Razorpay HMAC | Subscription payment webhook (`payment.captured`) |
+| `POST` | `/api/reminders/run` | `x-cron-secret` | Daily pickup/overdue reminder job |
+| `GET` / `PUT` / `DELETE` | `/api/auth/me`, `/api/auth/profile`, `/api/auth/account` | Bearer JWT | Current user, profile/billing update, account deletion |
+| `GET` / `POST` | `/api/billing/subscription`, `/checkout`, `/verify` | Bearer JWT | Subscription status & Razorpay checkout verification |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/assets`, `/api/assets/:id` | Bearer JWT | Asset CRUD (supports opt-in `?page=&limit=`) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/categories`, `/api/categories/:id` | Bearer JWT | Category CRUD with asset counts |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/bookings`, `/api/bookings/:id` | Bearer JWT | Booking CRUD with authoritative pricing & atomic RPCs |
+| `POST` | `/api/bookings/:id/share-token` | Bearer JWT | Generate/fetch public invoice share token |
+| `POST` | `/api/bookings/:id/extend` | Bearer JWT | Extend return date with conflict check & price recalc |
+| `GET` / `POST` / `DELETE` | `/api/bookings/:id/payments` | Bearer JWT | Payments & deposit ledger CRUD |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/customers`, `/api/customers/:id` | Bearer JWT | Customer CRUD (supports opt-in `?page=&limit=`) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/customers/:id/documents` | Bearer JWT | Private KYC documents with signed URLs |
+| `GET` | `/api/analytics` | Bearer JWT | Analytics report (`?timeframe=7d\|30d\|ytd`) |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/maintenance`, `/api/maintenance/summary` | Bearer JWT | Tenant-wide or per-asset maintenance queue & KPI summary |
+| `GET` / `PUT` | `/api/notifications`, `/unread-count`, `/:id/read` | Bearer JWT | Notifications feed, unread badge count & mark read |
 
 ---
 
@@ -174,12 +175,18 @@ Rentive-Rental-Management/
 │   │   ├── Bookings.tsx             # Booking list & creation wizard
 │   │   ├── CalendarView.tsx         # Full calendar with agenda
 │   │   ├── Categories.tsx           # Category management
+│   │   ├── CustomerDetails.tsx      # Customer profile, KYC docs & history
+│   │   ├── Customers.tsx            # Customers CRM directory
 │   │   ├── Dashboard.tsx            # Main dashboard
-│   │   ├── Inventory.tsx            # Asset grid / list
+│   │   ├── Inventory.tsx            # Asset grid, filters & CSV import
+│   │   ├── Maintenance.tsx          # Global maintenance queue & KPIs
 │   │   ├── Notifications.tsx        # Notification center
 │   │   ├── Onboarding.tsx           # First-time setup wizard
-│   │   ├── Profile.tsx              # User settings
-│   │   └── Splash.tsx               # Loading splash screen
+│   │   ├── Profile.tsx              # Store, billing/GST, security & subscription
+│   │   ├── landing/                 # Public landing page & marketing sections
+│   │   ├── legal/                   # Privacy Policy & Terms of Service
+│   │   ├── pages/                   # About, Contact, Public Invoice (/i/:token), 404
+│   │   └── Splash.tsx               # Branded splash screen
 │   ├── lib/
 │   │   ├── api.ts                   # Axios instance with auth interceptor
 │   │   ├── supabase.ts              # Supabase client
@@ -223,12 +230,22 @@ VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 VITE_API_URL=http://localhost:3001/api
 ```
 
-**Backend** — create `/backend/.env`:
+**Backend** — create `/backend/.env` (see `.env.example` for full list including optional Razorpay, Resend & `CRON_SECRET` keys):
 ```env
 PORT=3001
+NODE_ENV=development
+CORS_ORIGIN=http://localhost:3000,https://rentive-phi.vercel.app
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+# Optional integrations:
+# RAZORPAY_KEY_ID=rzp_test_...
+# RAZORPAY_KEY_SECRET=...
+# RAZORPAY_WEBHOOK_SECRET=...
+# RESEND_API_KEY=re_...
+# RESEND_FROM_EMAIL=Rentive <noreply@yourdomain.com>
+# ADMIN_ALERT_EMAIL=rentive.hub@gmail.com
+# CRON_SECRET=replace-with-random-secret
 ```
 
 ### 3. Install Dependencies
@@ -325,13 +342,14 @@ npm start
 ## 🧪 Testing
 
 ```bash
-# Run unit tests
+# Run frontend unit tests (Vitest)
 npm test
 
-# Run tests in watch mode
-npm run test:watch
+# Run backend unit tests (node:test + tsx)
+npm --prefix backend test
 
-# Run with coverage
+# Run frontend tests in watch mode / coverage
+npm run test:watch
 npm run test:coverage
 ```
 

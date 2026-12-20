@@ -18,11 +18,25 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$',
 };
 
+const CURRENCY_LOCALES: Record<string, string> = {
+  INR: 'en-IN',
+  EUR: 'en-IE',
+  GBP: 'en-GB',
+  USD: 'en-US',
+};
+
 /**
  * Get currency symbol for a currency code (defaults to CURRENCY_SYMBOL).
  */
 export function getCurrencySymbol(currency?: string): string {
   return CURRENCY_SYMBOLS[currency || 'INR'] || CURRENCY_SYMBOL;
+}
+
+/**
+ * Get number formatting locale for a currency code (defaults to en-IN).
+ */
+export function getCurrencyLocale(currency?: string): string {
+  return CURRENCY_LOCALES[currency || 'INR'] || 'en-IN';
 }
 
 /**

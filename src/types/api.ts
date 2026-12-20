@@ -6,6 +6,8 @@ import type {
   DiscountType,
   InsuranceType,
   MaintenanceStatus,
+  PaymentLedgerKind,
+  PaymentLedgerSummary,
   PaymentMethod,
 } from './index';
 
@@ -116,6 +118,46 @@ export interface ApiMaintenanceLog {
   status: MaintenanceStatus;
   technician?: string;
   cost?: number;
+  assets?: {
+    id: string;
+    name: string;
+    sku: string;
+    image_url?: string | null;
+    status: AssetStatus;
+  } | null;
+}
+
+export interface MaintenanceSummaryDto {
+  pendingCount: number;
+  overdueCount: number;
+  completedCount: number;
+  totalSpend: number;
+  totalCount: number;
+}
+
+export interface ApiPaymentEntry {
+  id: string;
+  booking_id: string;
+  tenant_id: string;
+  amount: number;
+  kind: PaymentLedgerKind;
+  method: string;
+  paid_at: string;
+  note?: string | null;
+  created_at: string;
+}
+
+export interface PaymentLedgerResponse {
+  payments: ApiPaymentEntry[];
+  summary: PaymentLedgerSummary;
+}
+
+export interface ExtendBookingResponse {
+  booking: ApiBooking;
+  previousTotal: number;
+  newTotal: number;
+  deltaAmount: number;
+  addedDays: number;
 }
 
 // ─── Analytics Response DTO ──────────────────────────────────────────────────────

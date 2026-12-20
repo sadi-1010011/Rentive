@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Mail, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { publicApi } from '@/api';
 import { Button, Input, Modal } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import { SUPPORT_CONTACT } from '@/constants/marketing';
+import { toast } from '@/hooks/useToast';
 import { trackEvent } from '@/lib/analytics';
+import { getErrorMessage } from '@/types/api';
 import type { AppPlatform } from './StoreBadges';
 
 interface StoreBadgeModalProps {
@@ -14,6 +17,7 @@ interface StoreBadgeModalProps {
 
 export function StoreBadgeModal({ platform, onClose }: StoreBadgeModalProps) {
   const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const label = platform === 'ios' ? 'Apple App Store (iOS)' : 'Google Play Store (Android)';
@@ -21,16 +25,29 @@ export function StoreBadgeModal({ platform, onClose }: StoreBadgeModalProps) {
   const handleClose = () => {
     setEmail('');
     setSubmitted(false);
+    setSubmitting(false);
     onClose();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = email.trim();
     if (!cleaned || !cleaned.includes('@')) return;
 
-    trackEvent('lp_waitlist_submit', { platform: platform ?? 'unknown' });
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      await publicApi.submitWaitlist({
+        email: cleaned,
+        platform: platform ?? 'unknown',
+        source: 'store_badge_modal',
+      });
+      trackEvent('lp_waitlist_submit', { platform: platform ?? 'unknown' });
+      setSubmitted(true);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not save your email. Please try again.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -96,7 +113,12 @@ export function StoreBadgeModal({ platform, onClose }: StoreBadgeModalProps) {
               icon={<Mail className="h-4 w-4" />}
             />
             <div className="flex flex-col gap-2.5 sm:flex-row">
-              <Button type="submit" variant="primary" className="w-full sm:flex-1">
+              <Button
+                type="submit"
+                variant="primary"
+                loading={submitting}
+                className="w-full sm:flex-1"
+              >
                 Notify Me on Launch
               </Button>
               <Link

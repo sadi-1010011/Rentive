@@ -793,6 +793,7 @@ export default function Bookings() {
                 netTotal={pricing.total}
                 balanceDue={balanceDue}
                 currencySymbol={currencySymbol}
+                currencyCode={user?.currency || 'INR'}
                 showMobilePortal={showMobilePortal}
                 onOpenCalendarPicker={() => setShowCalendarPicker(true)}
                 onDeliveryTypeChange={setDeliveryType}

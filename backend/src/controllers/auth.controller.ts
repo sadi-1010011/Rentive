@@ -44,6 +44,7 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
     businessAddress,
     invoicePrefix,
     invoiceTerms,
+    logoUrl,
     defaultDeliveryFee,
     defaultSecurityDeposit,
     insuranceBasicRate,
@@ -92,6 +93,10 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
   }
   if (invoiceTerms !== undefined) {
     profileUpdates.invoice_terms = optionalString(invoiceTerms) ?? null;
+  }
+  if (logoUrl !== undefined) {
+    const trimmedLogo = optionalString(logoUrl);
+    profileUpdates.logo_url = trimmedLogo ? trimmedLogo : null;
   }
   if (defaultDeliveryFee !== undefined) {
     profileUpdates.default_delivery_fee =
@@ -150,6 +155,7 @@ export const deleteAccount = asyncHandler(async (req: AuthRequest, res: Response
     await adminSupabase.from('maintenance_logs').delete().in('asset_id', assetIds);
   }
   if (bookingIds.length > 0) {
+    await adminSupabase.from('payments').delete().in('booking_id', bookingIds);
     await adminSupabase.from('booking_assets').delete().in('booking_id', bookingIds);
   }
   await adminSupabase.from('bookings').delete().eq('tenant_id', userId);

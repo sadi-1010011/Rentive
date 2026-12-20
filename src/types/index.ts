@@ -136,10 +136,39 @@ export interface BillingSettings {
   businessAddress: string;
   invoicePrefix: string;
   invoiceTerms: string;
+  logoUrl?: string;
   defaultDeliveryFee: number;
   defaultSecurityDeposit: number;
   insuranceBasicRate: number;
   insurancePremiumRate: number;
+}
+
+export type PaymentLedgerKind =
+  | 'advance'
+  | 'balance'
+  | 'deposit_hold'
+  | 'deposit_refund'
+  | 'damage_fee'
+  | 'late_fee';
+
+export interface PaymentLedgerEntry {
+  id: string;
+  bookingId: string;
+  amount: number;
+  kind: PaymentLedgerKind;
+  method: string;
+  paidAt: string;
+  note?: string | null;
+}
+
+export interface PaymentLedgerSummary {
+  rentPaid: number;
+  depositHeld: number;
+  depositRefunded: number;
+  depositBalance: number;
+  damageFees: number;
+  lateFees: number;
+  extraFees: number;
 }
 
 export interface Payment {

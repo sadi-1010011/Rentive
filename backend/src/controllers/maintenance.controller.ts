@@ -4,7 +4,7 @@ import { getAdminClient } from '../services/supabase';
 import { getActiveRentedAssetIds } from '../services/assetStatus.service';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
-import { buildPaginatedResponse, parsePagination } from '../utils/pagination';
+import { buildPaginatedResponse, parsePagination, sanitizeSearchQuery } from '../utils/pagination';
 import {
   optionalNonNegativeNumber,
   optionalString,
@@ -27,27 +27,88 @@ interface MaintenanceAssetJoin {
 
 export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
-  const assetId = requireUuid(req.query.asset_id, 'asset_id');
+  const rawAssetId = optionalString(req.query.asset_id);
+  const status = optionalString(req.query.status);
+  const search = sanitizeSearchQuery(req.query.search);
   const supabase = getAdminClient();
   const pagination = parsePagination(req.query as Record<string, unknown>, 20);
 
-  const { data: asset, error: assetError } = await supabase
-    .from('assets')
-    .select('id')
-    .eq('id', assetId)
-    .eq('tenant_id', tenantId)
-    .maybeSingle();
+  if (rawAssetId) {
+    const assetId = requireUuid(rawAssetId, 'asset_id');
+    const { data: asset, error: assetError } = await supabase
+      .from('assets')
+      .select('id')
+      .eq('id', assetId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle();
 
-  if (assetError) throw assetError;
-  if (!asset) throw new HttpError(404, 'Asset not found');
+    if (assetError) throw assetError;
+    if (!asset) throw new HttpError(404, 'Asset not found');
+
+    if (!pagination) {
+      const { data, error } = await supabase
+        .from('maintenance_logs')
+        .select('*')
+        .eq('asset_id', assetId)
+        .order('date', { ascending: false });
+
+      if (error) throw error;
+      res.json(data);
+      return;
+    }
+
+    let query = supabase
+      .from('maintenance_logs')
+      .select('*', { count: 'exact' })
+      .eq('asset_id', assetId);
+
+    if (status && status !== 'All') {
+      query = query.eq('status', status);
+    }
+
+    const { data, count, error } = await query
+      .order('date', { ascending: false })
+      .range(pagination.from, pagination.to);
+
+    if (error) throw error;
+    res.json(buildPaginatedResponse(data || [], count, pagination));
+    return;
+  }
+
+  // Global tenant-wide maintenance queue
+  let matchingAssetIds: string[] | null = null;
+  if (search) {
+    const { data: matchedAssets } = await supabase
+      .from('assets')
+      .select('id')
+      .eq('tenant_id', tenantId)
+      .or(`name.ilike.%${search}%,sku.ilike.%${search}%`)
+      .limit(100);
+    matchingAssetIds = (matchedAssets || []).map((a) => a.id);
+  }
+
+  const baseSelect = '*, assets!inner(id, name, sku, image_url, status, tenant_id)';
 
   if (!pagination) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('maintenance_logs')
-      .select('*')
-      .eq('asset_id', assetId)
-      .order('date', { ascending: false });
+      .select(baseSelect)
+      .eq('assets.tenant_id', tenantId);
 
+    if (status && status !== 'All') {
+      query = query.eq('status', status);
+    }
+    if (search) {
+      if (matchingAssetIds && matchingAssetIds.length > 0) {
+        query = query.or(
+          `description.ilike.%${search}%,technician.ilike.%${search}%,asset_id.in.(${matchingAssetIds.join(',')})`,
+        );
+      } else {
+        query = query.or(`description.ilike.%${search}%,technician.ilike.%${search}%`);
+      }
+    }
+
+    const { data, error } = await query.order('date', { ascending: false });
     if (error) throw error;
     res.json(data);
     return;
@@ -55,12 +116,20 @@ export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Res
 
   let query = supabase
     .from('maintenance_logs')
-    .select('*', { count: 'exact' })
-    .eq('asset_id', assetId);
+    .select(baseSelect, { count: 'exact' })
+    .eq('assets.tenant_id', tenantId);
 
-  const status = optionalString(req.query.status);
   if (status && status !== 'All') {
     query = query.eq('status', status);
+  }
+  if (search) {
+    if (matchingAssetIds && matchingAssetIds.length > 0) {
+      query = query.or(
+        `description.ilike.%${search}%,technician.ilike.%${search}%,asset_id.in.(${matchingAssetIds.join(',')})`,
+      );
+    } else {
+      query = query.or(`description.ilike.%${search}%,technician.ilike.%${search}%`);
+    }
   }
 
   const { data, count, error } = await query
@@ -69,6 +138,46 @@ export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Res
 
   if (error) throw error;
   res.json(buildPaginatedResponse(data || [], count, pagination));
+});
+
+export const getMaintenanceSummary = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
+
+  const { data, error } = await supabase
+    .from('maintenance_logs')
+    .select('status, cost, date, assets!inner(tenant_id)')
+    .eq('assets.tenant_id', tenantId);
+
+  if (error) throw error;
+
+  let pendingCount = 0;
+  let overdueCount = 0;
+  let completedCount = 0;
+  let totalSpend = 0;
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  for (const row of data || []) {
+    if (row.status === 'Completed') {
+      completedCount += 1;
+    } else {
+      pendingCount += 1;
+      const d = new Date(row.date);
+      if (!isNaN(d.getTime()) && d < todayStart) {
+        overdueCount += 1;
+      }
+    }
+    totalSpend += Number(row.cost ?? 0);
+  }
+
+  res.json({
+    pendingCount,
+    overdueCount,
+    completedCount,
+    totalSpend: Math.round(totalSpend * 100) / 100,
+    totalCount: (data || []).length,
+  });
 });
 
 export const createMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {

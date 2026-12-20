@@ -1,8 +1,9 @@
-import { BarChart3, CalendarDays, FolderTree, Sparkles, User, Users } from 'lucide-react';
+import { BarChart3, CalendarDays, FolderTree, Sparkles, User, Users, Wrench } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, ThemeSwitcher } from '@/components/ui';
 import { ROUTES } from '@/constants';
+import { prefetchRoute } from '@/lib/routePrefetch';
 
 interface WorkspaceMenuModalProps {
   isOpen: boolean;
@@ -18,6 +19,13 @@ const WORKSPACE_ITEMS = [
     label: 'Customers',
     desc: 'Clients & KYC',
     icon: Users,
+  },
+  {
+    id: 'maintenance',
+    path: ROUTES.MAINTENANCE,
+    label: 'Maintenance',
+    desc: 'Service queue',
+    icon: Wrench,
   },
   {
     id: 'calendar',
@@ -75,6 +83,9 @@ export function WorkspaceMenuModal({
                 key={item.id}
                 type="button"
                 whileTap={{ scale: 0.96 }}
+                onPointerDown={() => prefetchRoute(item.path)}
+                onMouseEnter={() => prefetchRoute(item.path)}
+                onFocus={() => prefetchRoute(item.path)}
                 onClick={() => {
                   onTriggerHaptic();
                   onClose();

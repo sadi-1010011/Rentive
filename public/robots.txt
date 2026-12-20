@@ -2,11 +2,14 @@ User-agent: *
 Allow: /
 Disallow: /dashboard
 Disallow: /inventory
+Disallow: /maintenance
 Disallow: /bookings
 Disallow: /analytics
 Disallow: /calendar
 Disallow: /categories
+Disallow: /customers
 Disallow: /notifications
 Disallow: /profile
+Disallow: /i/
 
 Sitemap: https://rentive-phi.vercel.app/sitemap.xml

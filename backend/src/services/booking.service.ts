@@ -264,3 +264,65 @@ export async function syncAssetsForBookingStatus(
     }
   }
 }
+
+export interface PaymentSummary {
+  rentPaid: number;
+  depositHeld: number;
+  depositRefunded: number;
+  depositBalance: number;
+  damageFees: number;
+  lateFees: number;
+  extraFees: number;
+}
+
+export function summarizePayments(
+  rows: ReadonlyArray<{ amount: number | string; kind: string }>,
+): PaymentSummary {
+  let rentPaid = 0;
+  let depositHeld = 0;
+  let depositRefunded = 0;
+  let damageFees = 0;
+  let lateFees = 0;
+
+  for (const row of rows) {
+    const amt = Number(row.amount || 0);
+    if (!Number.isFinite(amt) || amt <= 0) continue;
+    switch (row.kind) {
+      case 'advance':
+      case 'balance':
+        rentPaid += amt;
+        break;
+      case 'deposit_hold':
+        depositHeld += amt;
+        break;
+      case 'deposit_refund':
+        depositRefunded += amt;
+        break;
+      case 'damage_fee':
+        damageFees += amt;
+        break;
+      case 'late_fee':
+        lateFees += amt;
+        break;
+      default:
+        break;
+    }
+  }
+
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const rRent = round2(rentPaid);
+  const rHeld = round2(depositHeld);
+  const rRefunded = round2(depositRefunded);
+  const rDamage = round2(damageFees);
+  const rLate = round2(lateFees);
+
+  return {
+    rentPaid: rRent,
+    depositHeld: rHeld,
+    depositRefunded: rRefunded,
+    depositBalance: round2(Math.max(0, rHeld - rRefunded - rDamage)),
+    damageFees: rDamage,
+    lateFees: rLate,
+    extraFees: round2(rDamage + rLate),
+  };
+}

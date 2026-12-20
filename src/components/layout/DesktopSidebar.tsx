@@ -8,12 +8,14 @@ import {
   Package,
   User,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { ThemeSwitcher } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import { SPRING_SNAPPY } from '@/lib/motion';
+import { prefetchRoute } from '@/lib/routePrefetch';
 import type { UserProfile } from '@/types';
 
 interface DesktopSidebarProps {
@@ -34,6 +36,7 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
 
   const secondaryNav = [
     { id: 'customers', path: ROUTES.CUSTOMERS, label: 'Customers', icon: Users, badge: 0 },
+    { id: 'maintenance', path: ROUTES.MAINTENANCE, label: 'Maintenance', icon: Wrench, badge: 0 },
     { id: 'categories', path: ROUTES.CATEGORIES, label: 'Categories', icon: FolderTree, badge: 0 },
     { id: 'calendar', path: ROUTES.CALENDAR, label: 'Calendar', icon: CalendarDays, badge: 0 },
     {
@@ -75,6 +78,9 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
                 key={item.id}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
+                onMouseEnter={() => prefetchRoute(item.path)}
+                onFocus={() => prefetchRoute(item.path)}
+                onPointerDown={() => prefetchRoute(item.path)}
                 onClick={() => navigate(item.path)}
                 className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors duration-150 lg:px-3.5 lg:text-sm ${
                   isActive
@@ -110,6 +116,9 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
                   key={item.id}
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
+                  onMouseEnter={() => prefetchRoute(item.path)}
+                  onFocus={() => prefetchRoute(item.path)}
+                  onPointerDown={() => prefetchRoute(item.path)}
                   onClick={() => navigate(item.path)}
                   className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors duration-150 lg:px-3.5 lg:text-sm ${
                     isActive
@@ -148,6 +157,9 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
         <ThemeSwitcher compact layoutId="sidebarThemeSwitcher" />
         <button
           type="button"
+          onMouseEnter={() => prefetchRoute(ROUTES.PROFILE)}
+          onFocus={() => prefetchRoute(ROUTES.PROFILE)}
+          onPointerDown={() => prefetchRoute(ROUTES.PROFILE)}
           onClick={() => navigate(ROUTES.PROFILE)}
           className="bg-surface hover:bg-surface-muted border-edge flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left shadow-sm transition-colors lg:p-3"
         >

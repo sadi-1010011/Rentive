@@ -1,6 +1,7 @@
 import { ArrowRight, Calendar as CalendarIcon, Store, Truck } from 'lucide-react';
 import { Button, Input, Textarea } from '@/components/ui';
 import { DELIVERY_FEE, SECURITY_DEPOSIT } from '@/constants';
+import { getCurrencyLocale } from '@/lib/utils';
 import type { DeliveryType, DiscountType, PaymentMethod } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
 
@@ -18,6 +19,7 @@ interface DetailsStepProps {
   netTotal: number;
   balanceDue: number;
   currencySymbol: string;
+  currencyCode?: string;
   showMobilePortal: boolean;
   onOpenCalendarPicker: () => void;
   onDeliveryTypeChange: (type: DeliveryType) => void;
@@ -30,8 +32,8 @@ interface DetailsStepProps {
   onContinue: () => void;
 }
 
-const formatMoney = (value: number) =>
-  value.toLocaleString('en-IN', {
+const formatMoney = (value: number, locale: string) =>
+  value.toLocaleString(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -50,6 +52,7 @@ export function DetailsStep({
   netTotal,
   balanceDue,
   currencySymbol,
+  currencyCode = 'INR',
   showMobilePortal,
   onOpenCalendarPicker,
   onDeliveryTypeChange,
@@ -64,6 +67,7 @@ export function DetailsStep({
   const advanceNum = parseFloat(advanceCollected) || 0;
   const depositNum = parseFloat(depositCollected) || 0;
   const isPaymentMethodDisabled = advanceNum === 0 && depositNum === 0;
+  const locale = getCurrencyLocale(currencyCode);
 
   return (
     <div className="animate-fadeIn space-y-4">
@@ -275,11 +279,11 @@ export function DetailsStep({
           <>
             <p className="text-ink-muted text-xs font-semibold">
               Total Est.
-              {advanceNum > 0 ? ` · Balance ${currencySymbol}${formatMoney(balanceDue)}` : ''}
+              {advanceNum > 0 ? ` · Balance ${currencySymbol}${formatMoney(balanceDue, locale)}` : ''}
             </p>
             <p className="text-ink text-xl font-bold tabular-nums">
               {currencySymbol}
-              {formatMoney(netTotal)}
+              {formatMoney(netTotal, locale)}
             </p>
           </>
         }
@@ -295,7 +299,7 @@ export function DetailsStep({
             </p>
             <p className="text-ink truncate text-base font-bold tabular-nums">
               {currencySymbol}
-              {formatMoney(netTotal)}
+              {formatMoney(netTotal, locale)}
             </p>
           </>
         }

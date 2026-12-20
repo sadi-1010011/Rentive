@@ -20,6 +20,7 @@ import {
 } from '@/components/ui';
 import { AccountSecurityCard } from '@/components/profile/AccountSecurityCard';
 import { BillingSettingsCard } from '@/components/profile/BillingSettingsCard';
+import { SubscriptionCard } from '@/components/profile/SubscriptionCard';
 import { profileApi } from '@/api';
 import { CURRENCY_OPTIONS, DEFAULT_USER_NOTIFICATION_PREFS, TIMEZONE_OPTIONS } from '@/constants';
 import { toast } from '@/hooks/useToast';
@@ -342,6 +343,8 @@ export default function Profile({ onLogout }: ProfileProps) {
           </div>
         )}
       </form>
+
+      <SubscriptionCard />
 
       <BillingSettingsCard />
 

@@ -66,6 +66,7 @@ export async function downloadInvoice(
 
       <div class="header">
         <div>
+          ${billing?.logoUrl ? `<img src="${escapeHtml(billing.logoUrl)}" alt="${escapeHtml(businessName)}" style="max-height: 44px; max-width: 160px; object-fit: contain; margin-bottom: 8px; display: block;" />` : ''}
           <div class="logo">${escapeHtml(businessName)}</div>
           <p style="margin-top: 4px; color: #5f5e5e; font-size: 13px; font-weight: 500;">Premium Rental Management</p>
           ${billing?.businessAddress ? `<p style="margin-top: 4px; color: #7f7663; font-size: 12px;">${escapeHtml(billing.businessAddress)}</p>` : ''}

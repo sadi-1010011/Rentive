@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 import { profileApi } from '@/api';
-import { Button, Card, CardContent, Input, Textarea } from '@/components/ui';
+import { Button, Card, CardContent, FileUploadButton, Input, Textarea } from '@/components/ui';
 import { DEFAULT_USER_NOTIFICATION_PREFS } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import { getCurrencySymbol } from '@/lib/utils';
@@ -19,6 +19,7 @@ export function BillingSettingsCard() {
   const [businessAddress, setBusinessAddress] = useState(user?.billing?.businessAddress || '');
   const [invoicePrefix, setInvoicePrefix] = useState(user?.billing?.invoicePrefix || 'INV');
   const [invoiceTerms, setInvoiceTerms] = useState(user?.billing?.invoiceTerms || '');
+  const [logoUrl, setLogoUrl] = useState(user?.billing?.logoUrl || '');
   const [deliveryFee, setDeliveryFee] = useState(String(user?.billing?.defaultDeliveryFee ?? 50));
   const [securityDeposit, setSecurityDeposit] = useState(
     String(user?.billing?.defaultSecurityDeposit ?? 500),
@@ -36,6 +37,7 @@ export function BillingSettingsCard() {
     setBusinessAddress(user.billing.businessAddress || '');
     setInvoicePrefix(user.billing.invoicePrefix || 'INV');
     setInvoiceTerms(user.billing.invoiceTerms || '');
+    setLogoUrl(user.billing.logoUrl || '');
     setDeliveryFee(String(user.billing.defaultDeliveryFee ?? 50));
     setSecurityDeposit(String(user.billing.defaultSecurityDeposit ?? 500));
     setBasicRate(String(user.billing.insuranceBasicRate ?? 10));
@@ -62,6 +64,7 @@ export function BillingSettingsCard() {
         businessAddress: businessAddress.trim(),
         invoicePrefix: invoicePrefix.trim().toUpperCase() || 'INV',
         invoiceTerms: invoiceTerms.trim(),
+        logoUrl: logoUrl.trim(),
         defaultDeliveryFee: parsedDeliveryFee,
         defaultSecurityDeposit: parsedDeposit,
         insuranceBasicRate: parsedBasic,
@@ -213,6 +216,29 @@ export function BillingSettingsCard() {
               value={businessAddress}
               onChange={(e) => setBusinessAddress(e.target.value)}
             />
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[200px] flex-1">
+              <Input
+                label="Business Logo URL (for PDF & Live Invoices)"
+                placeholder="https://... or upload a logo"
+                value={logoUrl}
+                onChange={(e) => setLogoUrl(e.target.value)}
+              />
+            </div>
+            <FileUploadButton
+              bucket="avatars"
+              label="Upload Logo"
+              onUploaded={(url) => setLogoUrl(url)}
+            />
+            {logoUrl && (
+              <img
+                src={logoUrl}
+                alt="Business logo preview"
+                className="border-edge bg-surface h-[42px] w-[42px] rounded-xl border object-contain p-1"
+              />
+            )}
           </div>
 
           <Textarea

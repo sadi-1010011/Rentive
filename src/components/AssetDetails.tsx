@@ -4,7 +4,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, CalendarDays } from 'lucide-react';
+import { Calendar as CalendarIcon, CalendarDays, QrCode } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
@@ -32,6 +32,7 @@ import { AssetHeroGallery } from './inventory/AssetDetails/AssetHeroGallery';
 import { AssetHistoryTab } from './inventory/AssetDetails/AssetHistoryTab';
 import { AssetMaintenanceTab } from './inventory/AssetDetails/AssetMaintenanceTab';
 import { AssetOverviewTab } from './inventory/AssetDetails/AssetOverviewTab';
+import { AssetQrLabelModal } from './inventory/AssetDetails/AssetQrLabelModal';
 import { AvailabilityModal } from './inventory/AssetDetails/AvailabilityModal';
 import { ScheduleMaintenanceModal } from './inventory/AssetDetails/ScheduleMaintenanceModal';
 
@@ -58,6 +59,7 @@ export default function AssetDetails() {
   );
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
 
   const assetBookings = useMemo(() => {
@@ -188,7 +190,20 @@ export default function AssetDetails() {
           title={asset.name}
           subtitle={`${asset.category} · ${asset.sku}`}
           backTo={ROUTES.INVENTORY}
-          actions={<StatusBadge status={effectiveStatus} type="asset" />}
+          actions={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<QrCode className="h-4 w-4" />}
+                onClick={() => setShowQrModal(true)}
+                aria-label="Printable QR label"
+              >
+                <span className="hidden sm:inline">QR Label</span>
+              </Button>
+              <StatusBadge status={effectiveStatus} type="asset" />
+            </div>
+          }
         />
 
         <div className="grid grid-cols-1 items-start gap-5 md:gap-6 lg:grid-cols-2 lg:gap-7">
@@ -312,6 +327,14 @@ export default function AssetDetails() {
         assetName={asset.name}
         effectiveStatus={effectiveStatus}
         assetBookings={assetBookings}
+      />
+
+      <AssetQrLabelModal
+        isOpen={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        asset={asset}
+        businessName={user?.businessName || 'Rentive'}
+        currencySymbol={currencySymbol}
       />
 
       <Modal

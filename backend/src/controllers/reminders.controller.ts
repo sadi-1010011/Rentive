@@ -1,0 +1,99 @@
+import type { Request, Response } from 'express';
+import { escapeEmailHtml, sendEmail } from '../services/email.service';
+import { getAdminClient } from '../services/supabase';
+import { asyncHandler, HttpError } from '../utils/httpError';
+
+/**
+ * Triggered daily by Render Cron, GitHub Actions, or Supabase pg_cron.
+ * Protected via `x-cron-secret` header matching `process.env.CRON_SECRET`.
+ */
+export const runDailyReminders = asyncHandler(async (req: Request, res: Response) => {
+  const configuredSecret = process.env.CRON_SECRET;
+  const providedSecret = String(req.headers['x-cron-secret'] || '');
+
+  if (!configuredSecret || providedSecret !== configuredSecret) {
+    throw new HttpError(401, 'Unauthorized cron invocation.');
+  }
+
+  const supabase = getAdminClient();
+  const { data: profiles, error: profErr } = await supabase
+    .from('profiles')
+    .select('id, business_name, full_name, preferences, currency');
+
+  if (profErr) throw profErr;
+
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const endOfToday = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000 - 1);
+
+  let notificationsCreated = 0;
+  let emailsSent = 0;
+
+  for (const profile of profiles || []) {
+    const prefs = (profile.preferences || {}) as {
+      emailAlerts?: boolean;
+      lowInventory?: boolean;
+      weeklyReports?: boolean;
+    };
+
+    const { data: bookings } = await supabase
+      .from('bookings')
+      .select('id, status, start_date, end_date, total_amount, advance_paid, customers(name)')
+      .eq('tenant_id', profile.id)
+      .in('status', ['Upcoming', 'Ready for Pickup', 'Active', 'Out for Delivery', 'Overdue Payment']);
+
+    const dueHandovers = (bookings || []).filter((b) => {
+      const sd = new Date(b.start_date);
+      return (
+        ['Upcoming', 'Ready for Pickup'].includes(b.status) &&
+        sd >= startOfToday &&
+        sd <= endOfToday
+      );
+    });
+
+    const dueReturns = (bookings || []).filter((b) => {
+      const ed = new Date(b.end_date);
+      return ['Active', 'Out for Delivery'].includes(b.status) && ed <= endOfToday;
+    });
+
+    if (dueHandovers.length > 0 || dueReturns.length > 0) {
+      await supabase.from('notifications').insert({
+        tenant_id: profile.id,
+        title: "Today's Rental Agenda",
+        message: `${dueHandovers.length} handover(s) and ${dueReturns.length} return(s) scheduled today.`,
+        type: dueReturns.length > 0 ? 'warning' : 'info',
+        link: '/calendar',
+        is_read: false,
+      });
+      notificationsCreated += 1;
+
+      if (prefs.emailAlerts) {
+        const { data: authUser } = await supabase.auth.admin.getUserById(profile.id);
+        const toEmail = authUser?.user?.email;
+        if (toEmail) {
+          const emailRes = await sendEmail({
+            to: toEmail,
+            subject: `[${profile.business_name || 'Rentive'}] Today's Agenda: ${dueHandovers.length} pickups, ${dueReturns.length} returns`,
+            html: `
+              <h2>Hello ${escapeEmailHtml(profile.full_name || 'there')},</h2>
+              <p>Here is your daily rental summary for <strong>${escapeEmailHtml(profile.business_name || 'Rentive')}</strong>:</p>
+              <ul>
+                <li><strong>Pickups / Handovers today:</strong> ${dueHandovers.length}</li>
+                <li><strong>Returns due / overdue:</strong> ${dueReturns.length}</li>
+              </ul>
+              <p><a href="https://rentive-phi.vercel.app/calendar">Open Calendar →</a></p>
+            `,
+          });
+          if (emailRes.sent) emailsSent += 1;
+        }
+      }
+    }
+  }
+
+  res.json({
+    ok: true,
+    tenantsChecked: (profiles || []).length,
+    notificationsCreated,
+    emailsSent,
+  });
+});

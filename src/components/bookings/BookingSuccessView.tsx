@@ -1,5 +1,9 @@
-import { CheckCircle2, FileText, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
+import { Check, CheckCircle2, FileText, Link2, Loader2, MessageCircle } from 'lucide-react';
+import { bookingsApi } from '@/api';
 import { Button } from '@/components/ui';
+import { getPublicInvoiceRoute } from '@/constants';
+import { toast } from '@/hooks/useToast';
 import type { Customer } from '@/types';
 
 interface BookingSuccessViewProps {
@@ -27,6 +31,32 @@ export function BookingSuccessView({
   onViewDetails,
   onBackToBookings,
 }: BookingSuccessViewProps) {
+  const [sharingLink, setSharingLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  const primaryBookingId = bookingIds[0];
+
+  const handleCopyInvoiceLink = async () => {
+    if (!primaryBookingId || sharingLink) return;
+    setSharingLink(true);
+    try {
+      const token = await bookingsApi.ensureShareToken(primaryBookingId);
+      const url = `${window.location.origin}${getPublicInvoiceRoute(token)}`;
+      setShareUrl(url);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      setCopiedLink(true);
+      toast.success('Live invoice link copied! WhatsApp button updated.');
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      toast.error('Could not generate invoice link.');
+    } finally {
+      setSharingLink(false);
+    }
+  };
+
   return (
     <div className="animate-slideUp mx-auto flex max-w-xl flex-col items-center pt-4 pb-8 text-center md:pt-8 md:pb-6">
       <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 shadow-sm md:mb-6 md:h-24 md:w-24 dark:border-emerald-800/50 dark:bg-emerald-950/50">
@@ -71,13 +101,41 @@ export function BookingSuccessView({
 
       <div className="mx-auto w-full max-w-md space-y-2.5 md:space-y-3">
         <a
-          href={`https://wa.me/${customer?.phone ? customer.phone.replace(/\D/g, '') : ''}?text=${encodeURIComponent(`Hi ${customer?.name}, your booking is confirmed! ID: ${bookingIds[0]}. Total Balance Due: ${currencySymbol}${balanceDue.toFixed(2)}`)}`}
+          href={`https://wa.me/${customer?.phone ? customer.phone.replace(/\D/g, '') : ''}?text=${encodeURIComponent(
+            shareUrl
+              ? `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${currencySymbol}${balanceDue.toFixed(2)}. View invoice: ${shareUrl}`
+              : `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${currencySymbol}${balanceDue.toFixed(2)}`,
+          )}`}
           target="_blank"
           rel="noopener noreferrer"
           className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#128C7E] md:h-13"
         >
           <MessageCircle className="h-5 w-5" /> Send WhatsApp Confirmation
         </a>
+
+        {primaryBookingId && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            disabled={sharingLink}
+            icon={
+              sharingLink ? (
+                <Loader2 className="h-4.5 w-4.5 animate-spin" />
+              ) : copiedLink ? (
+                <Check className="text-success h-4.5 w-4.5" />
+              ) : (
+                <Link2 className="h-4.5 w-4.5" />
+              )
+            }
+            onClick={() => {
+              void handleCopyInvoiceLink();
+            }}
+            className="border-brand/40 text-brand h-12 w-full md:h-13"
+          >
+            {copiedLink ? 'Invoice Link Copied' : 'Copy Live Invoice Link'}
+          </Button>
+        )}
 
         <Button
           type="button"

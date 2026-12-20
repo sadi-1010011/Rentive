@@ -1,9 +1,24 @@
 import React, { useState } from 'react';
-import { CalendarDays, Download, MessageCircle, Phone, Shield, Store, Truck } from 'lucide-react';
+import {
+  CalendarDays,
+  Check,
+  Download,
+  Link2,
+  Loader2,
+  MessageCircle,
+  Phone,
+  Shield,
+  Store,
+  Truck,
+} from 'lucide-react';
+import { bookingsApi } from '@/api';
 import { Button, Modal, StatusBadge } from '@/components/ui';
-import { DELIVERY_FEE, INSURANCE_RATES } from '@/constants';
+import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
+import { toast } from '@/hooks/useToast';
 import { getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
 import type { Booking } from '@/types';
+import { BookingExtendPanel } from './BookingExtendPanel';
+import { BookingPaymentsLedger } from './BookingPaymentsLedger';
 
 interface BookingDetailsModalProps {
   booking: Booking | null;
@@ -34,11 +49,36 @@ export function BookingDetailsModal({
 }: BookingDetailsModalProps) {
   const [showRecordPayment, setShowRecordPayment] = useState(false);
   const [paymentAmountInput, setPaymentAmountInput] = useState('');
+  const [sharingLink, setSharingLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
 
   const handleClose = () => {
     setShowRecordPayment(false);
     setPaymentAmountInput('');
+    setCopiedLink(false);
+    setShareUrl(null);
     onClose();
+  };
+
+  const handleCopyInvoiceLink = async () => {
+    if (!booking || sharingLink) return;
+    setSharingLink(true);
+    try {
+      const token = await bookingsApi.ensureShareToken(booking.id);
+      const url = `${window.location.origin}${getPublicInvoiceRoute(token)}`;
+      setShareUrl(url);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      setCopiedLink(true);
+      toast.success('Live invoice link copied to clipboard!');
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      toast.error('Could not generate invoice link. Please try again.');
+    } finally {
+      setSharingLink(false);
+    }
   };
 
   const handleSavePayment = () => {
@@ -151,6 +191,26 @@ export function BookingDetailsModal({
           </Button>
         )}
 
+        <Button
+          variant="secondary"
+          className="w-full sm:w-auto"
+          disabled={sharingLink}
+          icon={
+            sharingLink ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : copiedLink ? (
+              <Check className="text-success h-4 w-4" />
+            ) : (
+              <Link2 className="h-4 w-4" />
+            )
+          }
+          onClick={() => {
+            void handleCopyInvoiceLink();
+          }}
+        >
+          {copiedLink ? 'Copied' : 'Share Link'}
+        </Button>
+
         <Button variant="secondary" className="hidden sm:inline-flex" onClick={handleClose}>
           Close
         </Button>
@@ -202,7 +262,11 @@ export function BookingDetailsModal({
                     <Phone className="h-3.5 w-3.5" />
                   </a>
                   <a
-                    href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`)}`}
+                    href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
+                      shareUrl
+                        ? `Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}). View your invoice here: ${shareUrl}`
+                        : `Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`,
+                    )}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex h-8 w-8 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
@@ -272,6 +336,15 @@ export function BookingDetailsModal({
                 </div>
               </div>
             </div>
+
+            {!['Completed', 'Cancelled'].includes(booking.status) && (
+              <BookingExtendPanel
+                bookingId={booking.id}
+                currentEndDateIso={booking.rawEndDate}
+                currentEndDateLabel={booking.endDate}
+                currencySymbol={currencySymbol}
+              />
+            )}
           </div>
 
           {/* Extras */}
@@ -433,6 +506,15 @@ export function BookingDetailsModal({
               )}
             </div>
           </div>
+
+          {/* Payments & Deposit Ledger */}
+          <BookingPaymentsLedger
+            bookingId={booking.id}
+            currencySymbol={currencySymbol}
+            defaultPendingAmount={Math.max(0, booking.total - (booking.advancePaid || 0))}
+            defaultDepositAmount={booking.securityDeposit || 0}
+            isClosed={booking.status === 'Cancelled'}
+          />
         </div>
       )}
     </Modal>

@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle2, Clock, Mail, MessageCircle, Phone, Send } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { publicApi } from '@/api';
 import { PublicLayout } from '@/components/landing/PublicLayout';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { Button, Input, SelectInput, Textarea } from '@/components/ui';
 import { INDUSTRY_OPTIONS, ROUTES } from '@/constants';
 import { BRAND_META, SUPPORT_CONTACT } from '@/constants/marketing';
+import { toast } from '@/hooks/useToast';
 import { trackEvent } from '@/lib/analytics';
 import { EASE_OUT_EXPO } from '@/lib/motion';
+import { getErrorMessage } from '@/types/api';
 
 const TOPIC_OPTIONS = [
   { value: 'Product Demo', label: 'Request a Product Demo' },
@@ -29,6 +32,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
   const [businessType, setBusinessType] = useState('Gaming & Tech');
   const [topic, setTopic] = useState('Product Demo');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const buildMessageBody = () =>
@@ -44,11 +48,26 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
       .filter(Boolean)
       .join('\n');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) return;
-    trackEvent('contact_form_submit', { topic, businessType });
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      await publicApi.submitContact({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        business_type: businessType,
+        topic,
+        message: message.trim(),
+      });
+      trackEvent('contact_form_submit', { topic, businessType });
+      setSubmitted(true);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to submit inquiry. Please try again.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const whatsappInquiryUrl = `https://wa.me/${SUPPORT_CONTACT.whatsappDigits}?text=${encodeURIComponent(
@@ -298,10 +317,11 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                         <Button
                           type="submit"
                           variant="primary"
+                          loading={submitting}
                           icon={<Send className="h-4 w-4" />}
                           className="w-full sm:w-auto"
                         >
-                          Continue to Send
+                          Send Message
                         </Button>
                       </div>
                     </form>

@@ -12,9 +12,11 @@ export const ROUTES = {
   SIGNUP: '/signup',
   PRIVACY: '/privacy',
   TERMS: '/terms',
+  PUBLIC_INVOICE: '/i/:token',
   DASHBOARD: '/dashboard',
   INVENTORY: '/inventory',
   INVENTORY_ASSET_DETAIL: '/inventory/asset/:assetId',
+  MAINTENANCE: '/maintenance',
   CATEGORIES: '/categories',
   CUSTOMERS: '/customers',
   CUSTOMER_DETAIL: '/customers/:customerId',
@@ -31,6 +33,10 @@ export function getAssetDetailsRoute(assetId: string): string {
 
 export function getCustomerDetailsRoute(customerId: string): string {
   return `/customers/${customerId}`;
+}
+
+export function getPublicInvoiceRoute(token: string): string {
+  return `/i/${token}`;
 }
 
 // ─── Financial ──────────────────────────────────────────────────────────────────

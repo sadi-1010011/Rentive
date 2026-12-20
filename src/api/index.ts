@@ -12,13 +12,17 @@ import type {
   ApiCustomerDocument,
   ApiMaintenanceLog,
   ApiNotification,
+  ApiPaymentEntry,
   CreateAssetPayload,
   CreateBookingPayload,
   CreateCategoryPayload,
   CreateCustomerPayload,
   CreateMaintenancePayload,
+  ExtendBookingResponse,
+  MaintenanceSummaryDto,
   PaginatedCustomersResponse,
   PaginatedResponse,
+  PaymentLedgerResponse,
   UpdateAssetPayload,
   UpdateBookingPayload,
   UpdateCategoryPayload,
@@ -85,6 +89,146 @@ export const bookingsApi = {
   update: ({ id, updates }: { id: string; updates: UpdateBookingPayload }) =>
     api.put<ApiBooking>(`/bookings/${id}`, updates),
   remove: (id: string) => api.delete(`/bookings/${id}`),
+  ensureShareToken: async (id: string) => {
+    const { data } = await api.post<{ shareToken: string }>(`/bookings/${id}/share-token`);
+    return data.shareToken;
+  },
+  listPayments: async (bookingId: string) => {
+    const { data } = await api.get<PaymentLedgerResponse>(`/bookings/${bookingId}/payments`);
+    return data;
+  },
+  addPayment: async (
+    bookingId: string,
+    payload: {
+      amount: number;
+      kind: ApiPaymentEntry['kind'];
+      method: string;
+      note?: string;
+      paid_at?: string;
+    },
+  ) => {
+    const { data } = await api.post<{
+      payment: ApiPaymentEntry;
+      advancePaid?: number;
+      summary: PaymentLedgerResponse['summary'];
+    }>(`/bookings/${bookingId}/payments`, payload);
+    return data;
+  },
+  deletePayment: async (bookingId: string, paymentId: string) => {
+    const { data } = await api.delete<{
+      message: string;
+      summary: PaymentLedgerResponse['summary'];
+    }>(`/bookings/${bookingId}/payments/${paymentId}`);
+    return data;
+  },
+  extend: async (bookingId: string, newEndDate: string) => {
+    const { data } = await api.post<ExtendBookingResponse>(`/bookings/${bookingId}/extend`, {
+      new_end_date: newEndDate,
+    });
+    return data;
+  },
+};
+
+export interface BillingSubscriptionResponse {
+  subscription: {
+    id: string;
+    plan_id: 'trial' | 'starter' | 'growth' | 'business';
+    billing_cycle: 'monthly' | 'annual';
+    status: string;
+    trial_ends_at: string | null;
+    current_period_end: string | null;
+  };
+  usage: {
+    assets: number;
+    assetLimit: number | null;
+  };
+  razorpayConfigured: boolean;
+  plans: Record<
+    'starter' | 'growth' | 'business',
+    { name: string; assetLimit: number | null; monthlyInr: number; annualTotalInr: number }
+  >;
+}
+
+export const billingApi = {
+  getSubscription: async () => {
+    const { data } = await api.get<BillingSubscriptionResponse>('/billing/subscription');
+    return data;
+  },
+  createCheckout: async (payload: {
+    plan_id: 'starter' | 'growth' | 'business';
+    billing_cycle: 'monthly' | 'annual';
+  }) => {
+    const { data } = await api.post<{
+      configured: boolean;
+      message?: string;
+      orderId?: string;
+      amount?: number;
+      currency?: string;
+      keyId?: string;
+      planId: 'starter' | 'growth' | 'business';
+      billingCycle: 'monthly' | 'annual';
+      planName?: string;
+    }>('/billing/checkout', payload);
+    return data;
+  },
+  verifyPayment: async (payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    plan_id: 'starter' | 'growth' | 'business';
+    billing_cycle: 'monthly' | 'annual';
+  }) => {
+    const { data } = await api.post('/billing/verify', payload);
+    return data;
+  },
+};
+
+export interface PublicInvoicePayload {
+  invoiceNumber: string;
+  booking: ApiBooking;
+  business: {
+    name: string;
+    address: string;
+    phone: string;
+    currency: string;
+    taxId: string;
+    taxName: string;
+    invoiceTerms: string;
+    logoUrl?: string;
+    defaultDeliveryFee: number;
+    insuranceBasicRate: number;
+    insurancePremiumRate: number;
+  };
+}
+
+export const publicApi = {
+  submitWaitlist: async (payload: { email: string; platform: string; source?: string }) => {
+    const { data } = await api.post<{ saved: boolean; alreadyJoined: boolean; message: string }>(
+      '/public/waitlist',
+      payload,
+    );
+    return data;
+  },
+  submitContact: async (payload: {
+    name: string;
+    email: string;
+    phone?: string;
+    business_type?: string;
+    topic?: string;
+    message: string;
+  }) => {
+    const { data } = await api.post<{
+      saved: boolean;
+      id: string;
+      emailSent: boolean;
+      emailConfigured: boolean;
+    }>('/public/contact', payload);
+    return data;
+  },
+  getInvoiceByToken: async (token: string) => {
+    const { data } = await api.get<PublicInvoicePayload>(`/public/invoices/${token}`);
+    return data;
+  },
 };
 
 export const customersApi = {
@@ -142,6 +286,21 @@ export const maintenanceApi = {
     const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog>>('/maintenance', {
       params,
     });
+    return data;
+  },
+  listAllPaginated: async (params: {
+    page: number;
+    limit: number;
+    status?: string;
+    search?: string;
+  }) => {
+    const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog>>('/maintenance', {
+      params,
+    });
+    return data;
+  },
+  summary: async () => {
+    const { data } = await api.get<MaintenanceSummaryDto>('/maintenance/summary');
     return data;
   },
   create: (payload: CreateMaintenancePayload) =>
@@ -236,6 +395,7 @@ export const profileApi = {
           businessAddress: profile?.business_address || '',
           invoicePrefix: profile?.invoice_prefix || 'INV',
           invoiceTerms: profile?.invoice_terms || '',
+          logoUrl: profile?.logo_url || '',
           defaultDeliveryFee: Number(profile?.default_delivery_fee ?? 50),
           defaultSecurityDeposit: Number(profile?.default_security_deposit ?? 500),
           insuranceBasicRate: Number(profile?.insurance_basic_rate ?? 10),
@@ -262,6 +422,7 @@ export const profileApi = {
     businessAddress?: string;
     invoicePrefix?: string;
     invoiceTerms?: string;
+    logoUrl?: string;
     defaultDeliveryFee?: number;
     defaultSecurityDeposit?: number;
     insuranceBasicRate?: number;

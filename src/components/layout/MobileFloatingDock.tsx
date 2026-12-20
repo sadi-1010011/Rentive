@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { SPRING_SNAPPY } from '@/lib/motion';
+import { prefetchRoute } from '@/lib/routePrefetch';
 
 interface MobileFloatingDockProps {
   isCompact: boolean;
@@ -62,6 +63,8 @@ export function MobileFloatingDock({
               aria-current={isActive ? 'page' : undefined}
               whileTap={{ scale: 0.9 }}
               transition={SPRING_SNAPPY}
+              onPointerDown={() => prefetchRoute(item.path)}
+              onFocus={() => prefetchRoute(item.path)}
               onClick={() => {
                 onTriggerHaptic();
                 navigate(item.path);
@@ -123,6 +126,8 @@ export function MobileFloatingDock({
           aria-current={isRightActive ? 'page' : undefined}
           whileTap={{ scale: 0.9 }}
           transition={SPRING_SNAPPY}
+          onPointerDown={() => prefetchRoute(RIGHT_TAB.path)}
+          onFocus={() => prefetchRoute(RIGHT_TAB.path)}
           onClick={() => {
             onTriggerHaptic();
             navigate(RIGHT_TAB.path);
