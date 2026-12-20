@@ -1,6 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { customersApi } from '@/api';
 import { mapApiCustomer, mapApiCustomerDocument } from '@/api/mappers';
+import { DEFAULT_PAGE_SIZE } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import type { Customer, CustomerDocument } from '@/types';
 import {
@@ -17,6 +24,72 @@ export function useCustomersQuery() {
     queryKey: queryKeys.customers,
     queryFn: customersApi.list,
     select: (data) => data.map(mapApiCustomer),
+  });
+}
+
+export function usePaginatedCustomersQuery(params: {
+  page: number;
+  limit?: number;
+  search?: string;
+  tier?: string;
+  enabled?: boolean;
+}) {
+  const limit = params.limit ?? DEFAULT_PAGE_SIZE;
+  return useQuery({
+    queryKey: [
+      ...queryKeys.customers,
+      'paginated',
+      { page: params.page, limit, search: params.search || '', tier: params.tier || 'All' },
+    ],
+    queryFn: () =>
+      customersApi.listPaginated({
+        page: params.page,
+        limit,
+        search: params.search || undefined,
+        tier: params.tier && params.tier !== 'All' ? params.tier : undefined,
+      }),
+    placeholderData: keepPreviousData,
+    enabled: params.enabled ?? true,
+    select: (res) => ({
+      items: res.data.map(mapApiCustomer),
+      meta: res.meta,
+      summary: res.summary,
+    }),
+  });
+}
+
+export function useInfiniteCustomersQuery(params: {
+  limit?: number;
+  search?: string;
+  tier?: string;
+  enabled?: boolean;
+}) {
+  const limit = params.limit ?? DEFAULT_PAGE_SIZE;
+  return useInfiniteQuery({
+    queryKey: [
+      ...queryKeys.customers,
+      'infinite',
+      { limit, search: params.search || '', tier: params.tier || 'All' },
+    ],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      customersApi.listPaginated({
+        page: pageParam,
+        limit,
+        search: params.search || undefined,
+        tier: params.tier && params.tier !== 'All' ? params.tier : undefined,
+      }),
+    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    enabled: params.enabled ?? true,
+    select: (data) => {
+      const last = data.pages[data.pages.length - 1];
+      return {
+        items: data.pages.flatMap((p) => p.data.map(mapApiCustomer)),
+        total: last?.meta.total ?? 0,
+        hasMore: last?.meta.hasMore ?? false,
+        summary: last?.summary ?? { total: 0, vipCount: 0, verifiedCount: 0 },
+      };
+    },
   });
 }
 

@@ -2,20 +2,54 @@ import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import { asyncHandler, HttpError } from '../utils/httpError';
+import { buildPaginatedResponse, parsePagination } from '../utils/pagination';
 import { requireUuid } from '../utils/validation';
+
+export const getUnreadNotificationCount = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
+
+  const { count, error } = await supabase
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('tenant_id', tenantId)
+    .eq('is_read', false);
+
+  if (error) throw error;
+  res.json({ count: count ?? 0 });
+});
 
 export const getNotifications = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
+  const pagination = parsePagination(req.query as Record<string, unknown>, 20);
+  const unreadOnly = req.query.unread_only === 'true';
 
-  const { data, error } = await supabase
+  if (!pagination) {
+    let query = supabase.from('notifications').select('*').eq('tenant_id', tenantId);
+    if (unreadOnly) query = query.eq('is_read', false);
+    const { data, error } = await query.order('created_at', { ascending: false });
+
+    if (error) throw error;
+    res.json(data);
+    return;
+  }
+
+  let query = supabase
     .from('notifications')
-    .select('*')
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false });
+    .select('*', { count: 'exact' })
+    .eq('tenant_id', tenantId);
+
+  if (unreadOnly) {
+    query = query.eq('is_read', false);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(pagination.from, pagination.to);
 
   if (error) throw error;
-  res.json(data);
+  res.json(buildPaginatedResponse(data || [], count, pagination));
 });
 
 export const markAsRead = asyncHandler(async (req: AuthRequest, res: Response) => {

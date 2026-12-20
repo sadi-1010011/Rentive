@@ -258,6 +258,29 @@ export interface CreateMaintenancePayload {
   status?: MaintenanceStatus;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
+export interface CustomersSummary {
+  total: number;
+  vipCount: number;
+  verifiedCount: number;
+}
+
+export interface PaginatedCustomersResponse extends PaginatedResponse<ApiCustomer> {
+  summary: CustomersSummary;
+}
+
 export function getErrorMessage(
   error: unknown,
   fallback = 'An unexpected error occurred.',

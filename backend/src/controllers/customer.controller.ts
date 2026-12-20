@@ -3,6 +3,11 @@ import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
+import {
+  buildPaginatedResponse,
+  parsePagination,
+  sanitizeSearchQuery,
+} from '../utils/pagination';
 import { optionalString, requireString, requireUuid, validateEmail } from '../utils/validation';
 
 type CustomerInsert = Database['public']['Tables']['customers']['Insert'];
@@ -11,15 +16,65 @@ type CustomerUpdate = Database['public']['Tables']['customers']['Update'];
 export const getCustomers = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
+  const pagination = parsePagination(req.query as Record<string, unknown>, 12);
 
-  const { data, error } = await supabase
+  if (!pagination) {
+    const { data, error } = await supabase
+      .from('customers')
+      .select('*')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    res.json(data);
+    return;
+  }
+
+  let query = supabase
     .from('customers')
-    .select('*')
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false });
+    .select('*', { count: 'exact' })
+    .eq('tenant_id', tenantId);
 
-  if (error) throw error;
-  res.json(data);
+  const tier = optionalString(req.query.tier);
+  if (tier && tier !== 'All') {
+    query = query.eq('tier', tier);
+  }
+
+  const kycStatus = optionalString(req.query.kyc_status);
+  if (kycStatus && kycStatus !== 'All') {
+    query = query.eq('kyc_status', kycStatus);
+  }
+
+  const search = sanitizeSearchQuery(req.query.search);
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`);
+  }
+
+  const [listRes, totalRes, vipRes, verifiedRes] = await Promise.all([
+    query.order('created_at', { ascending: false }).range(pagination.from, pagination.to),
+    supabase.from('customers').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId),
+    supabase
+      .from('customers')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenantId)
+      .eq('tier', 'VIP Gold'),
+    supabase
+      .from('customers')
+      .select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenantId)
+      .eq('kyc_status', 'Verified'),
+  ]);
+
+  if (listRes.error) throw listRes.error;
+
+  res.json({
+    ...buildPaginatedResponse(listRes.data || [], listRes.count, pagination),
+    summary: {
+      total: totalRes.count ?? 0,
+      vipCount: vipRes.count ?? 0,
+      verifiedCount: verifiedRes.count ?? 0,
+    },
+  });
 });
 
 export const getCustomerById = asyncHandler(async (req: AuthRequest, res: Response) => {

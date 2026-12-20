@@ -9,8 +9,16 @@ import { Plus } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { mapApiCustomer } from '@/api/mappers';
 import { BookingDetailsModal, CancelBookingDialog } from '@/components/shared';
-import { Button, PageHeader, SearchInput, Tabs } from '@/components/ui';
-import { SECURITY_DEPOSIT } from '@/constants';
+import {
+  Button,
+  LoadMoreFooter,
+  PageHeader,
+  PaginationBar,
+  SearchInput,
+  Tabs,
+} from '@/components/ui';
+import { DEFAULT_PAGE_SIZE, SECURITY_DEPOSIT } from '@/constants';
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import {
   useAssetsQuery,
   useBookingsQuery,
@@ -83,6 +91,14 @@ export default function Bookings() {
   const tabRafRef = useRef<number>(undefined);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const isMobile = useIsMobileViewport();
+  const [page, setPage] = useState(1);
+  const [mobileVisibleCount, setMobileVisibleCount] = useState(DEFAULT_PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(1);
+    setMobileVisibleCount(DEFAULT_PAGE_SIZE);
+  }, [activeTab, searchQuery]);
   const [showWizard, setShowWizard] = useState(searchParams.get('openWizard') === 'true');
   const [wizardStep, setWizardStep] = useState<WizardStepNumber>(1);
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
@@ -653,7 +669,14 @@ export default function Bookings() {
             />
 
             <BookingsList
-              bookings={filteredBookings}
+              bookings={
+                isMobile
+                  ? filteredBookings.slice(0, mobileVisibleCount)
+                  : filteredBookings.slice(
+                      (page - 1) * DEFAULT_PAGE_SIZE,
+                      page * DEFAULT_PAGE_SIZE,
+                    )
+              }
               isLoading={isLoadingBookings}
               isTransitioning={isTabTransitioning}
               activeTab={activeTab}
@@ -669,6 +692,31 @@ export default function Bookings() {
               onHandover={handleHandover}
               onMarkReturned={handleMarkReturned}
             />
+
+            {!isLoadingBookings && filteredBookings.length > 0 && (
+              isMobile ? (
+                <LoadMoreFooter
+                  loadedCount={Math.min(mobileVisibleCount, filteredBookings.length)}
+                  total={filteredBookings.length}
+                  hasMore={mobileVisibleCount < filteredBookings.length}
+                  isLoadingMore={false}
+                  onLoadMore={() => setMobileVisibleCount((c) => c + DEFAULT_PAGE_SIZE)}
+                  autoLoad
+                  label="bookings"
+                />
+              ) : (
+                <PaginationBar
+                  page={page}
+                  totalPages={Math.max(1, Math.ceil(filteredBookings.length / DEFAULT_PAGE_SIZE))}
+                  total={filteredBookings.length}
+                  limit={DEFAULT_PAGE_SIZE}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )
+            )}
           </>
         )}
 

@@ -22,11 +22,14 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  LoadMoreFooter,
   PageHeader,
+  PaginationBar,
   SearchInput,
   SkeletonCard,
 } from '@/components/ui';
-import { getAssetDetailsRoute, ROUTES } from '@/constants';
+import { DEFAULT_PAGE_SIZE, getAssetDetailsRoute, ROUTES } from '@/constants';
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import {
   useAssetsQuery,
   useBookingsQuery,
@@ -74,6 +77,14 @@ export default function Inventory() {
   );
   const [availabilityFrom, setAvailabilityFrom] = useState('');
   const [availabilityTo, setAvailabilityTo] = useState('');
+  const isMobile = useIsMobileViewport();
+  const [page, setPage] = useState(1);
+  const [mobileVisibleCount, setMobileVisibleCount] = useState(DEFAULT_PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(1);
+    setMobileVisibleCount(DEFAULT_PAGE_SIZE);
+  }, [searchQuery, selectedCategory, statusFilter, availabilityFrom, availabilityTo]);
 
   const availabilityRef = useRef<HTMLDivElement>(null);
 
@@ -309,7 +320,13 @@ export default function Inventory() {
                     className="bg-surface border-edge-strong col-span-full rounded-2xl border border-dashed"
                   />
                 ) : (
-                  filteredAssets.map((asset) => {
+                  (isMobile
+                    ? filteredAssets.slice(0, mobileVisibleCount)
+                    : filteredAssets.slice(
+                        (page - 1) * DEFAULT_PAGE_SIZE,
+                        page * DEFAULT_PAGE_SIZE,
+                      )
+                  ).map((asset) => {
                     const counts = unitCountsMap.get(asset.name) || { total: 1, available: 0 };
                     return (
                       <AssetCard
@@ -325,6 +342,30 @@ export default function Inventory() {
                   })
                 )}
               </div>
+            )}
+            {!isLoadingAssets && filteredAssets.length > 0 && (
+              isMobile ? (
+                <LoadMoreFooter
+                  loadedCount={Math.min(mobileVisibleCount, filteredAssets.length)}
+                  total={filteredAssets.length}
+                  hasMore={mobileVisibleCount < filteredAssets.length}
+                  isLoadingMore={false}
+                  onLoadMore={() => setMobileVisibleCount((c) => c + DEFAULT_PAGE_SIZE)}
+                  autoLoad
+                  label="assets"
+                />
+              ) : (
+                <PaginationBar
+                  page={page}
+                  totalPages={Math.max(1, Math.ceil(filteredAssets.length / DEFAULT_PAGE_SIZE))}
+                  total={filteredAssets.length}
+                  limit={DEFAULT_PAGE_SIZE}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )
             )}
           </>
         ) : (

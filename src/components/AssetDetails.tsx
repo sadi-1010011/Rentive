@@ -6,14 +6,22 @@
 import { useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, CalendarDays } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Modal, PageHeader, SkeletonCard, StatusBadge, Tabs } from '@/components/ui';
+import {
+  Button,
+  LoadMoreFooter,
+  Modal,
+  PageHeader,
+  SkeletonCard,
+  StatusBadge,
+  Tabs,
+} from '@/components/ui';
 import { ROUTES } from '@/constants';
 import {
   useAssetQuery,
   useBookingsQuery,
   useCompleteMaintenanceMutation,
   useCreateMaintenanceMutation,
-  useMaintenanceLogsQuery,
+  useInfiniteMaintenanceLogsQuery,
   useUpdateAssetMutation,
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
@@ -35,7 +43,11 @@ export default function AssetDetails() {
 
   const { data: asset, isLoading } = useAssetQuery(assetId);
   const { data: bookings = [] } = useBookingsQuery();
-  const { data: maintenanceLogs = [] } = useMaintenanceLogsQuery(assetId);
+  const maintenanceQuery = useInfiniteMaintenanceLogsQuery(assetId, 20);
+  const maintenanceLogs = useMemo(
+    () => maintenanceQuery.data?.items ?? [],
+    [maintenanceQuery.data?.items],
+  );
 
   const createMaintenanceMutation = useCreateMaintenanceMutation(assetId);
   const completeMaintenanceMutation = useCompleteMaintenanceMutation(assetId);
@@ -231,14 +243,24 @@ export default function AssetDetails() {
               )}
 
               {activeTab === 'Maintenance' && (
-                <AssetMaintenanceTab
-                  maintenanceLogs={maintenanceLogs}
-                  nextServiceDate={nextServiceDate}
-                  currencySymbol={currencySymbol}
-                  isCompleting={completeMaintenanceMutation.isPending}
-                  onOpenScheduleModal={() => setShowScheduleModal(true)}
-                  onCompleteLog={(logId) => completeMaintenanceMutation.mutate(logId)}
-                />
+                <div className="space-y-4">
+                  <AssetMaintenanceTab
+                    maintenanceLogs={maintenanceLogs}
+                    nextServiceDate={nextServiceDate}
+                    currencySymbol={currencySymbol}
+                    isCompleting={completeMaintenanceMutation.isPending}
+                    onOpenScheduleModal={() => setShowScheduleModal(true)}
+                    onCompleteLog={(logId) => completeMaintenanceMutation.mutate(logId)}
+                  />
+                  <LoadMoreFooter
+                    loadedCount={maintenanceLogs.length}
+                    total={maintenanceQuery.data?.total ?? 0}
+                    hasMore={Boolean(maintenanceQuery.data?.hasMore)}
+                    isLoadingMore={maintenanceQuery.isFetchingNextPage}
+                    onLoadMore={() => maintenanceQuery.fetchNextPage()}
+                    label="logs"
+                  />
+                </div>
               )}
 
               {activeTab === 'History' && (

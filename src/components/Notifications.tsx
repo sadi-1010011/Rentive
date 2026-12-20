@@ -1,9 +1,20 @@
 import { useState } from 'react';
 import { Bell, Check, Package, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { PageHeader, Button, EmptyState, SkeletonRow, Tabs } from '@/components/ui';
+import {
+  Button,
+  EmptyState,
+  LoadMoreFooter,
+  PageHeader,
+  SkeletonRow,
+  Tabs,
+} from '@/components/ui';
 import { ROUTES } from '@/constants';
-import { useMarkNotificationReadMutation, useNotificationsQuery } from '@/hooks/queries';
+import {
+  useInfiniteNotificationsQuery,
+  useMarkNotificationReadMutation,
+  useUnreadNotificationCountQuery,
+} from '@/hooks/queries';
 import type { NotificationType } from '@/types';
 
 const TYPE_VISUALS: Record<NotificationType, { bg: string; icon: typeof Info; iconClass: string }> =
@@ -39,10 +50,15 @@ export default function Notifications() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'All' | 'Unread'>('All');
 
-  const { data: notifications = [], isLoading } = useNotificationsQuery();
+  const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
+  const { data, isLoading, isFetchingNextPage, fetchNextPage } = useInfiniteNotificationsQuery(
+    filter === 'Unread',
+  );
   const markAsReadMutation = useMarkNotificationReadMutation();
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const notifications = data?.items || [];
+  const total = data?.total ?? 0;
+  const hasMore = data?.hasMore ?? false;
 
   const handleNotificationClick = (id: string, isRead: boolean, link?: string) => {
     if (!isRead) {
@@ -52,9 +68,6 @@ export default function Notifications() {
       navigate(link);
     }
   };
-
-  const filteredNotifications =
-    filter === 'Unread' ? notifications.filter((n) => !n.isRead) : notifications;
 
   if (isLoading) {
     return (
@@ -106,7 +119,7 @@ export default function Notifications() {
       />
 
       <div className="space-y-2.5 md:space-y-3">
-        {filteredNotifications.length === 0 ? (
+        {notifications.length === 0 ? (
           <EmptyState
             icon={Bell}
             title="You're all caught up!"
@@ -114,7 +127,7 @@ export default function Notifications() {
             className="bg-surface border-edge-strong rounded-2xl border border-dashed"
           />
         ) : (
-          filteredNotifications.map((notification) => {
+          notifications.map((notification) => {
             const visual = TYPE_VISUALS[notification.type] || TYPE_VISUALS.info;
             const Icon = visual.icon;
 
@@ -169,6 +182,18 @@ export default function Notifications() {
           })
         )}
       </div>
+
+      {notifications.length > 0 && (
+        <LoadMoreFooter
+          loadedCount={notifications.length}
+          total={total}
+          hasMore={hasMore}
+          isLoadingMore={isFetchingNextPage}
+          onLoadMore={() => fetchNextPage()}
+          autoLoad
+          label="notifications"
+        />
+      )}
     </div>
   );
 }

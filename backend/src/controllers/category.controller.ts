@@ -3,6 +3,11 @@ import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
+import {
+  buildPaginatedResponse,
+  parsePagination,
+  sanitizeSearchQuery,
+} from '../utils/pagination';
 import { optionalString, requireString, requireUuid } from '../utils/validation';
 
 type CategoryInsert = Database['public']['Tables']['categories']['Insert'];
@@ -11,15 +16,36 @@ type CategoryUpdate = Database['public']['Tables']['categories']['Update'];
 export const getCategories = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
+  const pagination = parsePagination(req.query as Record<string, unknown>, 12);
 
-  const { data, error } = await supabase
+  if (!pagination) {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('*, assets(count)')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    res.json(data);
+    return;
+  }
+
+  let query = supabase
     .from('categories')
-    .select('*, assets(count)')
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false });
+    .select('*, assets(count)', { count: 'exact' })
+    .eq('tenant_id', tenantId);
+
+  const search = sanitizeSearchQuery(req.query.search);
+  if (search) {
+    query = query.ilike('name', `%${search}%`);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(pagination.from, pagination.to);
 
   if (error) throw error;
-  res.json(data);
+  res.json(buildPaginatedResponse(data || [], count, pagination));
 });
 
 export const createCategory = asyncHandler(async (req: AuthRequest, res: Response) => {

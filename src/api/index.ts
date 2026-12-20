@@ -17,6 +17,8 @@ import type {
   CreateCategoryPayload,
   CreateCustomerPayload,
   CreateMaintenancePayload,
+  PaginatedCustomersResponse,
+  PaginatedResponse,
   UpdateAssetPayload,
   UpdateBookingPayload,
   UpdateCategoryPayload,
@@ -27,6 +29,16 @@ export const assetsApi = {
   list: async () => {
     const { data } = await api.get<ApiAsset[]>('/assets');
     return data || [];
+  },
+  listPaginated: async (params: {
+    page: number;
+    limit: number;
+    search?: string;
+    category_id?: string;
+    status?: string;
+  }) => {
+    const { data } = await api.get<PaginatedResponse<ApiAsset>>('/assets', { params });
+    return data;
   },
   getById: async (id: string) => {
     const { data } = await api.get<ApiAsset>(`/assets/${id}`);
@@ -42,6 +54,10 @@ export const categoriesApi = {
     const { data } = await api.get<ApiCategory[]>('/categories');
     return data || [];
   },
+  listPaginated: async (params: { page: number; limit: number; search?: string }) => {
+    const { data } = await api.get<PaginatedResponse<ApiCategory>>('/categories', { params });
+    return data;
+  },
   create: (payload: CreateCategoryPayload) =>
     api.post<ApiCategory>('/categories', { name: payload.title, image_url: payload.image }),
   update: ({ id, ...payload }: UpdateCategoryPayload) =>
@@ -54,6 +70,17 @@ export const bookingsApi = {
     const { data } = await api.get<ApiBooking[]>('/bookings');
     return data || [];
   },
+  listPaginated: async (params: {
+    page: number;
+    limit: number;
+    search?: string;
+    tab?: string;
+    status?: string;
+    customer_id?: string;
+  }) => {
+    const { data } = await api.get<PaginatedResponse<ApiBooking>>('/bookings', { params });
+    return data;
+  },
   create: (payload: CreateBookingPayload) => api.post<ApiBooking>('/bookings', payload),
   update: ({ id, updates }: { id: string; updates: UpdateBookingPayload }) =>
     api.put<ApiBooking>(`/bookings/${id}`, updates),
@@ -64,6 +91,16 @@ export const customersApi = {
   list: async () => {
     const { data } = await api.get<ApiCustomer[]>('/customers');
     return data || [];
+  },
+  listPaginated: async (params: {
+    page: number;
+    limit: number;
+    search?: string;
+    tier?: string;
+    kyc_status?: string;
+  }) => {
+    const { data } = await api.get<PaginatedCustomersResponse>('/customers', { params });
+    return data;
   },
   getById: async (id: string) => {
     const { data } = await api.get<ApiCustomer>(`/customers/${id}`);
@@ -96,6 +133,17 @@ export const maintenanceApi = {
     const { data } = await api.get<ApiMaintenanceLog[]>(`/maintenance?asset_id=${assetId}`);
     return data || [];
   },
+  listByAssetPaginated: async (params: {
+    asset_id: string;
+    page: number;
+    limit: number;
+    status?: string;
+  }) => {
+    const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog>>('/maintenance', {
+      params,
+    });
+    return data;
+  },
   create: (payload: CreateMaintenancePayload) =>
     api.post<ApiMaintenanceLog>('/maintenance', payload),
   updateStatus: (id: string, status: 'Pending' | 'Completed') =>
@@ -106,6 +154,16 @@ export const notificationsApi = {
   list: async () => {
     const { data } = await api.get<ApiNotification[]>('/notifications');
     return data || [];
+  },
+  listPaginated: async (params: { page: number; limit: number; unread_only?: boolean }) => {
+    const { data } = await api.get<PaginatedResponse<ApiNotification>>('/notifications', {
+      params,
+    });
+    return data;
+  },
+  unreadCount: async () => {
+    const { data } = await api.get<{ count: number }>('/notifications/unread-count');
+    return data?.count ?? 0;
   },
   markAsRead: (id: string) => api.put(`/notifications/${id}/read`),
 };

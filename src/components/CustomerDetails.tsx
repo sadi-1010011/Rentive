@@ -22,6 +22,7 @@ import {
   EmptyState,
   FileUploadButton,
   Input,
+  LoadMoreFooter,
   PageHeader,
   SelectInput,
   SkeletonCard,
@@ -37,11 +38,11 @@ import {
 } from '@/constants';
 import {
   useAddCustomerDocumentMutation,
-  useBookingsQuery,
   useCustomerDocumentsQuery,
   useCustomerQuery,
   useDeleteCustomerDocumentMutation,
   useDeleteCustomerMutation,
+  useInfiniteBookingsQuery,
   useUpdateCustomerDocumentStatusMutation,
   useUpdateCustomerMutation,
 } from '@/hooks/queries';
@@ -79,7 +80,16 @@ export default function CustomerDetails() {
 
   const { data: customer, isLoading } = useCustomerQuery(customerId);
   const { data: documents = [], isLoading: isLoadingDocs } = useCustomerDocumentsQuery(customerId);
-  const { data: bookings = [] } = useBookingsQuery();
+  const customerBookingsQuery = useInfiniteBookingsQuery({
+    customerId,
+    limit: 12,
+    enabled: Boolean(customerId),
+  });
+  const customerBookings = useMemo(
+    () => customerBookingsQuery.data?.items ?? [],
+    [customerBookingsQuery.data?.items],
+  );
+  const bookingsTotal = customerBookingsQuery.data?.total ?? 0;
 
   const updateCustomerMutation = useUpdateCustomerMutation();
   const deleteCustomerMutation = useDeleteCustomerMutation();
@@ -118,11 +128,6 @@ export default function CustomerDetails() {
     setEditAvatar(customer.avatar || '');
   }, [customer]);
 
-  const customerBookings = useMemo(
-    () => bookings.filter((b) => b.customerId === customerId),
-    [bookings, customerId],
-  );
-
   const lifetimeStats = useMemo(() => {
     let totalSpend = 0;
     let activeCount = 0;
@@ -136,8 +141,13 @@ export default function CustomerDetails() {
         activeCount += 1;
       }
     }
-    return { totalSpend, activeCount, pendingBalance, totalBookings: customerBookings.length };
-  }, [customerBookings]);
+    return {
+      totalSpend,
+      activeCount,
+      pendingBalance,
+      totalBookings: bookingsTotal || customerBookings.length,
+    };
+  }, [customerBookings, bookingsTotal]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -332,36 +342,46 @@ export default function CustomerDetails() {
               className="bg-surface border-edge-strong rounded-2xl border border-dashed"
             />
           ) : (
-            customerBookings.map((booking) => (
-              <div
-                key={booking.id}
-                onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${booking.id}`)}
-                className="bg-surface border-edge hover:border-brand/40 flex cursor-pointer flex-col gap-3 rounded-2xl border p-4 shadow-xs transition-all sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-ink text-sm font-bold">{booking.assetName}</span>
-                    <StatusBadge status={booking.status} type="booking" />
-                  </div>
-                  <p className="text-ink-muted text-xs">
-                    {booking.startDate} – {booking.endDate} · {booking.deliveryType}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-4 sm:justify-end">
-                  <div className="text-left sm:text-right">
-                    <p className="text-ink text-sm font-bold tabular-nums">
-                      {currencySymbol}
-                      {booking.total.toLocaleString()}
-                    </p>
-                    <p className="text-ink-muted text-[11px] tabular-nums">
-                      Paid: {currencySymbol}
-                      {(booking.advancePaid || 0).toLocaleString()}
+            <>
+              {customerBookings.map((booking) => (
+                <div
+                  key={booking.id}
+                  onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${booking.id}`)}
+                  className="bg-surface border-edge hover:border-brand/40 flex cursor-pointer flex-col gap-3 rounded-2xl border p-4 shadow-xs transition-all sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-ink text-sm font-bold">{booking.assetName}</span>
+                      <StatusBadge status={booking.status} type="booking" />
+                    </div>
+                    <p className="text-ink-muted text-xs">
+                      {booking.startDate} – {booking.endDate} · {booking.deliveryType}
                     </p>
                   </div>
-                  <ExternalLink className="text-ink-faint h-4 w-4 shrink-0" />
+                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <div className="text-left sm:text-right">
+                      <p className="text-ink text-sm font-bold tabular-nums">
+                        {currencySymbol}
+                        {booking.total.toLocaleString()}
+                      </p>
+                      <p className="text-ink-muted text-[11px] tabular-nums">
+                        Paid: {currencySymbol}
+                        {(booking.advancePaid || 0).toLocaleString()}
+                      </p>
+                    </div>
+                    <ExternalLink className="text-ink-faint h-4 w-4 shrink-0" />
+                  </div>
                 </div>
-              </div>
-            ))
+              ))}
+              <LoadMoreFooter
+                loadedCount={customerBookings.length}
+                total={bookingsTotal}
+                hasMore={Boolean(customerBookingsQuery.data?.hasMore)}
+                isLoadingMore={customerBookingsQuery.isFetchingNextPage}
+                onLoadMore={() => customerBookingsQuery.fetchNextPage()}
+                label="bookings"
+              />
+            </>
           )}
         </div>
       )}

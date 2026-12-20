@@ -10,6 +10,11 @@ import {
 import type { Database, Json } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import {
+  buildPaginatedResponse,
+  parsePagination,
+  sanitizeSearchQuery,
+} from '../utils/pagination';
+import {
   getEndOfToday,
   optionalNonNegativeNumber,
   optionalString,
@@ -46,17 +51,77 @@ function isRpcMissingError(error: { code?: string; message?: string } | null): b
 export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
+  const pagination = parsePagination(req.query as Record<string, unknown>, 12);
 
-  const { data, error } = await supabase
+  if (!pagination) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select(
+        '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate))',
+      )
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    res.json(data);
+    return;
+  }
+
+  let query = supabase
     .from('bookings')
     .select(
       '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate))',
+      { count: 'exact' },
     )
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false });
+    .eq('tenant_id', tenantId);
+
+  const customerId = optionalString(req.query.customer_id);
+  if (customerId) {
+    query = query.eq('customer_id', requireUuid(customerId, 'customer_id'));
+  }
+
+  const status = optionalString(req.query.status);
+  if (status && status !== 'All') {
+    query = query.eq('status', status);
+  }
+
+  const tab = optionalString(req.query.tab);
+  if (tab === 'Drafts') {
+    query = query.eq('status', 'Draft');
+  } else if (tab === 'Completed') {
+    query = query.in('status', ['Completed', 'Cancelled']);
+  } else if (tab === 'Active') {
+    query = query.in('status', ['Active', 'Out for Delivery']);
+  } else if (tab === 'Upcoming') {
+    query = query.in('status', ['Upcoming', 'Ready for Pickup', 'Overdue Payment']);
+  }
+
+  const search = sanitizeSearchQuery(req.query.search);
+  if (search) {
+    // Match customers belonging to this tenant whose name/email/phone matches search
+    const { data: matchedCustomers } = await supabase
+      .from('customers')
+      .select('id')
+      .eq('tenant_id', tenantId)
+      .or(`name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`)
+      .limit(100);
+
+    const customerIds = (matchedCustomers || []).map((c) => c.id);
+    if (customerIds.length > 0) {
+      query = query.or(
+        `notes.ilike.%${search}%,customer_id.in.(${customerIds.join(',')})`,
+      );
+    } else {
+      query = query.ilike('notes', `%${search}%`);
+    }
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(pagination.from, pagination.to);
 
   if (error) throw error;
-  res.json(data);
+  res.json(buildPaginatedResponse(data || [], count, pagination));
 });
 
 export const getBookingById = asyncHandler(async (req: AuthRequest, res: Response) => {

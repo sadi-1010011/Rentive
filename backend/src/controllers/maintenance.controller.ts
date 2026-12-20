@@ -4,6 +4,7 @@ import { getAdminClient } from '../services/supabase';
 import { getActiveRentedAssetIds } from '../services/assetStatus.service';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
+import { buildPaginatedResponse, parsePagination } from '../utils/pagination';
 import {
   optionalNonNegativeNumber,
   optionalString,
@@ -28,6 +29,7 @@ export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Res
   const tenantId = requireTenantId(req);
   const assetId = requireUuid(req.query.asset_id, 'asset_id');
   const supabase = getAdminClient();
+  const pagination = parsePagination(req.query as Record<string, unknown>, 20);
 
   const { data: asset, error: assetError } = await supabase
     .from('assets')
@@ -39,14 +41,34 @@ export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Res
   if (assetError) throw assetError;
   if (!asset) throw new HttpError(404, 'Asset not found');
 
-  const { data, error } = await supabase
+  if (!pagination) {
+    const { data, error } = await supabase
+      .from('maintenance_logs')
+      .select('*')
+      .eq('asset_id', assetId)
+      .order('date', { ascending: false });
+
+    if (error) throw error;
+    res.json(data);
+    return;
+  }
+
+  let query = supabase
     .from('maintenance_logs')
-    .select('*')
-    .eq('asset_id', assetId)
-    .order('date', { ascending: false });
+    .select('*', { count: 'exact' })
+    .eq('asset_id', assetId);
+
+  const status = optionalString(req.query.status);
+  if (status && status !== 'All') {
+    query = query.eq('status', status);
+  }
+
+  const { data, count, error } = await query
+    .order('date', { ascending: false })
+    .range(pagination.from, pagination.to);
 
   if (error) throw error;
-  res.json(data);
+  res.json(buildPaginatedResponse(data || [], count, pagination));
 });
 
 export const createMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {

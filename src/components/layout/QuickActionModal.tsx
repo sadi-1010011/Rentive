@@ -40,7 +40,7 @@ const QUICK_ACTIONS = [
     label: 'New Client',
     desc: 'Add customer',
     icon: UserPlus,
-    path: `${ROUTES.BOOKINGS}?openCustomerForm=true`,
+    path: `${ROUTES.CUSTOMERS}?openAddModal=true`,
     accent: false,
   },
 ] as const;

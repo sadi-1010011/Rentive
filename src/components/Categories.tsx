@@ -15,11 +15,14 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
+  LoadMoreFooter,
   PageHeader,
+  PaginationBar,
   SearchInput,
   SkeletonCard,
 } from '@/components/ui';
-import { ROUTES } from '@/constants';
+import { DEFAULT_PAGE_SIZE, ROUTES } from '@/constants';
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import {
   useCategoriesQuery,
   useCreateCategoryMutation,
@@ -43,6 +46,9 @@ export default function Categories() {
   const [showForm, setShowForm] = useState(searchParams.get('openForm') === 'true');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+  const isMobile = useIsMobileViewport();
+  const [page, setPage] = useState(1);
+  const [mobileVisibleCount, setMobileVisibleCount] = useState(DEFAULT_PAGE_SIZE);
   const [actionCategory, setActionCategory] = useState<Category | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -150,8 +156,15 @@ export default function Categories() {
               className="bg-surface border-edge-strong rounded-2xl border border-dashed"
             />
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredCategories.map((cat, index) => (
+            <>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+                {(isMobile
+                  ? filteredCategories.slice(0, mobileVisibleCount)
+                  : filteredCategories.slice(
+                      (page - 1) * DEFAULT_PAGE_SIZE,
+                      page * DEFAULT_PAGE_SIZE,
+                    )
+                ).map((cat, index) => (
                 <motion.div
                   key={cat.id}
                   initial={{ opacity: 0, y: 10 }}
@@ -178,6 +191,8 @@ export default function Categories() {
                       <img
                         src={cat.image}
                         alt={cat.title}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         referrerPolicy="no-referrer"
                       />
@@ -223,7 +238,30 @@ export default function Categories() {
                   </div>
                 </motion.div>
               ))}
-            </div>
+              </div>
+              {isMobile ? (
+                <LoadMoreFooter
+                  loadedCount={Math.min(mobileVisibleCount, filteredCategories.length)}
+                  total={filteredCategories.length}
+                  hasMore={mobileVisibleCount < filteredCategories.length}
+                  isLoadingMore={false}
+                  onLoadMore={() => setMobileVisibleCount((c) => c + DEFAULT_PAGE_SIZE)}
+                  autoLoad
+                  label="categories"
+                />
+              ) : (
+                <PaginationBar
+                  page={page}
+                  totalPages={Math.max(1, Math.ceil(filteredCategories.length / DEFAULT_PAGE_SIZE))}
+                  total={filteredCategories.length}
+                  limit={DEFAULT_PAGE_SIZE}
+                  onPageChange={(nextPage) => {
+                    setPage(nextPage);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              )}
+            </>
           )}
         </>
       ) : (

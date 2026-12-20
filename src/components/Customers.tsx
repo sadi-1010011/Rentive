@@ -1,21 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import {
-  ChevronRight,
-  Mail,
-  MessageCircle,
-  Phone,
-  Plus,
-  Users,
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { ChevronRight, Mail, MessageCircle, Phone, Plus, Users } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Button,
   EmptyState,
   FileUploadButton,
   Input,
+  LoadMoreFooter,
   Modal,
   PageHeader,
+  PaginationBar,
   SearchInput,
   SelectInput,
   SkeletonCard,
@@ -24,14 +19,17 @@ import {
 import {
   CUSTOMER_TIER_STYLES,
   DEFAULT_AVATAR,
+  DEFAULT_PAGE_SIZE,
   KYC_STATUS_STYLES,
   getCustomerDetailsRoute,
 } from '@/constants';
 import {
   useBookingsQuery,
   useCreateCustomerMutation,
-  useCustomersQuery,
+  useInfiniteCustomersQuery,
+  usePaginatedCustomersQuery,
 } from '@/hooks/queries';
+import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import { toast } from '@/hooks/useToast';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { getCurrencySymbol } from '@/lib/utils';
@@ -47,16 +45,59 @@ const TIER_OPTIONS = [
 
 export default function Customers() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
-
-  const { data: customers = [], isLoading } = useCustomersQuery();
-  const { data: bookings = [] } = useBookingsQuery();
-  const createCustomerMutation = useCreateCustomerMutation();
+  const isMobile = useIsMobileViewport();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [tierFilter, setTierFilter] = useState<string>('All');
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [page, setPage] = useState(1);
+  const [showAddModal, setShowAddModal] = useState(searchParams.get('openAddModal') === 'true');
+
+  useEffect(() => {
+    if (searchParams.get('openAddModal') === 'true') {
+      setShowAddModal(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('openAddModal');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, tierFilter]);
+
+  const desktopQuery = usePaginatedCustomersQuery({
+    page,
+    limit: DEFAULT_PAGE_SIZE,
+    search: searchQuery,
+    tier: tierFilter,
+    enabled: !isMobile,
+  });
+
+  const mobileQuery = useInfiniteCustomersQuery({
+    limit: DEFAULT_PAGE_SIZE,
+    search: searchQuery,
+    tier: tierFilter,
+    enabled: isMobile,
+  });
+
+  const { data: bookings = [] } = useBookingsQuery();
+  const createCustomerMutation = useCreateCustomerMutation();
+
+  const customers = isMobile ? mobileQuery.data?.items || [] : desktopQuery.data?.items || [];
+  const isLoading = isMobile ? mobileQuery.isLoading : desktopQuery.isLoading;
+  const totalFiltered = isMobile
+    ? mobileQuery.data?.total ?? 0
+    : desktopQuery.data?.meta.total ?? 0;
+  const totalPages = desktopQuery.data?.meta.totalPages ?? 1;
+  const summary = (isMobile ? mobileQuery.data?.summary : desktopQuery.data?.summary) || {
+    total: 0,
+    vipCount: 0,
+    verifiedCount: 0,
+  };
 
   // Add Customer form state
   const [name, setName] = useState('');
@@ -86,25 +127,6 @@ export default function Customers() {
     }
     return map;
   }, [bookings]);
-
-  const filteredCustomers = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return customers.filter((c) => {
-      const matchesTier = tierFilter === 'All' || c.tier === tierFilter;
-      const matchesSearch =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.email.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q);
-      return matchesTier && matchesSearch;
-    });
-  }, [customers, searchQuery, tierFilter]);
-
-  const summary = useMemo(() => {
-    const vipCount = customers.filter((c) => c.tier === 'VIP Gold').length;
-    const verifiedCount = customers.filter((c) => c.kycStatus === 'Verified').length;
-    return { total: customers.length, vipCount, verifiedCount };
-  }, [customers]);
 
   const resetForm = () => {
     setName('');
@@ -150,6 +172,8 @@ export default function Customers() {
       <PageHeader
         title="Customers"
         subtitle="Manage client profiles, tiers, KYC documents, and rental history."
+        hideTitleOnMobile
+        className="hidden md:flex"
         actions={
           <Button
             variant="primary"
@@ -157,13 +181,12 @@ export default function Customers() {
             icon={<Plus className="h-4 w-4" />}
             onClick={() => setShowAddModal(true)}
           >
-            <span className="hidden sm:inline">Add Customer</span>
-            <span className="sm:hidden">Add</span>
+            Add Customer
           </Button>
         }
       />
 
-      {/* Compact Summary Strip */}
+      {/* Compact Summary Strip (server-side accurate across all pages) */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
           <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">
@@ -225,7 +248,7 @@ export default function Customers() {
           <SkeletonCard />
           <SkeletonCard />
         </div>
-      ) : customers.length === 0 ? (
+      ) : summary.total === 0 ? (
         <EmptyState
           icon={Users}
           title="No customers yet"
@@ -234,7 +257,7 @@ export default function Customers() {
           onAction={() => setShowAddModal(true)}
           className="bg-surface border-edge-strong rounded-2xl border border-dashed"
         />
-      ) : filteredCustomers.length === 0 ? (
+      ) : customers.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No matching customers"
@@ -247,112 +270,138 @@ export default function Customers() {
           className="bg-surface border-edge-strong rounded-2xl border border-dashed"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredCustomers.map((customer, index) => {
-            const stats = statsByCustomer[customer.id] || { count: 0, totalSpend: 0, active: 0 };
-            const tierStyle = CUSTOMER_TIER_STYLES[customer.tier] || CUSTOMER_TIER_STYLES.Standard;
-            const kycStyle = KYC_STATUS_STYLES[customer.kycStatus || 'Pending'] || KYC_STATUS_STYLES.Pending;
-            const phoneDigits = customer.phone.replace(/\D/g, '');
+        <>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+            {customers.map((customer, index) => {
+              const stats = statsByCustomer[customer.id] || { count: 0, totalSpend: 0, active: 0 };
+              const tierStyle = CUSTOMER_TIER_STYLES[customer.tier] || CUSTOMER_TIER_STYLES.Standard;
+              const kycStyle =
+                KYC_STATUS_STYLES[customer.kycStatus || 'Pending'] || KYC_STATUS_STYLES.Pending;
+              const phoneDigits = customer.phone.replace(/\D/g, '');
 
-            return (
-              <motion.div
-                key={customer.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.22,
-                  delay: Math.min(index * 0.025, 0.16),
-                  ease: EASE_OUT_EXPO,
-                }}
-                onClick={() => navigate(getCustomerDetailsRoute(customer.id))}
-                className="bg-surface border-edge group hover:border-brand/40 flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all hover:shadow-md"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <img
-                        src={customer.avatar || DEFAULT_AVATAR}
-                        alt={customer.name}
-                        className="border-edge h-11 w-11 shrink-0 rounded-full border object-cover"
-                      />
-                      <div className="min-w-0">
-                        <h3 className="text-ink group-hover:text-brand truncate text-sm font-bold transition-colors">
-                          {customer.name}
-                        </h3>
-                        <p className="text-ink-muted truncate text-[11px]">
-                          {customer.email || 'No email'}
-                        </p>
+              return (
+                <motion.div
+                  key={customer.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.22,
+                    delay: Math.min((index % DEFAULT_PAGE_SIZE) * 0.025, 0.16),
+                    ease: EASE_OUT_EXPO,
+                  }}
+                  onClick={() => navigate(getCustomerDetailsRoute(customer.id))}
+                  className="bg-surface border-edge group hover:border-brand/40 flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all hover:shadow-md"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <img
+                          src={customer.avatar || DEFAULT_AVATAR}
+                          alt={customer.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="border-edge h-11 w-11 shrink-0 rounded-full border object-cover"
+                        />
+                        <div className="min-w-0">
+                          <h3 className="text-ink group-hover:text-brand truncate text-sm font-bold transition-colors">
+                            {customer.name}
+                          </h3>
+                          <p className="text-ink-muted truncate text-[11px]">
+                            {customer.email || 'No email'}
+                          </p>
+                        </div>
                       </div>
+                      <ChevronRight className="text-ink-faint group-hover:text-brand mt-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
                     </div>
-                    <ChevronRight className="text-ink-faint group-hover:text-brand mt-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${tierStyle.bg} ${tierStyle.text}`}
-                    >
-                      {customer.tier}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${kycStyle.bg} ${kycStyle.text}`}
-                    >
-                      KYC: {customer.kycStatus || 'Pending'}
-                    </span>
-                    {stats.active > 0 && (
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                        {stats.active} Active
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${tierStyle.bg} ${tierStyle.text}`}
+                      >
+                        {customer.tier}
                       </span>
-                    )}
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${kycStyle.bg} ${kycStyle.text}`}
+                      >
+                        KYC: {customer.kycStatus || 'Pending'}
+                      </span>
+                      {stats.active > 0 && (
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          {stats.active} Active
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                <div className="border-edge mt-4 flex items-center justify-between border-t pt-3">
-                  <div className="text-xs">
-                    <span className="text-ink-muted text-[10px] uppercase block">Lifetime</span>
-                    <span className="text-ink font-bold tabular-nums">
-                      {currencySymbol}
-                      {Math.round(stats.totalSpend).toLocaleString()} · {stats.count}
-                    </span>
-                  </div>
-                  <div
-                    className="flex items-center gap-1.5"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {phoneDigits && (
-                      <>
+                  <div className="border-edge mt-4 flex items-center justify-between border-t pt-3">
+                    <div className="text-xs">
+                      <span className="text-ink-muted block text-[10px] uppercase">Lifetime</span>
+                      <span className="text-ink font-bold tabular-nums">
+                        {currencySymbol}
+                        {Math.round(stats.totalSpend).toLocaleString()} · {stats.count}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      {phoneDigits && (
+                        <>
+                          <a
+                            href={`tel:${customer.phone}`}
+                            aria-label={`Call ${customer.name}`}
+                            className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
+                          >
+                            <Phone className="h-3.5 w-3.5" />
+                          </a>
+                          <a
+                            href={`https://wa.me/${phoneDigits}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`WhatsApp ${customer.name}`}
+                            className="border-edge flex h-8 w-8 items-center justify-center rounded-lg border text-emerald-600 transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                          </a>
+                        </>
+                      )}
+                      {customer.email && (
                         <a
-                          href={`tel:${customer.phone}`}
-                          aria-label={`Call ${customer.name}`}
+                          href={`mailto:${customer.email}`}
+                          aria-label={`Email ${customer.name}`}
                           className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
                         >
-                          <Phone className="h-3.5 w-3.5" />
+                          <Mail className="h-3.5 w-3.5" />
                         </a>
-                        <a
-                          href={`https://wa.me/${phoneDigits}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`WhatsApp ${customer.name}`}
-                          className="border-edge hover:bg-emerald-50 flex h-8 w-8 items-center justify-center rounded-lg border text-emerald-600 transition-colors dark:hover:bg-emerald-950/40"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                        </a>
-                      </>
-                    )}
-                    {customer.email && (
-                      <a
-                        href={`mailto:${customer.email}`}
-                        aria-label={`Email ${customer.name}`}
-                        className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
-                      >
-                        <Mail className="h-3.5 w-3.5" />
-                      </a>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {isMobile ? (
+            <LoadMoreFooter
+              loadedCount={customers.length}
+              total={totalFiltered}
+              hasMore={Boolean(mobileQuery.data?.hasMore)}
+              isLoadingMore={mobileQuery.isFetchingNextPage}
+              onLoadMore={() => mobileQuery.fetchNextPage()}
+              autoLoad
+              label="customers"
+            />
+          ) : (
+            <PaginationBar
+              page={page}
+              totalPages={totalPages}
+              total={totalFiltered}
+              limit={DEFAULT_PAGE_SIZE}
+              isFetching={desktopQuery.isFetching}
+              onPageChange={(nextPage) => {
+                setPage(nextPage);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          )}
+        </>
       )}
 
       {/* Add Customer Modal */}
@@ -456,11 +505,7 @@ export default function Customers() {
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              loading={createCustomerMutation.isPending}
-            >
+            <Button type="submit" variant="primary" loading={createCustomerMutation.isPending}>
               Save Customer
             </Button>
           </div>

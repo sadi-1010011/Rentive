@@ -1,9 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { notificationsApi } from '@/api';
 import { mapApiNotification, type NotificationItem } from '@/api/mappers';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage, type ApiNotification } from '@/types/api';
 import { queryKeys } from './queryKeys';
+
+export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export function useNotificationsQuery() {
   return useQuery<ApiNotification[], Error, NotificationItem[]>({
@@ -13,13 +20,29 @@ export function useNotificationsQuery() {
   });
 }
 
+export function useInfiniteNotificationsQuery(unreadOnly: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.notifications, 'infinite', { unreadOnly }],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      notificationsApi.listPaginated({
+        page: pageParam,
+        limit: NOTIFICATIONS_PAGE_SIZE,
+        unread_only: unreadOnly ? true : undefined,
+      }),
+    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    select: (data) => ({
+      items: data.pages.flatMap((p) => p.data.map(mapApiNotification)),
+      total: data.pages[data.pages.length - 1]?.meta.total ?? 0,
+      hasMore: data.pages[data.pages.length - 1]?.meta.hasMore ?? false,
+    }),
+  });
+}
+
 export function useUnreadNotificationCountQuery(enabled = true) {
   return useQuery<number>({
     queryKey: queryKeys.unreadNotificationCount,
-    queryFn: async () => {
-      const data = await notificationsApi.list();
-      return Array.isArray(data) ? data.filter((n) => !n.is_read).length : 0;
-    },
+    queryFn: notificationsApi.unreadCount,
     enabled,
   });
 }

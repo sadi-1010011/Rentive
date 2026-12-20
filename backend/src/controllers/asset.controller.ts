@@ -5,6 +5,11 @@ import { reconcileAssetStatuses } from '../services/assetStatus.service';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import {
+  buildPaginatedResponse,
+  parsePagination,
+  sanitizeSearchQuery,
+} from '../utils/pagination';
+import {
   optionalNonNegativeNumber,
   optionalString,
   requireString,
@@ -39,17 +44,50 @@ async function verifyCategoryOwnership(
 export const getAssets = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
+  const pagination = parsePagination(req.query as Record<string, unknown>, 12);
 
-  const { data, error } = await supabase
+  if (!pagination) {
+    const { data, error } = await supabase
+      .from('assets')
+      .select('*, categories(name)')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    const reconciled = await reconcileAssetStatuses(supabase, tenantId, data || []);
+    res.json(reconciled);
+    return;
+  }
+
+  let query = supabase
     .from('assets')
-    .select('*, categories(name)')
-    .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false });
+    .select('*, categories(name)', { count: 'exact' })
+    .eq('tenant_id', tenantId);
+
+  const categoryId = optionalString(req.query.category_id);
+  if (categoryId) {
+    query = query.eq('category_id', requireUuid(categoryId, 'category_id'));
+  }
+
+  const status = optionalString(req.query.status);
+  if (status && status !== 'All') {
+    query = query.eq('status', status);
+  }
+
+  const search = sanitizeSearchQuery(req.query.search);
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,sku.ilike.%${search}%`);
+  }
+
+  const { data, count, error } = await query
+    .order('created_at', { ascending: false })
+    .range(pagination.from, pagination.to);
 
   if (error) throw error;
 
   const reconciled = await reconcileAssetStatuses(supabase, tenantId, data || []);
-  res.json(reconciled);
+  res.json(buildPaginatedResponse(reconciled, count, pagination));
 });
 
 export const getAssetById = asyncHandler(async (req: AuthRequest, res: Response) => {

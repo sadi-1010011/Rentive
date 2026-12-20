@@ -1,6 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { bookingsApi } from '@/api';
 import { mapApiBooking } from '@/api/mappers';
+import { DEFAULT_PAGE_SIZE } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import type { Booking } from '@/types';
 import {
@@ -16,6 +23,85 @@ export function useBookingsQuery() {
     queryKey: queryKeys.bookings,
     queryFn: bookingsApi.list,
     select: (data) => data.map(mapApiBooking),
+  });
+}
+
+export function usePaginatedBookingsQuery(params: {
+  page: number;
+  limit?: number;
+  search?: string;
+  tab?: string;
+  customerId?: string;
+  enabled?: boolean;
+}) {
+  const limit = params.limit ?? DEFAULT_PAGE_SIZE;
+  return useQuery({
+    queryKey: [
+      ...queryKeys.bookings,
+      'paginated',
+      {
+        page: params.page,
+        limit,
+        search: params.search || '',
+        tab: params.tab || '',
+        customerId: params.customerId || '',
+      },
+    ],
+    queryFn: () =>
+      bookingsApi.listPaginated({
+        page: params.page,
+        limit,
+        search: params.search || undefined,
+        tab: params.tab || undefined,
+        customer_id: params.customerId || undefined,
+      }),
+    placeholderData: keepPreviousData,
+    enabled: params.enabled ?? true,
+    select: (res) => ({
+      items: res.data.map(mapApiBooking),
+      meta: res.meta,
+    }),
+  });
+}
+
+export function useInfiniteBookingsQuery(params: {
+  limit?: number;
+  search?: string;
+  tab?: string;
+  customerId?: string;
+  enabled?: boolean;
+}) {
+  const limit = params.limit ?? DEFAULT_PAGE_SIZE;
+  return useInfiniteQuery({
+    queryKey: [
+      ...queryKeys.bookings,
+      'infinite',
+      {
+        limit,
+        search: params.search || '',
+        tab: params.tab || '',
+        customerId: params.customerId || '',
+      },
+    ],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      bookingsApi.listPaginated({
+        page: pageParam,
+        limit,
+        search: params.search || undefined,
+        tab: params.tab || undefined,
+        customer_id: params.customerId || undefined,
+      }),
+    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    enabled: params.enabled ?? true,
+    select: (data) => {
+      const last = data.pages[data.pages.length - 1];
+      return {
+        items: data.pages.flatMap((p) => p.data.map(mapApiBooking)),
+        total: last?.meta.total ?? 0,
+        hasMore: last?.meta.hasMore ?? false,
+      };
+    },
   });
 }
 
