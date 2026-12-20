@@ -2,11 +2,12 @@ import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import {
+  calculateAuthoritativeBookingTotals,
   syncAssetsForBookingStatus,
   validateBookingAssetsAvailability,
   verifyCustomerOwnership,
 } from '../services/booking.service';
-import type { Database } from '../types/database.types';
+import type { Database, Json } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import {
   getEndOfToday,
@@ -33,6 +34,15 @@ const BOOKING_STATUSES = [
   'Cancelled',
 ] as const;
 
+function isRpcMissingError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === 'PGRST202' ||
+    error.code === '42883' ||
+    Boolean(error.message?.includes('Could not find the function'))
+  );
+}
+
 export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
@@ -40,7 +50,7 @@ export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) 
   const { data, error } = await supabase
     .from('bookings')
     .select(
-      '*, customers(name, email, phone), booking_assets(asset_id, assets(id, name, sku, daily_rate))',
+      '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate))',
     )
     .eq('tenant_id', tenantId)
     .order('created_at', { ascending: false });
@@ -56,7 +66,9 @@ export const getBookingById = asyncHandler(async (req: AuthRequest, res: Respons
 
   const { data, error } = await supabase
     .from('bookings')
-    .select('*, customers(name, email, phone), booking_assets(asset_id, assets(*))')
+    .select(
+      '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(*))',
+    )
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle();
@@ -73,12 +85,9 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     start_date,
     end_date,
     status,
-    total_amount,
     delivery_type,
     insurance_type,
     asset_ids,
-    subtotal,
-    discount,
     advance_paid,
     security_deposit,
     notes,
@@ -99,7 +108,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
   await verifyCustomerOwnership(supabase, tenantId, validatedCustomerId);
 
   const targetAssetIds: string[] = Array.isArray(asset_ids)
-    ? asset_ids.map((aid) => requireUuid(aid, 'asset_id'))
+    ? Array.from(new Set(asset_ids.map((aid) => requireUuid(aid, 'asset_id'))))
     : [];
 
   await validateBookingAssetsAvailability(
@@ -111,56 +120,92 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     initialStatus,
   );
 
+  const resolvedDeliveryType = optionalString(delivery_type) ?? null;
+  const resolvedInsuranceType = optionalString(insurance_type) ?? null;
+  const resolvedDiscountType = optionalString(discount_type) ?? null;
+  const resolvedDiscountValue = optionalNonNegativeNumber(discount_value, 'discount_value') ?? null;
+
+  // Authoritative server-side price recalculation (ignores client-sent total_amount/subtotal/discount)
+  const pricing = await calculateAuthoritativeBookingTotals(
+    supabase,
+    tenantId,
+    targetAssetIds,
+    reqStart,
+    reqEnd,
+    resolvedDeliveryType,
+    resolvedInsuranceType,
+    resolvedDiscountType,
+    resolvedDiscountValue,
+  );
+
   const newBooking: BookingInsert = {
     tenant_id: tenantId,
     customer_id: validatedCustomerId,
     start_date: validatedStart,
     end_date: validatedEnd,
     status: initialStatus,
-    total_amount: optionalNonNegativeNumber(total_amount, 'total_amount') ?? 0,
-    delivery_type: optionalString(delivery_type) ?? null,
-    insurance_type: optionalString(insurance_type) ?? null,
-    subtotal: optionalNonNegativeNumber(subtotal, 'subtotal') ?? null,
-    discount: optionalNonNegativeNumber(discount, 'discount') ?? null,
+    total_amount: pricing.total_amount,
+    delivery_type: resolvedDeliveryType,
+    insurance_type: resolvedInsuranceType,
+    subtotal: pricing.subtotal,
+    discount: pricing.discount,
+    tax_amount: pricing.tax_amount,
+    tax_rate: pricing.tax_rate,
+    tax_name: pricing.tax_name,
     advance_paid: optionalNonNegativeNumber(advance_paid, 'advance_paid') ?? null,
     security_deposit: optionalNonNegativeNumber(security_deposit, 'security_deposit') ?? null,
     notes: optionalString(notes) ?? null,
     payment_method: optionalString(payment_method) ?? null,
-    discount_type: optionalString(discount_type) ?? null,
-    discount_value: optionalNonNegativeNumber(discount_value, 'discount_value') ?? null,
+    discount_type: resolvedDiscountType,
+    discount_value: resolvedDiscountValue,
   };
 
-  const { data: booking, error: bookingError } = await supabase
-    .from('bookings')
-    .insert(newBooking)
-    .select()
-    .single();
+  let booking: Database['public']['Tables']['bookings']['Row'];
 
-  if (bookingError) throw bookingError;
+  // Prefer atomic Postgres RPC when migration has been applied
+  const { data: rpcBooking, error: rpcError } = await supabase.rpc('create_booking_atomic', {
+    p_booking: newBooking as unknown as Json,
+    p_asset_ids: targetAssetIds,
+  });
 
-  if (targetAssetIds.length > 0) {
-    const bookingAssets: BookingAssetInsert[] = targetAssetIds.map((asset_id) => ({
-      booking_id: booking.id,
-      asset_id,
-    }));
+  if (!rpcError && rpcBooking) {
+    booking = rpcBooking;
+  } else if (isRpcMissingError(rpcError)) {
+    const { data: insertedBooking, error: bookingError } = await supabase
+      .from('bookings')
+      .insert(newBooking)
+      .select()
+      .single();
 
-    const { error: assetsError } = await supabase.from('booking_assets').insert(bookingAssets);
-    if (assetsError) {
-      await supabase.from('bookings').delete().eq('id', booking.id);
-      throw new HttpError(500, `Failed to attach assets: ${assetsError.message}`);
+    if (bookingError) throw bookingError;
+    booking = insertedBooking;
+
+    if (targetAssetIds.length > 0) {
+      const bookingAssets: BookingAssetInsert[] = targetAssetIds.map((asset_id) => ({
+        booking_id: insertedBooking.id,
+        asset_id,
+      }));
+
+      const { error: assetsError } = await supabase.from('booking_assets').insert(bookingAssets);
+      if (assetsError) {
+        await supabase.from('bookings').delete().eq('id', insertedBooking.id);
+        throw new HttpError(500, `Failed to attach assets: ${assetsError.message}`);
+      }
+
+      const todayEnd = getEndOfToday();
+      if (
+        (newBooking.status === 'Active' || newBooking.status === 'Out for Delivery') &&
+        reqStart <= todayEnd
+      ) {
+        await supabase
+          .from('assets')
+          .update({ status: 'Rented', updated_at: new Date().toISOString() })
+          .in('id', targetAssetIds)
+          .eq('tenant_id', tenantId);
+      }
     }
-
-    const todayEnd = getEndOfToday();
-    if (
-      (newBooking.status === 'Active' || newBooking.status === 'Out for Delivery') &&
-      reqStart <= todayEnd
-    ) {
-      await supabase
-        .from('assets')
-        .update({ status: 'Rented', updated_at: new Date().toISOString() })
-        .in('id', targetAssetIds)
-        .eq('tenant_id', tenantId);
-    }
+  } else {
+    throw rpcError;
   }
 
   if (newBooking.status !== 'Draft') {
@@ -190,11 +235,8 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     start_date,
     end_date,
     status,
-    total_amount,
     delivery_type,
     insurance_type,
-    subtotal,
-    discount,
     advance_paid,
     security_deposit,
     notes,
@@ -208,7 +250,9 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const { data: existingBooking, error: existingErr } = await supabase
     .from('bookings')
-    .select('id, status, start_date, end_date, notes')
+    .select(
+      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value',
+    )
     .eq('id', id)
     .eq('tenant_id', tenantId)
     .maybeSingle();
@@ -228,15 +272,8 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   if (start_date !== undefined) updates.start_date = requireString(start_date, 'start_date');
   if (end_date !== undefined) updates.end_date = requireString(end_date, 'end_date');
   if (status !== undefined) updates.status = validateEnum(status, BOOKING_STATUSES, 'status');
-  if (total_amount !== undefined) {
-    updates.total_amount = optionalNonNegativeNumber(total_amount, 'total_amount') ?? 0;
-  }
   if (delivery_type !== undefined) updates.delivery_type = optionalString(delivery_type) ?? null;
   if (insurance_type !== undefined) updates.insurance_type = optionalString(insurance_type) ?? null;
-  if (subtotal !== undefined)
-    updates.subtotal = optionalNonNegativeNumber(subtotal, 'subtotal') ?? null;
-  if (discount !== undefined)
-    updates.discount = optionalNonNegativeNumber(discount, 'discount') ?? null;
   if (advance_paid !== undefined) {
     updates.advance_paid = optionalNonNegativeNumber(advance_paid, 'advance_paid') ?? null;
   }
@@ -291,26 +328,36 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     }
   }
 
+  const replaceAssets = Array.isArray(asset_ids);
+  const pricingFieldsChanged =
+    replaceAssets ||
+    start_date !== undefined ||
+    end_date !== undefined ||
+    delivery_type !== undefined ||
+    insurance_type !== undefined ||
+    discount_type !== undefined ||
+    discount_value !== undefined;
+
   const shouldRevalidateAssets =
-    Array.isArray(asset_ids) ||
+    replaceAssets ||
     start_date !== undefined ||
     end_date !== undefined ||
     (existingBooking.status === 'Draft' && effectiveStatus !== 'Draft');
 
-  let targetAssetIds: string[] = Array.isArray(asset_ids)
-    ? asset_ids.map((aid) => requireUuid(aid, 'asset_id'))
+  let targetAssetIds: string[] = replaceAssets
+    ? Array.from(new Set(asset_ids.map((aid) => requireUuid(aid, 'asset_id'))))
     : [];
 
-  if (shouldRevalidateAssets && !['Draft', 'Completed', 'Cancelled'].includes(effectiveStatus)) {
-    if (!Array.isArray(asset_ids)) {
-      const { data: currentLinks, error: linksErr } = await supabase
-        .from('booking_assets')
-        .select('asset_id')
-        .eq('booking_id', id);
-      if (linksErr) throw linksErr;
-      targetAssetIds = (currentLinks || []).map((l) => l.asset_id).filter(Boolean);
-    }
+  if ((shouldRevalidateAssets || pricingFieldsChanged) && !replaceAssets) {
+    const { data: currentLinks, error: linksErr } = await supabase
+      .from('booking_assets')
+      .select('asset_id')
+      .eq('booking_id', id);
+    if (linksErr) throw linksErr;
+    targetAssetIds = (currentLinks || []).map((l) => l.asset_id).filter(Boolean);
+  }
 
+  if (shouldRevalidateAssets && !['Draft', 'Completed', 'Cancelled'].includes(effectiveStatus)) {
     await validateBookingAssetsAvailability(
       supabase,
       tenantId,
@@ -322,33 +369,75 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     );
   }
 
-  const { data, error } = await supabase
-    .from('bookings')
-    .update(updates)
-    .eq('id', id)
-    .eq('tenant_id', tenantId)
-    .select()
-    .single();
+  // Authoritative server-side recalculation whenever pricing inputs change
+  if (pricingFieldsChanged && targetAssetIds.length > 0) {
+    const pricing = await calculateAuthoritativeBookingTotals(
+      supabase,
+      tenantId,
+      targetAssetIds,
+      effectiveStart,
+      effectiveEnd,
+      updates.delivery_type !== undefined ? updates.delivery_type : existingBooking.delivery_type,
+      updates.insurance_type !== undefined
+        ? updates.insurance_type
+        : existingBooking.insurance_type,
+      updates.discount_type !== undefined ? updates.discount_type : existingBooking.discount_type,
+      updates.discount_value !== undefined
+        ? updates.discount_value
+        : existingBooking.discount_value,
+    );
+    updates.subtotal = pricing.subtotal;
+    updates.discount = pricing.discount;
+    updates.tax_amount = pricing.tax_amount;
+    updates.tax_rate = pricing.tax_rate;
+    updates.tax_name = pricing.tax_name;
+    updates.total_amount = pricing.total_amount;
+  }
 
-  if (error) throw error;
+  let data: Database['public']['Tables']['bookings']['Row'];
 
-  if (Array.isArray(asset_ids)) {
-    const { error: deleteErr } = await supabase
-      .from('booking_assets')
-      .delete()
-      .eq('booking_id', id);
-    if (deleteErr) throw deleteErr;
+  const { data: rpcUpdated, error: rpcError } = await supabase.rpc('update_booking_atomic', {
+    p_booking_id: id,
+    p_tenant_id: tenantId,
+    p_updates: updates as unknown as Json,
+    p_replace_assets: replaceAssets,
+    p_asset_ids: targetAssetIds,
+  });
 
-    if (targetAssetIds.length > 0) {
-      const bookingAssets: BookingAssetInsert[] = targetAssetIds.map((asset_id) => ({
-        booking_id: existingBooking.id,
-        asset_id,
-      }));
-      const { error: insertAssetsErr } = await supabase
+  if (!rpcError && rpcUpdated) {
+    data = rpcUpdated;
+  } else if (isRpcMissingError(rpcError)) {
+    const { data: updatedRow, error } = await supabase
+      .from('bookings')
+      .update(updates)
+      .eq('id', id)
+      .eq('tenant_id', tenantId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    data = updatedRow;
+
+    if (replaceAssets) {
+      const { error: deleteErr } = await supabase
         .from('booking_assets')
-        .insert(bookingAssets);
-      if (insertAssetsErr) throw insertAssetsErr;
+        .delete()
+        .eq('booking_id', id);
+      if (deleteErr) throw deleteErr;
+
+      if (targetAssetIds.length > 0) {
+        const bookingAssets: BookingAssetInsert[] = targetAssetIds.map((asset_id) => ({
+          booking_id: existingBooking.id,
+          asset_id,
+        }));
+        const { error: insertAssetsErr } = await supabase
+          .from('booking_assets')
+          .insert(bookingAssets);
+        if (insertAssetsErr) throw insertAssetsErr;
+      }
     }
+  } else {
+    throw rpcError;
   }
 
   if (updates.status) {

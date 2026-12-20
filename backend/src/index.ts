@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import { requireAuth } from './middlewares/auth.middleware';
 import { errorHandler } from './middlewares/error.middleware';
 import authRoutes from './routes/auth.routes';
@@ -16,18 +18,60 @@ dotenv.config();
 
 const app = express();
 
-const allowedOrigins = process.env.CORS_ORIGIN
+// Trust single proxy (Render/Vercel/Fly) so express-rate-limit reads client IP accurately
+app.set('trust proxy', 1);
+
+// Security headers
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  }),
+);
+
+// Rate limiting (protects API from abuse and brute-force traffic)
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again shortly.' },
+});
+app.use('/api', apiLimiter);
+
+// Strict CORS allowlist
+const DEFAULT_PROD_ORIGINS = ['https://rentive-phi.vercel.app'];
+const DEFAULT_DEV_ORIGINS = ['http://localhost:3000', 'http://localhost:5173'];
+
+const envOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(',')
       .map((origin) => origin.trim())
       .filter(Boolean)
-  : undefined;
+  : [];
+
+const allowedOrigins = new Set([
+  ...DEFAULT_PROD_ORIGINS,
+  ...envOrigins,
+  ...(process.env.NODE_ENV === 'production' ? [] : DEFAULT_DEV_ORIGINS),
+]);
 
 app.use(
   cors({
-    origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : true,
+    origin: (origin, callback) => {
+      // Allow same-origin / server-to-server / curl requests with no Origin header
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`Origin ${origin} is not allowed by CORS`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
-app.use(express.json());
+
+// Request body size limit
+app.use(express.json({ limit: '1mb' }));
 
 // Basic health check route
 app.get('/api/health', (_req, res) => {

@@ -1,0 +1,471 @@
+import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  ChevronRight,
+  Mail,
+  MessageCircle,
+  Phone,
+  Plus,
+  Users,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Button,
+  EmptyState,
+  FileUploadButton,
+  Input,
+  Modal,
+  PageHeader,
+  SearchInput,
+  SelectInput,
+  SkeletonCard,
+  Textarea,
+} from '@/components/ui';
+import {
+  CUSTOMER_TIER_STYLES,
+  DEFAULT_AVATAR,
+  KYC_STATUS_STYLES,
+  getCustomerDetailsRoute,
+} from '@/constants';
+import {
+  useBookingsQuery,
+  useCreateCustomerMutation,
+  useCustomersQuery,
+} from '@/hooks/queries';
+import { toast } from '@/hooks/useToast';
+import { EASE_OUT_EXPO } from '@/lib/motion';
+import { getCurrencySymbol } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
+import type { CustomerTier } from '@/types';
+
+const TIER_FILTERS = ['All', 'VIP Gold', 'Premium', 'Standard'] as const;
+const TIER_OPTIONS = [
+  { value: 'Standard', label: 'Standard' },
+  { value: 'Premium', label: 'Premium' },
+  { value: 'VIP Gold', label: 'VIP Gold' },
+] as const;
+
+export default function Customers() {
+  const navigate = useNavigate();
+  const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
+
+  const { data: customers = [], isLoading } = useCustomersQuery();
+  const { data: bookings = [] } = useBookingsQuery();
+  const createCustomerMutation = useCreateCustomerMutation();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [tierFilter, setTierFilter] = useState<string>('All');
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  // Add Customer form state
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [tier, setTier] = useState<CustomerTier>('Standard');
+  const [dob, setDob] = useState('');
+  const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [idDocUrl, setIdDocUrl] = useState('');
+
+  const statsByCustomer = useMemo(() => {
+    const map: Record<string, { count: number; totalSpend: number; active: number }> = {};
+    for (const b of bookings) {
+      if (!b.customerId) continue;
+      if (!map[b.customerId]) {
+        map[b.customerId] = { count: 0, totalSpend: 0, active: 0 };
+      }
+      if (b.status !== 'Cancelled' && b.status !== 'Draft') {
+        map[b.customerId].count += 1;
+        map[b.customerId].totalSpend += b.total || 0;
+      }
+      if (b.status === 'Active' || b.status === 'Out for Delivery') {
+        map[b.customerId].active += 1;
+      }
+    }
+    return map;
+  }, [bookings]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return customers.filter((c) => {
+      const matchesTier = tierFilter === 'All' || c.tier === tierFilter;
+      const matchesSearch =
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q);
+      return matchesTier && matchesSearch;
+    });
+  }, [customers, searchQuery, tierFilter]);
+
+  const summary = useMemo(() => {
+    const vipCount = customers.filter((c) => c.tier === 'VIP Gold').length;
+    const verifiedCount = customers.filter((c) => c.kycStatus === 'Verified').length;
+    return { total: customers.length, vipCount, verifiedCount };
+  }, [customers]);
+
+  const resetForm = () => {
+    setName('');
+    setEmail('');
+    setPhone('');
+    setTier('Standard');
+    setDob('');
+    setAddress('');
+    setNotes('');
+    setAvatarUrl('');
+    setIdDocUrl('');
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      toast.error('Customer name is required.');
+      return;
+    }
+    try {
+      await createCustomerMutation.mutateAsync({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        tier,
+        dob: dob || null,
+        address: address.trim() || null,
+        notes: notes.trim() || null,
+        avatar_url: avatarUrl.trim() || DEFAULT_AVATAR,
+        kyc_status: 'Pending',
+        id_url: idDocUrl.trim() || null,
+      });
+      toast.success('Customer added!');
+      resetForm();
+      setShowAddModal(false);
+    } catch {
+      // Error toast handled by mutation
+    }
+  };
+
+  return (
+    <div className="animate-fadeIn space-y-5 md:space-y-6">
+      <PageHeader
+        title="Customers"
+        subtitle="Manage client profiles, tiers, KYC documents, and rental history."
+        actions={
+          <Button
+            variant="primary"
+            size="md"
+            icon={<Plus className="h-4 w-4" />}
+            onClick={() => setShowAddModal(true)}
+          >
+            <span className="hidden sm:inline">Add Customer</span>
+            <span className="sm:hidden">Add</span>
+          </Button>
+        }
+      />
+
+      {/* Compact Summary Strip */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
+          <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">
+            Total Clients
+          </p>
+          <p className="text-ink mt-1 text-xl font-bold tabular-nums md:text-2xl">
+            {summary.total}
+          </p>
+        </div>
+        <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
+          <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">VIP Gold</p>
+          <p className="text-brand dark:text-brand-accent mt-1 text-xl font-bold tabular-nums md:text-2xl">
+            {summary.vipCount}
+          </p>
+        </div>
+        <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
+          <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">
+            KYC Verified
+          </p>
+          <p className="text-success mt-1 text-xl font-bold tabular-nums md:text-2xl">
+            {summary.verifiedCount}
+          </p>
+        </div>
+      </div>
+
+      {/* Search & Tier Filter Chips */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <SearchInput
+          value={searchQuery}
+          onSearch={setSearchQuery}
+          placeholder="Search name, email, or phone..."
+          className="w-full md:w-80"
+        />
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+          {TIER_FILTERS.map((t) => {
+            const active = tierFilter === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTierFilter(t)}
+                className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  active
+                    ? 'bg-brand text-brand-contrast border-brand'
+                    : 'bg-surface border-edge text-ink-secondary hover:text-ink'
+                }`}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Customer Cards Grid */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : customers.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No customers yet"
+          description="Add your first rental client to track bookings, KYC documents, and lifetime spend."
+          actionLabel="Add First Customer"
+          onAction={() => setShowAddModal(true)}
+          className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+        />
+      ) : filteredCustomers.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No matching customers"
+          description="Try clearing your search query or switching tier filters."
+          actionLabel="Clear Filters"
+          onAction={() => {
+            setSearchQuery('');
+            setTierFilter('All');
+          }}
+          className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+          {filteredCustomers.map((customer, index) => {
+            const stats = statsByCustomer[customer.id] || { count: 0, totalSpend: 0, active: 0 };
+            const tierStyle = CUSTOMER_TIER_STYLES[customer.tier] || CUSTOMER_TIER_STYLES.Standard;
+            const kycStyle = KYC_STATUS_STYLES[customer.kycStatus || 'Pending'] || KYC_STATUS_STYLES.Pending;
+            const phoneDigits = customer.phone.replace(/\D/g, '');
+
+            return (
+              <motion.div
+                key={customer.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.22,
+                  delay: Math.min(index * 0.025, 0.16),
+                  ease: EASE_OUT_EXPO,
+                }}
+                onClick={() => navigate(getCustomerDetailsRoute(customer.id))}
+                className="bg-surface border-edge group hover:border-brand/40 flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all hover:shadow-md"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <img
+                        src={customer.avatar || DEFAULT_AVATAR}
+                        alt={customer.name}
+                        className="border-edge h-11 w-11 shrink-0 rounded-full border object-cover"
+                      />
+                      <div className="min-w-0">
+                        <h3 className="text-ink group-hover:text-brand truncate text-sm font-bold transition-colors">
+                          {customer.name}
+                        </h3>
+                        <p className="text-ink-muted truncate text-[11px]">
+                          {customer.email || 'No email'}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="text-ink-faint group-hover:text-brand mt-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${tierStyle.bg} ${tierStyle.text}`}
+                    >
+                      {customer.tier}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${kycStyle.bg} ${kycStyle.text}`}
+                    >
+                      KYC: {customer.kycStatus || 'Pending'}
+                    </span>
+                    {stats.active > 0 && (
+                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                        {stats.active} Active
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-edge mt-4 flex items-center justify-between border-t pt-3">
+                  <div className="text-xs">
+                    <span className="text-ink-muted text-[10px] uppercase block">Lifetime</span>
+                    <span className="text-ink font-bold tabular-nums">
+                      {currencySymbol}
+                      {Math.round(stats.totalSpend).toLocaleString()} · {stats.count}
+                    </span>
+                  </div>
+                  <div
+                    className="flex items-center gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {phoneDigits && (
+                      <>
+                        <a
+                          href={`tel:${customer.phone}`}
+                          aria-label={`Call ${customer.name}`}
+                          className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                        </a>
+                        <a
+                          href={`https://wa.me/${phoneDigits}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`WhatsApp ${customer.name}`}
+                          className="border-edge hover:bg-emerald-50 flex h-8 w-8 items-center justify-center rounded-lg border text-emerald-600 transition-colors dark:hover:bg-emerald-950/40"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </a>
+                      </>
+                    )}
+                    {customer.email && (
+                      <a
+                        href={`mailto:${customer.email}`}
+                        aria-label={`Email ${customer.name}`}
+                        className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add Customer Modal */}
+      <Modal
+        isOpen={showAddModal}
+        onClose={() => {
+          setShowAddModal(false);
+          resetForm();
+        }}
+        title="Add New Customer"
+        subtitle="Create a client profile with optional KYC upload."
+        size="lg"
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Full Name"
+              required
+              placeholder="e.g. Arjun Menon"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <SelectInput
+              label="Customer Tier"
+              value={tier}
+              onChange={(e) => setTier(e.target.value as CustomerTier)}
+              options={TIER_OPTIONS}
+            />
+            <Input
+              label="Email"
+              type="email"
+              placeholder="client@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Input
+              label="Phone / WhatsApp"
+              type="tel"
+              placeholder="+91 ..."
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+            <Input
+              label="Date of Birth (Optional)"
+              type="date"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+            />
+            <Input
+              label="Address (Optional)"
+              placeholder="City, Street..."
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          </div>
+
+          <div className="flex items-end gap-2.5">
+            <Input
+              label="Profile Photo (Optional)"
+              type="url"
+              placeholder="Upload or paste URL..."
+              className="flex-1"
+              value={avatarUrl}
+              onChange={(e) => setAvatarUrl(e.target.value)}
+            />
+            <FileUploadButton bucket="avatars" label="Upload" onUploaded={setAvatarUrl} />
+          </div>
+
+          <div className="flex items-end gap-2.5">
+            <Input
+              label="ID Proof / KYC Document (Optional)"
+              type="text"
+              placeholder="Upload private ID or paste URL..."
+              className="flex-1"
+              value={idDocUrl}
+              onChange={(e) => setIdDocUrl(e.target.value)}
+            />
+            <FileUploadButton
+              bucket="customer-documents"
+              label="Upload ID"
+              onUploaded={setIdDocUrl}
+            />
+          </div>
+
+          <Textarea
+            label="Internal Notes (Optional)"
+            rows={2}
+            placeholder="Preferred pickup times, referral source, notes..."
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setShowAddModal(false);
+                resetForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={createCustomerMutation.isPending}
+            >
+              Save Customer
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

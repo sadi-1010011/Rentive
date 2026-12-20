@@ -112,6 +112,9 @@ export type Database = {
           total_amount: number;
           subtotal: number | null;
           discount: number | null;
+          tax_amount: number | null;
+          tax_rate: number | null;
+          tax_name: string | null;
           advance_paid: number | null;
           security_deposit: number | null;
           notes: string | null;
@@ -133,6 +136,9 @@ export type Database = {
           total_amount?: number;
           subtotal?: number | null;
           discount?: number | null;
+          tax_amount?: number | null;
+          tax_rate?: number | null;
+          tax_name?: string | null;
           advance_paid?: number | null;
           security_deposit?: number | null;
           notes?: string | null;
@@ -154,6 +160,9 @@ export type Database = {
           total_amount?: number;
           subtotal?: number | null;
           discount?: number | null;
+          tax_amount?: number | null;
+          tax_rate?: number | null;
+          tax_name?: string | null;
           advance_paid?: number | null;
           security_deposit?: number | null;
           notes?: string | null;
@@ -254,33 +263,48 @@ export type Database = {
       };
       customers: {
         Row: {
+          address: string | null;
+          avatar_url: string | null;
           created_at: string | null;
+          dob: string | null;
           email: string | null;
           id: string;
           kyc_status: string | null;
           name: string;
+          notes: string | null;
           phone: string | null;
           tenant_id: string;
+          tier: string | null;
           updated_at: string | null;
         };
         Insert: {
+          address?: string | null;
+          avatar_url?: string | null;
           created_at?: string | null;
+          dob?: string | null;
           email?: string | null;
           id?: string;
           kyc_status?: string | null;
           name: string;
+          notes?: string | null;
           phone?: string | null;
           tenant_id: string;
+          tier?: string | null;
           updated_at?: string | null;
         };
         Update: {
+          address?: string | null;
+          avatar_url?: string | null;
           created_at?: string | null;
+          dob?: string | null;
           email?: string | null;
           id?: string;
           kyc_status?: string | null;
           name?: string;
+          notes?: string | null;
           phone?: string | null;
           tenant_id?: string;
+          tier?: string | null;
           updated_at?: string | null;
         };
         Relationships: [
@@ -373,43 +397,76 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null;
+          business_address: string | null;
           business_name: string;
           created_at: string | null;
           currency: string | null;
+          default_delivery_fee: number | null;
+          default_security_deposit: number | null;
           full_name: string | null;
           id: string;
           industry: string | null;
+          insurance_basic_rate: number | null;
+          insurance_premium_rate: number | null;
+          invoice_prefix: string | null;
+          invoice_terms: string | null;
           onboarding_completed: boolean | null;
           phone: string | null;
           preferences: Json | null;
+          tax_enabled: boolean | null;
+          tax_id: string | null;
+          tax_name: string | null;
+          tax_rate: number | null;
           timezone: string | null;
           updated_at: string | null;
         };
         Insert: {
           avatar_url?: string | null;
+          business_address?: string | null;
           business_name: string;
           created_at?: string | null;
           currency?: string | null;
+          default_delivery_fee?: number | null;
+          default_security_deposit?: number | null;
           full_name?: string | null;
           id: string;
           industry?: string | null;
+          insurance_basic_rate?: number | null;
+          insurance_premium_rate?: number | null;
+          invoice_prefix?: string | null;
+          invoice_terms?: string | null;
           onboarding_completed?: boolean | null;
           phone?: string | null;
           preferences?: Json | null;
+          tax_enabled?: boolean | null;
+          tax_id?: string | null;
+          tax_name?: string | null;
+          tax_rate?: number | null;
           timezone?: string | null;
           updated_at?: string | null;
         };
         Update: {
           avatar_url?: string | null;
+          business_address?: string | null;
           business_name?: string;
           created_at?: string | null;
           currency?: string | null;
+          default_delivery_fee?: number | null;
+          default_security_deposit?: number | null;
           full_name?: string | null;
           id?: string;
           industry?: string | null;
+          insurance_basic_rate?: number | null;
+          insurance_premium_rate?: number | null;
+          invoice_prefix?: string | null;
+          invoice_terms?: string | null;
           onboarding_completed?: boolean | null;
           phone?: string | null;
           preferences?: Json | null;
+          tax_enabled?: boolean | null;
+          tax_id?: string | null;
+          tax_name?: string | null;
+          tax_rate?: number | null;
           timezone?: string | null;
           updated_at?: string | null;
         };
@@ -420,7 +477,23 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      create_booking_atomic: {
+        Args: {
+          p_asset_ids: string[];
+          p_booking: Json;
+        };
+        Returns: Database['public']['Tables']['bookings']['Row'];
+      };
+      update_booking_atomic: {
+        Args: {
+          p_asset_ids: string[];
+          p_booking_id: string;
+          p_replace_assets: boolean;
+          p_tenant_id: string;
+          p_updates: Json;
+        };
+        Returns: Database['public']['Tables']['bookings']['Row'];
+      };
     };
     Enums: {
       [_ in never]: never;

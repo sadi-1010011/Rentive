@@ -61,6 +61,9 @@ export interface ApiBooking {
   total_amount?: number;
   subtotal?: number;
   discount?: number;
+  tax_amount?: number;
+  tax_rate?: number;
+  tax_name?: string | null;
   advance_paid?: number;
   security_deposit?: number;
   payment_method?: PaymentMethod | null;
@@ -77,9 +80,22 @@ export interface ApiCustomer {
   email: string;
   phone?: string;
   dob?: string;
+  address?: string | null;
+  notes?: string | null;
+  kyc_status?: string | null;
   avatar_url?: string;
   tier?: CustomerTier;
   id_document_url?: string;
+}
+
+export interface ApiCustomerDocument {
+  id: string;
+  customer_id: string;
+  document_type: string;
+  document_url: string;
+  signed_url?: string | null;
+  verification_status?: string | null;
+  created_at?: string | null;
 }
 
 export interface ApiNotification {
@@ -197,11 +213,17 @@ export interface CreateCustomerPayload {
   email: string;
   phone: string;
   dob?: string | null;
+  address?: string | null;
+  notes?: string | null;
   tier: CustomerTier;
   avatar_url?: string;
   kyc_status?: string;
   id_url?: string | null;
   id_document_url?: string | null;
+}
+
+export interface UpdateCustomerPayload extends Partial<CreateCustomerPayload> {
+  id: string;
 }
 
 export interface CreateBookingPayload {

@@ -1,10 +1,19 @@
-import type { Asset, Booking, Category, Customer, MaintenanceLog, NotificationType } from '@/types';
+import type {
+  Asset,
+  Booking,
+  Category,
+  Customer,
+  CustomerDocument,
+  MaintenanceLog,
+  NotificationType,
+} from '@/types';
 import type {
   ApiAsset,
   ApiBooking,
   ApiBookingAsset,
   ApiCategory,
   ApiCustomer,
+  ApiCustomerDocument,
   ApiMaintenanceLog,
   ApiNotification,
 } from '@/types/api';
@@ -56,6 +65,21 @@ export function mapApiCustomer(c: ApiCustomer): Customer {
     avatar: c.avatar_url || '',
     tier: c.tier || 'Standard',
     dob: c.dob,
+    address: c.address || '',
+    notes: c.notes || '',
+    kycStatus: c.kyc_status || 'Pending',
+  };
+}
+
+export function mapApiCustomerDocument(d: ApiCustomerDocument): CustomerDocument {
+  return {
+    id: d.id,
+    customerId: d.customer_id,
+    documentType: d.document_type,
+    documentUrl: d.document_url,
+    signedUrl: d.signed_url ?? null,
+    verificationStatus: d.verification_status || 'Pending',
+    createdAt: d.created_at ?? null,
   };
 }
 
@@ -90,6 +114,9 @@ export function mapApiBooking(b: ApiBooking): Booking {
     total: b.total_amount || 0,
     subtotal: b.subtotal || 0,
     discount: b.discount || 0,
+    taxAmount: b.tax_amount || 0,
+    taxRate: b.tax_rate || 0,
+    taxName: b.tax_name || null,
     advancePaid: b.advance_paid || 0,
     securityDeposit: b.security_deposit || 0,
     paymentMethod: b.payment_method || null,

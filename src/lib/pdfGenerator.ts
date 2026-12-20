@@ -1,4 +1,4 @@
-import type { Booking } from '@/types';
+import type { BillingSettings, Booking } from '@/types';
 import { DELIVERY_FEE, INSURANCE_RATES, SUPPORT_CONTACT } from '@/constants';
 import { getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
 
@@ -15,6 +15,7 @@ export async function downloadInvoice(
   booking: Booking,
   businessName = 'Rentive',
   currency = 'INR',
+  billing?: BillingSettings,
 ): Promise<void> {
   const sym = escapeHtml(getCurrencySymbol(currency));
   const days = getInclusiveRentalDays(
@@ -22,8 +23,20 @@ export async function downloadInvoice(
     booking.rawEndDate || booking.endDate,
   );
   const assetCount = booking.rentedAssets?.length || 1;
-  const insuranceRate = INSURANCE_RATES[booking.insuranceType] ?? 0;
+  const resolvedDeliveryFee = billing?.defaultDeliveryFee ?? DELIVERY_FEE;
+  const insuranceRate =
+    booking.insuranceType === 'Premium'
+      ? (billing?.insurancePremiumRate ?? INSURANCE_RATES.Premium)
+      : booking.insuranceType === 'Basic'
+        ? (billing?.insuranceBasicRate ?? INSURANCE_RATES.Basic)
+        : 0;
   const insuranceCost = insuranceRate * days * assetCount;
+  const invoicePrefix = billing?.invoicePrefix || 'INV';
+  const displayInvoiceId = booking.id.startsWith(invoicePrefix)
+    ? booking.id
+    : `${invoicePrefix}-${booking.id.slice(0, 8).toUpperCase()}`;
+  const taxAmount = booking.taxAmount || 0;
+  const taxLabel = `${booking.taxName || billing?.taxName || 'GST'}${booking.taxRate ? ` (${booking.taxRate}%)` : ''}`;
 
   const invoiceHtml = `
     <div style="font-family: 'Inter', system-ui, sans-serif; color: #1a1c1a; line-height: 1.6; max-width: 800px; margin: 0 auto; padding: 40px; background-color: #fff;">
@@ -55,10 +68,12 @@ export async function downloadInvoice(
         <div>
           <div class="logo">${escapeHtml(businessName)}</div>
           <p style="margin-top: 4px; color: #5f5e5e; font-size: 13px; font-weight: 500;">Premium Rental Management</p>
+          ${billing?.businessAddress ? `<p style="margin-top: 4px; color: #7f7663; font-size: 12px;">${escapeHtml(billing.businessAddress)}</p>` : ''}
+          ${billing?.taxId ? `<p style="margin-top: 2px; color: #4d4635; font-size: 12px; font-weight: 700;">Tax ID / GSTIN: ${escapeHtml(billing.taxId)}</p>` : ''}
         </div>
         <div class="meta">
           <h1 class="invoice-title">INVOICE</h1>
-          <p style="margin-top: 12px; font-weight: 700; color: #1a1c1a; font-size: 16px;">${escapeHtml(booking.id)}</p>
+          <p style="margin-top: 12px; font-weight: 700; color: #1a1c1a; font-size: 16px;">${escapeHtml(displayInvoiceId)}</p>
           <p>Generated: ${escapeHtml(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))}</p>
         </div>
       </div>
@@ -132,7 +147,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row">
               <span>Delivery Fee</span>
-              <span>${sym}${DELIVERY_FEE.toFixed(2)}</span>
+              <span>${sym}${resolvedDeliveryFee.toFixed(2)}</span>
             </div>
           `
               : ''
@@ -153,6 +168,17 @@ export async function downloadInvoice(
             <div class="total-row" style="color: #006837;">
               <span style="font-weight: 600;">Discount Applied</span>
               <span style="color: #006837;">-${sym}${(booking.discount || 0).toFixed(2)}</span>
+            </div>
+          `
+              : ''
+          }
+
+          ${
+            taxAmount > 0
+              ? `
+            <div class="total-row">
+              <span>${escapeHtml(taxLabel)}</span>
+              <span>${sym}${taxAmount.toFixed(2)}</span>
             </div>
           `
               : ''
@@ -199,6 +225,7 @@ export async function downloadInvoice(
       </div>
 
       <div class="footer">
+        ${billing?.invoiceTerms ? `<p style="color: #4d4635; font-size: 12px; margin-bottom: 14px; font-style: italic;">${escapeHtml(billing.invoiceTerms)}</p>` : ''}
         <p style="font-weight: 600; color: #1a1c1a; margin-bottom: 4px;">Thank you for your business!</p>
         <p>For support, please contact us at <strong>${escapeHtml(SUPPORT_CONTACT.email)}</strong> or call <strong>${escapeHtml(SUPPORT_CONTACT.phone)}</strong>.</p>
       </div>

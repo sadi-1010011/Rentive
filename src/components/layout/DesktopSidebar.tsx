@@ -7,6 +7,7 @@ import {
   LayoutGridIcon,
   Package,
   User,
+  Users,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
@@ -32,6 +33,7 @@ export function DesktopSidebar({ user, unreadCount, isRouteActive }: DesktopSide
   const navigate = useNavigate();
 
   const secondaryNav = [
+    { id: 'customers', path: ROUTES.CUSTOMERS, label: 'Customers', icon: Users, badge: 0 },
     { id: 'categories', path: ROUTES.CATEGORIES, label: 'Categories', icon: FolderTree, badge: 0 },
     { id: 'calendar', path: ROUTES.CALENDAR, label: 'Calendar', icon: CalendarDays, badge: 0 },
     {

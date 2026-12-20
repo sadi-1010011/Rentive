@@ -81,6 +81,9 @@ export interface Booking {
   insuranceType: InsuranceType;
   subtotal?: number;
   discount?: number;
+  taxAmount?: number;
+  taxRate?: number;
+  taxName?: string | null;
   advancePaid?: number;
   securityDeposit?: number;
   paymentMethod?: PaymentMethod | null;
@@ -110,6 +113,33 @@ export interface Customer {
   avatar?: string;
   tier: CustomerTier;
   dob?: string;
+  address?: string;
+  notes?: string;
+  kycStatus?: 'Pending' | 'Verified' | 'Rejected' | string;
+}
+
+export interface CustomerDocument {
+  id: string;
+  customerId: string;
+  documentType: string;
+  documentUrl: string;
+  signedUrl?: string | null;
+  verificationStatus: 'Pending' | 'Verified' | 'Rejected' | string;
+  createdAt?: string | null;
+}
+
+export interface BillingSettings {
+  taxEnabled: boolean;
+  taxName: string;
+  taxRate: number;
+  taxId: string;
+  businessAddress: string;
+  invoicePrefix: string;
+  invoiceTerms: string;
+  defaultDeliveryFee: number;
+  defaultSecurityDeposit: number;
+  insuranceBasicRate: number;
+  insurancePremiumRate: number;
 }
 
 export interface Payment {
@@ -152,6 +182,7 @@ export interface UserProfile {
   timezone?: string;
   phone?: string;
   notifications?: NotificationPreferences;
+  billing?: BillingSettings;
 }
 
 // ─── Zod Schemas ────────────────────────────────────────────────────────────────

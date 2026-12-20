@@ -68,6 +68,7 @@ export function AppShell({ unreadCount, children }: AppShellProps) {
   };
 
   const isMobileMoreActive =
+    isRouteActive(ROUTES.CUSTOMERS) ||
     isRouteActive(ROUTES.CALENDAR) ||
     isRouteActive(ROUTES.ANALYTICS) ||
     isRouteActive(ROUTES.CATEGORIES) ||

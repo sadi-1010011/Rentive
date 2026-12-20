@@ -16,6 +16,8 @@ export const ROUTES = {
   INVENTORY: '/inventory',
   INVENTORY_ASSET_DETAIL: '/inventory/asset/:assetId',
   CATEGORIES: '/categories',
+  CUSTOMERS: '/customers',
+  CUSTOMER_DETAIL: '/customers/:customerId',
   BOOKINGS: '/bookings',
   ANALYTICS: '/analytics',
   CALENDAR: '/calendar',
@@ -25,6 +27,10 @@ export const ROUTES = {
 
 export function getAssetDetailsRoute(assetId: string): string {
   return `/inventory/asset/${assetId}`;
+}
+
+export function getCustomerDetailsRoute(customerId: string): string {
+  return `/customers/${customerId}`;
 }
 
 // ─── Financial ──────────────────────────────────────────────────────────────────
@@ -136,6 +142,21 @@ export const CUSTOMER_TIER_STYLES: Record<string, { bg: string; text: string }> 
   },
 };
 
+export const KYC_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
+  Verified: {
+    bg: 'bg-green-50 dark:bg-green-950/60',
+    text: 'text-green-700 dark:text-green-300',
+  },
+  Pending: {
+    bg: 'bg-brand-tint dark:bg-amber-950/60',
+    text: 'text-brand dark:text-amber-300',
+  },
+  Rejected: {
+    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
+    text: 'text-[#93000a] dark:text-red-300',
+  },
+};
+
 export const PAYMENT_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
   Paid: { bg: 'bg-green-50 dark:bg-green-950/60', text: 'text-green-700 dark:text-green-300' },
   Pending: { bg: 'bg-brand-tint dark:bg-amber-950/60', text: 'text-brand dark:text-amber-300' },
@@ -171,11 +192,11 @@ export const DEFAULT_PAGE_SIZE = 12;
 
 // ─── Default Placeholder Images & Support ───────────────────────────────────────
 
-export const DEFAULT_ASSET_IMAGE =
-  'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=800&q=80';
+export const SITE_URL = 'https://rentive-phi.vercel.app';
 
-export const DEFAULT_AVATAR =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuDZ-QNSbU7zsrjDUfOIDTLY8PKHHR_Ugng3szzCxAmrc_H0Zp-3bUU4YpgNo4XEY3pByPzrR7jGjmyBIJoG0Fvm0JTZrvFsgyc-bhYbCz-3obwRMeX5gUDNPBat18xytZudURSNUg9WYwLCgEMYHiwAXn3Z2qRPoswVv5hzT4k59d0O3vT8URLtyoucfikm0ezq8-ESsB18MXvB6VjESHH9gadfWECpElTL9CO2QL7aYbubQRy1INc9';
+export const DEFAULT_ASSET_IMAGE = '/default-asset.svg';
+
+export const DEFAULT_AVATAR = '/default-avatar.svg';
 
 export const SUPPORT_CONTACT = {
   email: 'rentive.hub@gmail.com',

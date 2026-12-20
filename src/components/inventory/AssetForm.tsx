@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v4';
 import { Banknote, Image as ImageIcon, Info, PlusCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Input, PageHeader, SelectInput } from '@/components/ui';
+import { Button, FileUploadButton, Input, PageHeader, SelectInput } from '@/components/ui';
 import { DEFAULT_ASSET_IMAGE, DEFAULT_REPLACEMENT_MULTIPLIER, ROUTES } from '@/constants';
 import { assetSchema, type Asset, type Category } from '@/types';
 import type { CreateAssetPayload } from '@/types/api';
@@ -39,6 +39,7 @@ export function AssetForm({
     register,
     handleSubmit,
     reset,
+    setValue,
     watch,
     setError,
     formState: { errors },
@@ -195,10 +196,15 @@ export function AssetForm({
             <Input
               label="Image URL (Optional)"
               type="url"
-              placeholder="https://... (leave blank for default)"
+              placeholder="Upload or paste https://..."
               className="flex-1"
               registration={register('image')}
               error={errors.image}
+            />
+            <FileUploadButton
+              bucket="assets"
+              label="Upload"
+              onUploaded={(url) => setValue('image', url, { shouldDirty: true })}
             />
           </div>
         </section>

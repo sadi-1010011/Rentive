@@ -11,12 +11,15 @@ import { User, BellRing, ShieldCheck, KeyRound, LogOut, Palette } from 'lucide-r
 import {
   PageHeader,
   Button,
+  FileUploadButton,
   Input,
   SelectInput,
   Card,
   CardContent,
   ThemeSwitcher,
 } from '@/components/ui';
+import { AccountSecurityCard } from '@/components/profile/AccountSecurityCard';
+import { BillingSettingsCard } from '@/components/profile/BillingSettingsCard';
 import { profileApi } from '@/api';
 import { CURRENCY_OPTIONS, DEFAULT_USER_NOTIFICATION_PREFS, TIMEZONE_OPTIONS } from '@/constants';
 import { toast } from '@/hooks/useToast';
@@ -48,6 +51,7 @@ export default function Profile({ onLogout }: ProfileProps) {
     register,
     handleSubmit,
     reset,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<ProfileFormValues>({
@@ -199,14 +203,21 @@ export default function Profile({ onLogout }: ProfileProps) {
                 registration={register('company')}
                 error={errors.company}
               />
-              <Input
-                label="Avatar URL (Optional)"
-                type="url"
-                placeholder="https://..."
-                className="md:col-span-2"
-                registration={register('avatarUrl')}
-                error={errors.avatarUrl}
-              />
+              <div className="flex items-end gap-2.5 md:col-span-2">
+                <Input
+                  label="Avatar URL (Optional)"
+                  type="url"
+                  placeholder="Upload or paste https://..."
+                  className="flex-1"
+                  registration={register('avatarUrl')}
+                  error={errors.avatarUrl}
+                />
+                <FileUploadButton
+                  bucket="avatars"
+                  label="Upload"
+                  onUploaded={(url) => setValue('avatarUrl', url, { shouldDirty: true })}
+                />
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -331,6 +342,10 @@ export default function Profile({ onLogout }: ProfileProps) {
           </div>
         )}
       </form>
+
+      <BillingSettingsCard />
+
+      <AccountSecurityCard onAccountDeleted={onLogout} />
     </div>
   );
 }

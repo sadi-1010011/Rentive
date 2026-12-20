@@ -13,19 +13,26 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export type TypedSupabaseClient = SupabaseClient<Database>;
 
-// Client for operations that run as the authenticated user (needs passing the user's JWT)
+// Singleton client for auth verification / anon-scoped operations
 export const supabase: TypedSupabaseClient = createClient<Database>(supabaseUrl, supabaseAnonKey);
 
-// Admin client for backend operations (requires service role key)
+// Memoized admin client singleton for backend service-role operations
+let adminClientInstance: TypedSupabaseClient | null = null;
+
 export const getAdminClient = (): TypedSupabaseClient => {
+  if (adminClientInstance) return adminClientInstance;
+
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!serviceRoleKey || serviceRoleKey.includes('placeholder')) {
     throw new Error('SUPABASE_SERVICE_ROLE_KEY is not configured');
   }
-  return createClient<Database>(supabaseUrl, serviceRoleKey, {
+
+  adminClientInstance = createClient<Database>(supabaseUrl, serviceRoleKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false,
     },
   });
+
+  return adminClientInstance;
 };

@@ -24,6 +24,10 @@ interface ReviewStepProps {
   discountValue: string;
   discountAmount: number;
   rentSubtotal: number;
+  deliveryFee?: number;
+  taxName?: string;
+  taxRate?: number;
+  taxAmount?: number;
   netTotal: number;
   advanceNum: number;
   depositNum: number;
@@ -54,6 +58,10 @@ export function ReviewStep({
   discountValue,
   discountAmount,
   rentSubtotal,
+  deliveryFee = DELIVERY_FEE,
+  taxName = 'GST',
+  taxRate = 0,
+  taxAmount = 0,
   netTotal,
   advanceNum,
   depositNum,
@@ -232,7 +240,7 @@ export function ReviewStep({
               <span>Delivery Courier Fee</span>
               <span>
                 {currencySymbol}
-                {DELIVERY_FEE.toFixed(2)}
+                {deliveryFee.toFixed(2)}
               </span>
             </div>
           )}
@@ -249,6 +257,18 @@ export function ReviewStep({
               <span>
                 -{currencySymbol}
                 {formatMoney(discountAmount)}
+              </span>
+            </div>
+          )}
+
+          {taxAmount > 0 && (
+            <div className="text-ink-subtle flex items-center justify-between text-sm tabular-nums">
+              <span>
+                {taxName} ({taxRate}%)
+              </span>
+              <span>
+                {currencySymbol}
+                {formatMoney(taxAmount)}
               </span>
             </div>
           )}

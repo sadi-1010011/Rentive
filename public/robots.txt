@@ -9,4 +9,4 @@ Disallow: /categories
 Disallow: /notifications
 Disallow: /profile
 
-Sitemap: /sitemap.xml
+Sitemap: https://rentive-phi.vercel.app/sitemap.xml

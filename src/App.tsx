@@ -23,6 +23,8 @@ const Dashboard = lazy(() => import('./components/Dashboard'));
 const Inventory = lazy(() => import('./components/Inventory'));
 const AssetDetails = lazy(() => import('./components/AssetDetails'));
 const Categories = lazy(() => import('./components/Categories'));
+const Customers = lazy(() => import('./components/Customers'));
+const CustomerDetails = lazy(() => import('./components/CustomerDetails'));
 const Bookings = lazy(() => import('./components/Bookings'));
 const Analytics = lazy(() => import('./components/Analytics'));
 const Profile = lazy(() => import('./components/Profile'));
@@ -149,6 +151,8 @@ export default function App() {
           <Route path={ROUTES.INVENTORY} element={<Inventory />} />
           <Route path={ROUTES.INVENTORY_ASSET_DETAIL} element={<AssetDetails />} />
           <Route path={ROUTES.CATEGORIES} element={<Categories />} />
+          <Route path={ROUTES.CUSTOMERS} element={<Customers />} />
+          <Route path={ROUTES.CUSTOMER_DETAIL} element={<CustomerDetails />} />
           <Route path={ROUTES.BOOKINGS} element={<Bookings />} />
           <Route path={ROUTES.ANALYTICS} element={<Analytics />} />
           <Route path={ROUTES.PROFILE} element={<Profile onLogout={logout} />} />

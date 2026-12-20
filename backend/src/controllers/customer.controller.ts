@@ -39,18 +39,30 @@ export const getCustomerById = asyncHandler(async (req: AuthRequest, res: Respon
   res.json(data);
 });
 
+const CUSTOMER_TIERS = ['Standard', 'Premium', 'VIP Gold'] as const;
+
 export const createCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
-  const { name, email, phone, kyc_status, id_url, id_document_url } = req.body;
+  const { name, email, phone, tier, dob, avatar_url, address, notes, kyc_status, id_url, id_document_url } =
+    req.body;
 
   const validatedName = requireString(name, 'Name');
   const validatedEmail = email ? validateEmail(email) : null;
+  const resolvedTier =
+    typeof tier === 'string' && (CUSTOMER_TIERS as readonly string[]).includes(tier)
+      ? tier
+      : 'Standard';
 
   const newCustomer: CustomerInsert = {
     tenant_id: tenantId,
     name: validatedName,
     email: validatedEmail,
     phone: optionalString(phone) ?? null,
+    tier: resolvedTier,
+    dob: optionalString(dob) ?? null,
+    avatar_url: optionalString(avatar_url) ?? null,
+    address: optionalString(address) ?? null,
+    notes: optionalString(notes) ?? null,
     kyc_status: optionalString(kyc_status) || 'Pending',
   };
 
@@ -79,7 +91,7 @@ export const createCustomer = asyncHandler(async (req: AuthRequest, res: Respons
 export const updateCustomer = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const id = requireUuid(req.params.id, 'customer id');
-  const { name, email, phone, kyc_status } = req.body;
+  const { name, email, phone, tier, dob, avatar_url, address, notes, kyc_status } = req.body;
 
   const updates: CustomerUpdate = {
     updated_at: new Date().toISOString(),
@@ -87,6 +99,13 @@ export const updateCustomer = asyncHandler(async (req: AuthRequest, res: Respons
   if (name !== undefined) updates.name = requireString(name, 'Name');
   if (email !== undefined) updates.email = email ? validateEmail(email) : null;
   if (phone !== undefined) updates.phone = optionalString(phone) ?? null;
+  if (tier !== undefined && (CUSTOMER_TIERS as readonly string[]).includes(tier)) {
+    updates.tier = tier;
+  }
+  if (dob !== undefined) updates.dob = optionalString(dob) ?? null;
+  if (avatar_url !== undefined) updates.avatar_url = optionalString(avatar_url) ?? null;
+  if (address !== undefined) updates.address = optionalString(address) ?? null;
+  if (notes !== undefined) updates.notes = optionalString(notes) ?? null;
   if (kyc_status !== undefined) updates.kyc_status = optionalString(kyc_status) ?? null;
 
   const supabase = getAdminClient();
@@ -119,4 +138,147 @@ export const deleteCustomer = asyncHandler(async (req: AuthRequest, res: Respons
   if (error) throw error;
   if (!data) throw new HttpError(404, 'Customer not found');
   res.json({ message: 'Customer deleted successfully' });
+});
+
+// ─── Customer Documents (KYC) ──────────────────────────────────────────────────
+
+const VERIFICATION_STATUSES = ['Pending', 'Verified', 'Rejected'] as const;
+
+function isStoragePath(urlOrPath: string): boolean {
+  return !/^https?:\/\//i.test(urlOrPath);
+}
+
+export const getCustomerDocuments = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const customerId = requireUuid(req.params.id, 'customer id');
+  const supabase = getAdminClient();
+
+  const { data: docs, error } = await supabase
+    .from('customer_documents')
+    .select('*')
+    .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+
+  const enriched = await Promise.all(
+    (docs || []).map(async (doc) => {
+      if (!doc.document_url || !isStoragePath(doc.document_url)) {
+        return { ...doc, signed_url: doc.document_url };
+      }
+      const { data: signed } = await supabase.storage
+        .from('customer-documents')
+        .createSignedUrl(doc.document_url, 60 * 30);
+      return { ...doc, signed_url: signed?.signedUrl ?? null };
+    }),
+  );
+
+  res.json(enriched);
+});
+
+export const addCustomerDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const customerId = requireUuid(req.params.id, 'customer id');
+  const { document_type, document_url } = req.body;
+
+  const validUrl = requireString(document_url, 'document_url');
+  const validType = optionalString(document_type) || 'Identity Document';
+
+  const supabase = getAdminClient();
+  const { data: customer, error: custErr } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('id', customerId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (custErr) throw custErr;
+  if (!customer) throw new HttpError(404, 'Customer not found');
+
+  const { data, error } = await supabase
+    .from('customer_documents')
+    .insert({
+      customer_id: customerId,
+      tenant_id: tenantId,
+      document_type: validType,
+      document_url: validUrl,
+      verification_status: 'Pending',
+    })
+    .select()
+    .single();
+
+  if (error) throw error;
+  res.status(201).json(data);
+});
+
+export const updateCustomerDocumentStatus = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const tenantId = requireTenantId(req);
+    const customerId = requireUuid(req.params.id, 'customer id');
+    const docId = requireUuid(req.params.docId, 'document id');
+    const { verification_status } = req.body;
+
+    if (
+      typeof verification_status !== 'string' ||
+      !(VERIFICATION_STATUSES as readonly string[]).includes(verification_status)
+    ) {
+      throw new HttpError(400, 'verification_status must be Pending, Verified, or Rejected.');
+    }
+
+    const supabase = getAdminClient();
+    const { data, error } = await supabase
+      .from('customer_documents')
+      .update({ verification_status })
+      .eq('id', docId)
+      .eq('customer_id', customerId)
+      .eq('tenant_id', tenantId)
+      .select()
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) throw new HttpError(404, 'Document not found');
+
+    // Sync customer-level kyc_status when a document is verified
+    if (verification_status === 'Verified') {
+      await supabase
+        .from('customers')
+        .update({ kyc_status: 'Verified', updated_at: new Date().toISOString() })
+        .eq('id', customerId)
+        .eq('tenant_id', tenantId);
+    }
+
+    res.json(data);
+  },
+);
+
+export const deleteCustomerDocument = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const customerId = requireUuid(req.params.id, 'customer id');
+  const docId = requireUuid(req.params.docId, 'document id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('customer_documents')
+    .select('id, document_url')
+    .eq('id', docId)
+    .eq('customer_id', customerId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Document not found');
+
+  if (existing.document_url && isStoragePath(existing.document_url)) {
+    await supabase.storage.from('customer-documents').remove([existing.document_url]);
+  }
+
+  const { error } = await supabase
+    .from('customer_documents')
+    .delete()
+    .eq('id', docId)
+    .eq('tenant_id', tenantId);
+
+  if (error) throw error;
+  res.json({ message: 'Document deleted successfully' });
 });

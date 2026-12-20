@@ -221,7 +221,7 @@ export async function generateAnalyticsReport(
     .map((a) => ({
       name: a.name,
       id: a.sku || a.id,
-      image: a.image_url || '/placeholder.png',
+      image: a.image_url || '/default-asset.svg',
       utilization: a.status === 'Rented' ? '100%' : '0%',
       insurance: `Verified (${currencySymbol}${a.replacement_value || 0})`,
       earningsNumeric: Math.round(assetEarnings[a.id] || 0),

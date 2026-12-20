@@ -243,8 +243,27 @@ export default function Bookings() {
         insuranceType,
         discountType,
         discountValue,
+        taxEnabled: user?.billing?.taxEnabled,
+        taxRate: user?.billing?.taxRate,
+        deliveryFeeOverride: user?.billing?.defaultDeliveryFee,
+        insuranceRatesOverride: user?.billing
+          ? {
+              Premium: user.billing.insurancePremiumRate,
+              Basic: user.billing.insuranceBasicRate,
+              None: 0,
+            }
+          : undefined,
       }),
-    [selectedAssets, startDate, endDate, deliveryType, insuranceType, discountType, discountValue],
+    [
+      selectedAssets,
+      startDate,
+      endDate,
+      deliveryType,
+      insuranceType,
+      discountType,
+      discountValue,
+      user?.billing,
+    ],
   );
 
   const advanceNum = parseFloat(advanceCollected) || 0;
@@ -751,6 +770,10 @@ export default function Bookings() {
                 discountValue={discountValue}
                 discountAmount={pricing.discountAmount}
                 rentSubtotal={pricing.subtotal}
+                deliveryFee={pricing.deliveryFee}
+                taxName={user?.billing?.taxName || 'GST'}
+                taxRate={pricing.taxRate}
+                taxAmount={pricing.taxAmount}
                 netTotal={pricing.total}
                 advanceNum={advanceNum}
                 depositNum={depositNum}
@@ -822,7 +845,12 @@ export default function Bookings() {
           onHandover={handleHandover}
           onMarkReturned={handleMarkReturned}
           onDownloadInvoice={(booking) => {
-            void downloadInvoice(booking, user?.businessName || 'Rentive', user?.currency || 'INR');
+            void downloadInvoice(
+              booking,
+              user?.businessName || 'Rentive',
+              user?.currency || 'INR',
+              user?.billing,
+            );
           }}
         />
 

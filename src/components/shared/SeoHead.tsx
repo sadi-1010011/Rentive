@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SITE_URL } from '@/constants';
 import { BRAND_META } from '@/constants/marketing';
 
 interface SeoHeadProps {
@@ -35,7 +36,10 @@ function setCanonical(url: string): void {
  */
 export function SeoHead({ title, description, path, noIndex = false, jsonLd }: SeoHeadProps) {
   useEffect(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const origin =
+      typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+        ? window.location.origin
+        : SITE_URL;
     const canonicalUrl = `${origin}${path}`;
     const fullTitle = title.includes(BRAND_META.name) ? title : `${title} | ${BRAND_META.name}`;
 

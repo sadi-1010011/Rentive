@@ -4,6 +4,8 @@ export const queryKeys = {
   bookings: ['bookings'] as const,
   categories: ['categories'] as const,
   customers: ['customers'] as const,
+  customer: (customerId?: string) => ['customer', customerId] as const,
+  customerDocuments: (customerId?: string) => ['customer_documents', customerId] as const,
   maintenanceLogs: (assetId?: string) => ['maintenance_logs', assetId] as const,
   notifications: ['notifications'] as const,
   unreadNotificationCount: ['notifications', 'unreadCount'] as const,

@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, FolderTree, Sparkles, User } from 'lucide-react';
+import { BarChart3, CalendarDays, FolderTree, Sparkles, User, Users } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, ThemeSwitcher } from '@/components/ui';
@@ -12,6 +12,13 @@ interface WorkspaceMenuModalProps {
 }
 
 const WORKSPACE_ITEMS = [
+  {
+    id: 'customers',
+    path: ROUTES.CUSTOMERS,
+    label: 'Customers',
+    desc: 'Clients & KYC',
+    icon: Users,
+  },
   {
     id: 'calendar',
     path: ROUTES.CALENDAR,

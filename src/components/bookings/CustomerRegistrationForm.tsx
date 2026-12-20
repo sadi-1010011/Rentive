@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v4';
 import { ChevronDown } from 'lucide-react';
-import { Button, Input, PageHeader, SelectInput } from '@/components/ui';
+import { Button, FileUploadButton, Input, PageHeader, SelectInput } from '@/components/ui';
 import { DEFAULT_AVATAR } from '@/constants';
 import { customerSchema } from '@/types';
 import type { CreateCustomerPayload } from '@/types/api';
@@ -31,6 +31,7 @@ export function CustomerRegistrationForm({
   const {
     register,
     handleSubmit,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<CustomerRegistrationValues>({
@@ -59,11 +60,11 @@ export function CustomerRegistrationForm({
     onSubmitPayload({
       name: values.name.trim(),
       email: values.email.trim(),
-      phone: values.phone?.trim() || '+1 (555) 000-0000',
+      phone: values.phone?.trim() || '',
       tier: values.tier,
       dob: values.dob || null,
       avatar_url: DEFAULT_AVATAR,
-      kyc_status: values.tier === 'VIP Gold' ? 'Verified' : 'Pending',
+      kyc_status: 'Pending',
       id_url: values.idUrl?.trim() || null,
     });
   };
@@ -154,15 +155,23 @@ export function CustomerRegistrationForm({
                 error={errors.dob}
               />
               <div className="space-y-1.5 sm:col-span-2">
-                <Input
-                  label="ID Document URL (Optional)"
-                  type="url"
-                  placeholder="https://..."
-                  registration={register('idUrl')}
-                  error={errors.idUrl}
-                />
+                <div className="flex items-end gap-2.5">
+                  <Input
+                    label="ID Document URL / Upload (Optional)"
+                    type="text"
+                    placeholder="Upload a file or paste URL..."
+                    className="flex-1"
+                    registration={register('idUrl')}
+                    error={errors.idUrl}
+                  />
+                  <FileUploadButton
+                    bucket="customer-documents"
+                    label="Upload ID"
+                    onUploaded={(path) => setValue('idUrl', path, { shouldDirty: true })}
+                  />
+                </div>
                 <p className="text-ink-muted text-[11px]">
-                  Direct link to JPEG, PNG, or PDF for verification clearance checks.
+                  Private encrypted upload (JPEG, PNG, WebP, or PDF up to 10 MB).
                 </p>
               </div>
             </div>

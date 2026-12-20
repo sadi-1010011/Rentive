@@ -9,6 +9,7 @@ import type {
   ApiBooking,
   ApiCategory,
   ApiCustomer,
+  ApiCustomerDocument,
   ApiMaintenanceLog,
   ApiNotification,
   CreateAssetPayload,
@@ -19,6 +20,7 @@ import type {
   UpdateAssetPayload,
   UpdateBookingPayload,
   UpdateCategoryPayload,
+  UpdateCustomerPayload,
 } from '@/types/api';
 
 export const assetsApi = {
@@ -63,7 +65,30 @@ export const customersApi = {
     const { data } = await api.get<ApiCustomer[]>('/customers');
     return data || [];
   },
+  getById: async (id: string) => {
+    const { data } = await api.get<ApiCustomer>(`/customers/${id}`);
+    return data;
+  },
   create: (payload: CreateCustomerPayload) => api.post<ApiCustomer>('/customers', payload),
+  update: ({ id, ...payload }: UpdateCustomerPayload) =>
+    api.put<ApiCustomer>(`/customers/${id}`, payload),
+  remove: (id: string) => api.delete(`/customers/${id}`),
+  listDocuments: async (customerId: string) => {
+    const { data } = await api.get<ApiCustomerDocument[]>(`/customers/${customerId}/documents`);
+    return data || [];
+  },
+  addDocument: (customerId: string, payload: { document_type: string; document_url: string }) =>
+    api.post<ApiCustomerDocument>(`/customers/${customerId}/documents`, payload),
+  updateDocumentStatus: (
+    customerId: string,
+    docId: string,
+    verification_status: 'Pending' | 'Verified' | 'Rejected',
+  ) =>
+    api.patch<ApiCustomerDocument>(`/customers/${customerId}/documents/${docId}`, {
+      verification_status,
+    }),
+  deleteDocument: (customerId: string, docId: string) =>
+    api.delete(`/customers/${customerId}/documents/${docId}`),
 };
 
 export const maintenanceApi = {
@@ -145,6 +170,19 @@ export const profileApi = {
         timezone: profile?.timezone || 'IST',
         phone: profile?.phone || '',
         notifications: prefs,
+        billing: {
+          taxEnabled: Boolean(profile?.tax_enabled),
+          taxName: profile?.tax_name || 'GST',
+          taxRate: Number(profile?.tax_rate ?? 0),
+          taxId: profile?.tax_id || '',
+          businessAddress: profile?.business_address || '',
+          invoicePrefix: profile?.invoice_prefix || 'INV',
+          invoiceTerms: profile?.invoice_terms || '',
+          defaultDeliveryFee: Number(profile?.default_delivery_fee ?? 50),
+          defaultSecurityDeposit: Number(profile?.default_security_deposit ?? 500),
+          insuranceBasicRate: Number(profile?.insurance_basic_rate ?? 10),
+          insurancePremiumRate: Number(profile?.insurance_premium_rate ?? 25),
+        },
       };
     } catch {
       return fallbackUser;
@@ -159,7 +197,20 @@ export const profileApi = {
     timezone: string;
     avatarUrl: string;
     notifications: NotificationPreferences;
+    taxEnabled?: boolean;
+    taxName?: string;
+    taxRate?: number;
+    taxId?: string;
+    businessAddress?: string;
+    invoicePrefix?: string;
+    invoiceTerms?: string;
+    defaultDeliveryFee?: number;
+    defaultSecurityDeposit?: number;
+    insuranceBasicRate?: number;
+    insurancePremiumRate?: number;
   }) => api.put('/auth/profile', payload),
+  deleteAccount: (confirmation: 'DELETE') =>
+    api.delete('/auth/account', { data: { confirmation } }),
   saveOnboardingStep: async (params: {
     userId: string;
     businessName: string;

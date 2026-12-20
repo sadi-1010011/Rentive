@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>/</loc>
+    <loc>https://rentive-phi.vercel.app/</loc>
     <priority>1.0</priority>
     <changefreq>weekly</changefreq>
   </url>
   <url>
-    <loc>/about</loc>
+    <loc>https://rentive-phi.vercel.app/about</loc>
     <priority>0.8</priority>
     <changefreq>monthly</changefreq>
   </url>
   <url>
-    <loc>/contact</loc>
+    <loc>https://rentive-phi.vercel.app/contact</loc>
     <priority>0.8</priority>
     <changefreq>monthly</changefreq>
   </url>
   <url>
-    <loc>/signup</loc>
+    <loc>https://rentive-phi.vercel.app/signup</loc>
     <priority>0.8</priority>
     <changefreq>monthly</changefreq>
   </url>
   <url>
-    <loc>/login</loc>
+    <loc>https://rentive-phi.vercel.app/login</loc>
     <priority>0.5</priority>
     <changefreq>monthly</changefreq>
   </url>
   <url>
-    <loc>/privacy</loc>
+    <loc>https://rentive-phi.vercel.app/privacy</loc>
     <priority>0.4</priority>
     <changefreq>yearly</changefreq>
   </url>
   <url>
-    <loc>/terms</loc>
+    <loc>https://rentive-phi.vercel.app/terms</loc>
     <priority>0.4</priority>
     <changefreq>yearly</changefreq>
   </url>

@@ -57,6 +57,9 @@ describe('API DTO mappers', () => {
       avatar: '',
       tier: 'Standard',
       dob: undefined,
+      address: '',
+      notes: '',
+      kycStatus: 'Pending',
     });
   });
 

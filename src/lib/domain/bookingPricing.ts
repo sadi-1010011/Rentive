@@ -10,6 +10,10 @@ export interface BookingPricingInput {
   insuranceType: InsuranceType;
   discountType: DiscountType;
   discountValue: number | string;
+  taxEnabled?: boolean;
+  taxRate?: number;
+  deliveryFeeOverride?: number;
+  insuranceRatesOverride?: Record<'Premium' | 'Basic' | 'None', number>;
 }
 
 export interface BookingPricingResult {
@@ -19,6 +23,8 @@ export interface BookingPricingResult {
   deliveryFee: number;
   insuranceFee: number;
   discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
   total: number;
 }
 
@@ -31,20 +37,28 @@ export function calculateDiscountAmount(
     typeof discountValue === 'number' ? discountValue : parseFloat(discountValue) || 0;
   if (!Number.isFinite(numericVal) || numericVal <= 0) return 0;
   if (discountType === 'Percentage') {
-    return (subtotal * numericVal) / 100;
+    return (subtotal * Math.min(100, numericVal)) / 100;
   }
-  return numericVal;
+  return Math.min(subtotal, numericVal);
 }
 
 export function calculateBookingPricing(input: BookingPricingInput): BookingPricingResult {
   const days = getInclusiveRentalDays(input.startDate, input.endDate);
   const dailyRateSum = input.assets.reduce((sum, asset) => sum + asset.rate, 0);
   const subtotal = dailyRateSum * days;
-  const deliveryFee = input.deliveryType === 'Delivery' ? DELIVERY_FEE : 0;
-  const insurancePerDay = INSURANCE_RATES[input.insuranceType] ?? 0;
+  const resolvedDeliveryFee = input.deliveryFeeOverride ?? DELIVERY_FEE;
+  const deliveryFee = input.deliveryType === 'Delivery' ? resolvedDeliveryFee : 0;
+  const ratesMap = input.insuranceRatesOverride ?? INSURANCE_RATES;
+  const insurancePerDay = ratesMap[input.insuranceType] ?? 0;
   const insuranceFee = insurancePerDay * days * input.assets.length;
   const discountAmount = calculateDiscountAmount(subtotal, input.discountType, input.discountValue);
-  const total = Math.max(0, subtotal + deliveryFee + insuranceFee - discountAmount);
+  const preTaxTotal = Math.max(0, subtotal + deliveryFee + insuranceFee - discountAmount);
+
+  const effectiveTaxRate =
+    input.taxEnabled && input.taxRate && input.taxRate > 0 ? Math.min(100, input.taxRate) : 0;
+  const taxAmount =
+    effectiveTaxRate > 0 ? Math.round(((preTaxTotal * effectiveTaxRate) / 100) * 100) / 100 : 0;
+  const total = Math.max(0, Math.round((preTaxTotal + taxAmount) * 100) / 100);
 
   return {
     days,
@@ -53,6 +67,8 @@ export function calculateBookingPricing(input: BookingPricingInput): BookingPric
     deliveryFee,
     insuranceFee,
     discountAmount,
+    taxRate: effectiveTaxRate,
+    taxAmount,
     total,
   };
 }

@@ -17,3 +17,4 @@ export { PageHeader } from './PageHeader';
 export { Tabs } from './Tabs';
 export type { TabOption } from './Tabs';
 export { ThemeSwitcher } from './ThemeSwitcher';
+export { FileUploadButton } from './FileUploadButton';

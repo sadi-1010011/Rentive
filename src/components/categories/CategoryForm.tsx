@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v4';
 import { ArrowRight, Image as ImageIcon } from 'lucide-react';
-import { Button, Input, PageHeader } from '@/components/ui';
+import { Button, FileUploadButton, Input, PageHeader } from '@/components/ui';
 import { DEFAULT_ASSET_IMAGE } from '@/constants';
 import { categorySchema } from '@/types';
 
@@ -31,6 +31,7 @@ export function CategoryForm({
     register,
     handleSubmit,
     reset,
+    setValue,
     watch,
     formState: { errors },
   } = useForm<CategoryFormValues>({
@@ -85,10 +86,15 @@ export function CategoryForm({
           <Input
             label="Cover Image URL (Optional)"
             type="url"
-            placeholder="https://..."
+            placeholder="Upload or paste https://..."
             className="flex-1"
             registration={register('image')}
             error={errors.image}
+          />
+          <FileUploadButton
+            bucket="categories"
+            label="Upload"
+            onUploaded={(url) => setValue('image', url, { shouldDirty: true })}
           />
         </div>
 

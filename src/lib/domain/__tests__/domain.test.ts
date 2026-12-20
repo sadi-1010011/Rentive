@@ -66,8 +66,8 @@ describe('bookingPricing', () => {
     expect(result.total).toBe(2400 + DELIVERY_FEE + INSURANCE_RATES.Premium * 6 - 240);
   });
 
-  it('clamps negative totals to 0 for large rupee discounts', () => {
-    expect(calculateDiscountAmount(500, 'Rupees', 1000)).toBe(1000);
+  it('clamps discounts to subtotal and totals to 0', () => {
+    expect(calculateDiscountAmount(500, 'Rupees', 1000)).toBe(500);
     const result = calculateBookingPricing({
       assets: [makeAsset({ rate: 100 })],
       startDate: '2026-12-18',
@@ -78,6 +78,38 @@ describe('bookingPricing', () => {
       discountValue: 500,
     });
     expect(result.total).toBe(0);
+    expect(result.taxAmount).toBe(0);
+  });
+
+  it('applies configurable tax only when taxEnabled is true', () => {
+    const off = calculateBookingPricing({
+      assets: [makeAsset({ rate: 1000 })],
+      startDate: '2026-12-18',
+      endDate: '2026-12-18',
+      deliveryType: 'Pickup',
+      insuranceType: 'None',
+      discountType: 'Rupees',
+      discountValue: 0,
+      taxEnabled: false,
+      taxRate: 18,
+    });
+    expect(off.taxAmount).toBe(0);
+    expect(off.total).toBe(1000);
+
+    const on = calculateBookingPricing({
+      assets: [makeAsset({ rate: 1000 })],
+      startDate: '2026-12-18',
+      endDate: '2026-12-18',
+      deliveryType: 'Pickup',
+      insuranceType: 'None',
+      discountType: 'Rupees',
+      discountValue: 0,
+      taxEnabled: true,
+      taxRate: 18,
+    });
+    expect(on.taxRate).toBe(18);
+    expect(on.taxAmount).toBe(180);
+    expect(on.total).toBe(1180);
   });
 });
 

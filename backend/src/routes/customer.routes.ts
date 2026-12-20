@@ -1,10 +1,14 @@
 import { Router } from 'express';
 import {
-  getCustomers,
-  getCustomerById,
+  addCustomerDocument,
   createCustomer,
-  updateCustomer,
   deleteCustomer,
+  deleteCustomerDocument,
+  getCustomerById,
+  getCustomerDocuments,
+  getCustomers,
+  updateCustomer,
+  updateCustomerDocumentStatus,
 } from '../controllers/customer.controller';
 
 const router = Router();
@@ -14,5 +18,11 @@ router.get('/:id', getCustomerById);
 router.post('/', createCustomer);
 router.put('/:id', updateCustomer);
 router.delete('/:id', deleteCustomer);
+
+// KYC Documents
+router.get('/:id/documents', getCustomerDocuments);
+router.post('/:id/documents', addCustomerDocument);
+router.patch('/:id/documents/:docId', updateCustomerDocumentStatus);
+router.delete('/:id/documents/:docId', deleteCustomerDocument);
 
 export default router;

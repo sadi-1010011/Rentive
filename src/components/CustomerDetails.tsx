@@ -1,0 +1,611 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CalendarCheck2,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Mail,
+  MessageCircle,
+  Phone,
+  Plus,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Button,
+  Card,
+  CardContent,
+  ConfirmDialog,
+  EmptyState,
+  FileUploadButton,
+  Input,
+  PageHeader,
+  SelectInput,
+  SkeletonCard,
+  StatusBadge,
+  Tabs,
+  Textarea,
+} from '@/components/ui';
+import {
+  CUSTOMER_TIER_STYLES,
+  DEFAULT_AVATAR,
+  KYC_STATUS_STYLES,
+  ROUTES,
+} from '@/constants';
+import {
+  useAddCustomerDocumentMutation,
+  useBookingsQuery,
+  useCustomerDocumentsQuery,
+  useCustomerQuery,
+  useDeleteCustomerDocumentMutation,
+  useDeleteCustomerMutation,
+  useUpdateCustomerDocumentStatusMutation,
+  useUpdateCustomerMutation,
+} from '@/hooks/queries';
+import { toast } from '@/hooks/useToast';
+import { getCurrencySymbol } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
+import type { CustomerTier } from '@/types';
+
+const TIER_OPTIONS = [
+  { value: 'Standard', label: 'Standard' },
+  { value: 'Premium', label: 'Premium' },
+  { value: 'VIP Gold', label: 'VIP Gold' },
+] as const;
+
+const KYC_OPTIONS = [
+  { value: 'Pending', label: 'Pending' },
+  { value: 'Verified', label: 'Verified' },
+  { value: 'Rejected', label: 'Rejected' },
+] as const;
+
+const DOC_TYPE_OPTIONS = [
+  { value: 'Identity Document', label: 'Identity Document' },
+  { value: 'Aadhaar / National ID', label: 'Aadhaar / National ID' },
+  { value: 'Passport', label: 'Passport' },
+  { value: 'Driving License', label: 'Driving License' },
+  { value: 'Address Proof', label: 'Address Proof' },
+  { value: 'Business License', label: 'Business License' },
+] as const;
+
+export default function CustomerDetails() {
+  const { customerId } = useParams<{ customerId: string }>();
+  const navigate = useNavigate();
+  const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
+
+  const { data: customer, isLoading } = useCustomerQuery(customerId);
+  const { data: documents = [], isLoading: isLoadingDocs } = useCustomerDocumentsQuery(customerId);
+  const { data: bookings = [] } = useBookingsQuery();
+
+  const updateCustomerMutation = useUpdateCustomerMutation();
+  const deleteCustomerMutation = useDeleteCustomerMutation();
+  const addDocMutation = useAddCustomerDocumentMutation(customerId || '');
+  const updateDocStatusMutation = useUpdateCustomerDocumentStatusMutation(customerId || '');
+  const deleteDocMutation = useDeleteCustomerDocumentMutation(customerId || '');
+
+  const [activeTab, setActiveTab] = useState('Bookings');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // New document state
+  const [docType, setDocType] = useState('Identity Document');
+  const [docUrl, setDocUrl] = useState('');
+
+  // Editable profile fields
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editTier, setEditTier] = useState<CustomerTier>('Standard');
+  const [editKyc, setEditKyc] = useState('Pending');
+  const [editDob, setEditDob] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editAvatar, setEditAvatar] = useState('');
+
+  useEffect(() => {
+    if (!customer) return;
+    setEditName(customer.name);
+    setEditEmail(customer.email);
+    setEditPhone(customer.phone);
+    setEditTier(customer.tier);
+    setEditKyc(customer.kycStatus || 'Pending');
+    setEditDob(customer.dob || '');
+    setEditAddress(customer.address || '');
+    setEditNotes(customer.notes || '');
+    setEditAvatar(customer.avatar || '');
+  }, [customer]);
+
+  const customerBookings = useMemo(
+    () => bookings.filter((b) => b.customerId === customerId),
+    [bookings, customerId],
+  );
+
+  const lifetimeStats = useMemo(() => {
+    let totalSpend = 0;
+    let activeCount = 0;
+    let pendingBalance = 0;
+    for (const b of customerBookings) {
+      if (b.status !== 'Cancelled' && b.status !== 'Draft') {
+        totalSpend += b.total || 0;
+        pendingBalance += Math.max(0, (b.total || 0) - (b.advancePaid || 0));
+      }
+      if (b.status === 'Active' || b.status === 'Out for Delivery') {
+        activeCount += 1;
+      }
+    }
+    return { totalSpend, activeCount, pendingBalance, totalBookings: customerBookings.length };
+  }, [customerBookings]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customerId || !editName.trim()) return;
+    try {
+      await updateCustomerMutation.mutateAsync({
+        id: customerId,
+        name: editName.trim(),
+        email: editEmail.trim(),
+        phone: editPhone.trim(),
+        tier: editTier,
+        kyc_status: editKyc,
+        dob: editDob || null,
+        address: editAddress.trim() || null,
+        notes: editNotes.trim() || null,
+        avatar_url: editAvatar.trim() || DEFAULT_AVATAR,
+      });
+    } catch {
+      // Handled by mutation
+    }
+  };
+
+  const handleAddDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!docUrl.trim()) {
+      toast.error('Upload a document or paste a URL first.');
+      return;
+    }
+    try {
+      await addDocMutation.mutateAsync({
+        document_type: docType,
+        document_url: docUrl.trim(),
+      });
+      setDocUrl('');
+    } catch {
+      // Handled by mutation
+    }
+  };
+
+  const handleDeleteCustomer = async () => {
+    if (!customerId) return;
+    try {
+      await deleteCustomerMutation.mutateAsync(customerId);
+      navigate(ROUTES.CUSTOMERS);
+    } catch {
+      // Handled by mutation
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="animate-fadeIn space-y-5">
+        <PageHeader title="Customer Profile" backTo={ROUTES.CUSTOMERS} />
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+    );
+  }
+
+  if (!customer) {
+    return (
+      <div className="animate-fadeIn space-y-4 py-12 text-center">
+        <p className="text-ink-muted text-sm">Customer not found.</p>
+        <Button variant="secondary" onClick={() => navigate(ROUTES.CUSTOMERS)}>
+          Back to Customers
+        </Button>
+      </div>
+    );
+  }
+
+  const tierStyle = CUSTOMER_TIER_STYLES[customer.tier] || CUSTOMER_TIER_STYLES.Standard;
+  const kycStyle = KYC_STATUS_STYLES[customer.kycStatus || 'Pending'] || KYC_STATUS_STYLES.Pending;
+  const phoneDigits = customer.phone.replace(/\D/g, '');
+
+  return (
+    <div className="animate-fadeIn space-y-5 pb-20 md:space-y-6">
+      <PageHeader
+        title={customer.name}
+        subtitle={customer.email || customer.phone || 'Customer Profile'}
+        backTo={ROUTES.CUSTOMERS}
+        actions={
+          <div className="flex items-center gap-2">
+            {phoneDigits && (
+              <a
+                href={`https://wa.me/${phoneDigits}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">WhatsApp</span>
+              </a>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Plus className="h-4 w-4" />}
+              onClick={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true`)}
+            >
+              New Booking
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Profile Header Card + KPIs */}
+      <Card>
+        <CardContent className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
+          <div className="flex items-center gap-4">
+            <img
+              src={customer.avatar || DEFAULT_AVATAR}
+              alt={customer.name}
+              className="border-edge h-16 w-16 shrink-0 rounded-full border object-cover"
+            />
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tierStyle.bg} ${tierStyle.text}`}
+                >
+                  {customer.tier}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${kycStyle.bg} ${kycStyle.text}`}
+                >
+                  KYC: {customer.kycStatus || 'Pending'}
+                </span>
+              </div>
+              <div className="text-ink-secondary flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                {customer.phone && (
+                  <a href={`tel:${customer.phone}`} className="inline-flex items-center gap-1 hover:text-ink">
+                    <Phone className="h-3.5 w-3.5" />
+                    {customer.phone}
+                  </a>
+                )}
+                {customer.email && (
+                  <a href={`mailto:${customer.email}`} className="inline-flex items-center gap-1 hover:text-ink">
+                    <Mail className="h-3.5 w-3.5" />
+                    {customer.email}
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 sm:gap-5">
+            <div>
+              <p className="text-ink-muted text-[10px] font-bold uppercase">Spend</p>
+              <p className="text-ink text-base font-bold tabular-nums md:text-lg">
+                {currencySymbol}
+                {Math.round(lifetimeStats.totalSpend).toLocaleString()}
+              </p>
+            </div>
+            <div>
+              <p className="text-ink-muted text-[10px] font-bold uppercase">Pending</p>
+              <p className="text-danger text-base font-bold tabular-nums md:text-lg">
+                {currencySymbol}
+                {Math.round(lifetimeStats.pendingBalance).toLocaleString()}
+              </p>
+            </div>
+            <div>
+              <p className="text-ink-muted text-[10px] font-bold uppercase">Rentals</p>
+              <p className="text-brand dark:text-brand-accent text-base font-bold tabular-nums md:text-lg">
+                {lifetimeStats.totalBookings}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Tabs
+        variant="underline"
+        layoutId="customerDetailsTabs"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { value: 'Bookings', label: `Bookings (${customerBookings.length})` },
+          { value: 'Documents', label: `KYC Docs (${documents.length})` },
+          { value: 'Profile', label: 'Edit Profile' },
+        ]}
+      />
+
+      {/* Tab 1: Bookings History */}
+      {activeTab === 'Bookings' && (
+        <div className="space-y-3">
+          {customerBookings.length === 0 ? (
+            <EmptyState
+              icon={CalendarCheck2}
+              title="No bookings yet"
+              description="Bookings created for this customer will appear here."
+              actionLabel="Create Booking"
+              onAction={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true`)}
+              className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+            />
+          ) : (
+            customerBookings.map((booking) => (
+              <div
+                key={booking.id}
+                onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${booking.id}`)}
+                className="bg-surface border-edge hover:border-brand/40 flex cursor-pointer flex-col gap-3 rounded-2xl border p-4 shadow-xs transition-all sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-ink text-sm font-bold">{booking.assetName}</span>
+                    <StatusBadge status={booking.status} type="booking" />
+                  </div>
+                  <p className="text-ink-muted text-xs">
+                    {booking.startDate} – {booking.endDate} · {booking.deliveryType}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-4 sm:justify-end">
+                  <div className="text-left sm:text-right">
+                    <p className="text-ink text-sm font-bold tabular-nums">
+                      {currencySymbol}
+                      {booking.total.toLocaleString()}
+                    </p>
+                    <p className="text-ink-muted text-[11px] tabular-nums">
+                      Paid: {currencySymbol}
+                      {(booking.advancePaid || 0).toLocaleString()}
+                    </p>
+                  </div>
+                  <ExternalLink className="text-ink-faint h-4 w-4 shrink-0" />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: KYC Documents */}
+      {activeTab === 'Documents' && (
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="p-4 md:p-5">
+              <form onSubmit={handleAddDoc} className="space-y-3">
+                <h3 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
+                  Add KYC Document
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <SelectInput
+                    label="Document Type"
+                    value={docType}
+                    onChange={(e) => setDocType(e.target.value)}
+                    options={DOC_TYPE_OPTIONS}
+                  />
+                  <div className="flex items-end gap-2 sm:col-span-2">
+                    <Input
+                      label="Private Upload or URL"
+                      type="text"
+                      placeholder="Upload file or paste URL..."
+                      className="flex-1"
+                      value={docUrl}
+                      onChange={(e) => setDocUrl(e.target.value)}
+                    />
+                    <FileUploadButton
+                      bucket="customer-documents"
+                      label="Upload"
+                      onUploaded={setDocUrl}
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    loading={addDocMutation.isPending}
+                  >
+                    Save Document
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {isLoadingDocs ? (
+            <SkeletonCard />
+          ) : documents.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title="No documents uploaded"
+              description="Upload an ID proof, passport, or license to verify this customer."
+              className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {documents.map((doc) => {
+                const st = KYC_STATUS_STYLES[doc.verificationStatus] || KYC_STATUS_STYLES.Pending;
+                const openUrl = doc.signedUrl || doc.documentUrl;
+                return (
+                  <div
+                    key={doc.id}
+                    className="bg-surface border-edge flex flex-col justify-between gap-3 rounded-2xl border p-4 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="bg-brand-tint text-brand flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                          {doc.verificationStatus === 'Verified' ? (
+                            <ShieldCheck className="h-5 w-5" />
+                          ) : doc.verificationStatus === 'Rejected' ? (
+                            <ShieldAlert className="text-danger h-5 w-5" />
+                          ) : (
+                            <FileText className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-ink truncate text-sm font-bold">{doc.documentType}</p>
+                          <span
+                            className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${st.bg} ${st.text}`}
+                          >
+                            {doc.verificationStatus}
+                          </span>
+                        </div>
+                      </div>
+
+                      {openUrl && /^https?:\/\//i.test(openUrl) && (
+                        <a
+                          href={openUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="border-edge hover:bg-surface-muted text-ink inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold"
+                        >
+                          View
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="border-edge flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDocStatusMutation.mutate({ docId: doc.id, status: 'Verified' })
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-700 hover:bg-green-100 dark:bg-green-950/60 dark:text-green-300"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Verify
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDocStatusMutation.mutate({ docId: doc.id, status: 'Rejected' })
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-300"
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                          Reject
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteDocMutation.mutate(doc.id)}
+                        className="text-danger cursor-pointer rounded-lg p-1.5 hover:bg-red-50 dark:hover:bg-red-950/40"
+                        aria-label="Delete document"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 3: Edit Profile */}
+      {activeTab === 'Profile' && (
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="p-4 md:p-6">
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Full Name"
+                    required
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                  <SelectInput
+                    label="Customer Tier"
+                    value={editTier}
+                    onChange={(e) => setEditTier(e.target.value as CustomerTier)}
+                    options={TIER_OPTIONS}
+                  />
+                  <Input
+                    label="Email"
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                  />
+                  <Input
+                    label="Phone / WhatsApp"
+                    type="tel"
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                  />
+                  <SelectInput
+                    label="KYC Status"
+                    value={editKyc}
+                    onChange={(e) => setEditKyc(e.target.value)}
+                    options={KYC_OPTIONS}
+                  />
+                  <Input
+                    label="Date of Birth"
+                    type="date"
+                    value={editDob}
+                    onChange={(e) => setEditDob(e.target.value)}
+                  />
+                  <Input
+                    label="Address"
+                    className="sm:col-span-2"
+                    value={editAddress}
+                    onChange={(e) => setEditAddress(e.target.value)}
+                  />
+                </div>
+
+                <div className="flex items-end gap-2.5">
+                  <Input
+                    label="Avatar URL"
+                    type="url"
+                    className="flex-1"
+                    value={editAvatar}
+                    onChange={(e) => setEditAvatar(e.target.value)}
+                  />
+                  <FileUploadButton bucket="avatars" label="Upload" onUploaded={setEditAvatar} />
+                </div>
+
+                <Textarea
+                  label="Notes"
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                />
+
+                <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
+                  <Button
+                    type="button"
+                    variant="danger"
+                    icon={<Trash2 className="h-4 w-4" />}
+                    onClick={() => setShowDeleteConfirm(true)}
+                  >
+                    Delete Customer
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={updateCustomerMutation.isPending}
+                  >
+                    Save Changes
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={handleDeleteCustomer}
+        title="Delete Customer?"
+        message={`This will permanently remove ${customer.name} and their KYC records.`}
+        confirmLabel="Delete"
+        variant="danger"
+      />
+    </div>
+  );
+}
