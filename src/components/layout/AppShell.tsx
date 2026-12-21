@@ -14,6 +14,7 @@ import { WorkspaceMenuModal } from './WorkspaceMenuModal';
 
 interface AppShellProps {
   unreadCount: number;
+  onLogout: () => void;
   children: React.ReactNode;
 }
 
@@ -27,7 +28,7 @@ function triggerHaptic(): void {
   }
 }
 
-export function AppShell({ unreadCount, children }: AppShellProps) {
+export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showMobileQuickAdd, setShowMobileQuickAdd] = useState(false);
   const [isMobileDockCompact, setIsMobileDockCompact] = useState(false);
@@ -79,7 +80,12 @@ export function AppShell({ unreadCount, children }: AppShellProps) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-canvas text-ink flex min-h-screen flex-col font-sans transition-colors duration-200 md:flex-row">
-        <DesktopSidebar user={user} unreadCount={unreadCount} isRouteActive={isRouteActive} />
+        <DesktopSidebar
+          user={user}
+          unreadCount={unreadCount}
+          isRouteActive={isRouteActive}
+          onLogout={onLogout}
+        />
 
         <main className="mx-auto min-h-screen w-full max-w-7xl flex-1 px-4 pb-28 md:px-5 md:py-5 md:pb-6 lg:px-7 lg:py-6 xl:px-8">
           <MobileHeader user={user} unreadCount={unreadCount} />

@@ -211,7 +211,7 @@ export default function App() {
     content = <Onboarding />;
   } else {
     content = (
-      <AppShell unreadCount={unreadCount}>
+      <AppShell unreadCount={unreadCount} onLogout={logout}>
         <Suspense fallback={<RouteProgressBar delayMs={150} />}>
           <Routes location={location}>
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />

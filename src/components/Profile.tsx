@@ -11,6 +11,7 @@ import { User, BellRing, ShieldCheck, KeyRound, LogOut, Palette } from 'lucide-r
 import {
   PageHeader,
   Button,
+  ConfirmDialog,
   FileUploadButton,
   Input,
   SelectInput,
@@ -47,6 +48,7 @@ export default function Profile({ onLogout }: ProfileProps) {
   );
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const {
     register,
@@ -316,7 +318,7 @@ export default function Profile({ onLogout }: ProfileProps) {
           <Button
             type="button"
             variant="ghost"
-            onClick={onLogout}
+            onClick={() => setShowLogoutConfirm(true)}
             icon={<LogOut className="h-4 w-4" />}
             className="text-danger w-full hover:bg-red-50 sm:w-auto dark:hover:bg-red-950/40"
           >
@@ -349,6 +351,19 @@ export default function Profile({ onLogout }: ProfileProps) {
       <BillingSettingsCard />
 
       <AccountSecurityCard onAccountDeleted={onLogout} />
+
+      <ConfirmDialog
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={() => {
+          setShowLogoutConfirm(false);
+          onLogout?.();
+        }}
+        title="Log out?"
+        message="You will need to sign in again to access your workspace."
+        confirmLabel="Log out"
+        variant="danger"
+      />
     </div>
   );
 }
