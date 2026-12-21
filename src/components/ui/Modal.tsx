@@ -47,7 +47,13 @@ export function Modal({
   className,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -60,7 +66,7 @@ export function Modal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -93,10 +99,17 @@ export function Modal({
       }
       previousFocusRef.current?.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !dialogRef.current) return;
+    const bodyFocusable = contentRef.current?.querySelectorAll<HTMLElement>(
+      'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
+    );
+    if (bodyFocusable && bodyFocusable.length > 0) {
+      bodyFocusable[0].focus();
+      return;
+    }
     const focusable = dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
     if (focusable.length > 0) {
       focusable[0].focus();
@@ -163,7 +176,9 @@ export function Modal({
             )}
 
             {/* Content */}
-            <div className="flex-1 overflow-y-auto p-5 md:p-6">{children}</div>
+            <div ref={contentRef} className="flex-1 overflow-y-auto p-5 md:p-6">
+              {children}
+            </div>
 
             {/* Footer */}
             {footer && (

@@ -10,6 +10,9 @@ export const ROUTES = {
   CONTACT: '/contact',
   LOGIN: '/login',
   SIGNUP: '/signup',
+  VERIFY_EMAIL: '/verify-email',
+  AUTH_CALLBACK: '/auth/callback',
+  RESET_PASSWORD: '/reset-password',
   PRIVACY: '/privacy',
   TERMS: '/terms',
   PUBLIC_INVOICE: '/i/:token',
@@ -191,6 +194,11 @@ export const STORAGE_KEYS = {
   USER_PROFILE: 'rentive_user_profile',
   SEEDED: 'rentive_seeded',
 } as const;
+
+// ─── Auth Timing ────────────────────────────────────────────────────────────────
+
+export const AUTH_LINK_EXPIRY_SECONDS = 3600; // Matches Supabase default (1 hour)
+export const AUTH_RESEND_COOLDOWN_SECONDS = 60;
 
 // ─── Pagination ─────────────────────────────────────────────────────────────────
 

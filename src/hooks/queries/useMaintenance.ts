@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { maintenanceApi } from '@/api';
 import { mapApiMaintenanceLog } from '@/api/mappers';
+import { getSafeNextPageParam, getSafePageData, getSafePageMeta } from '@/api/pagination';
 import { toast } from '@/hooks/useToast';
 import type { MaintenanceLog } from '@/types';
 import {
@@ -34,14 +35,18 @@ export function useInfiniteMaintenanceLogsQuery(assetId?: string, limit = MAINTE
         page: pageParam,
         limit,
       }),
-    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    getNextPageParam: (lastPage) => getSafeNextPageParam(lastPage),
     enabled: Boolean(assetId),
     select: (data) => {
       const last = data.pages[data.pages.length - 1];
+      const lastMeta = getSafePageMeta(last);
+      const items = data.pages.flatMap((p) =>
+        getSafePageData<ApiMaintenanceLog>(p).map(mapApiMaintenanceLog),
+      );
       return {
-        items: data.pages.flatMap((p) => p.data.map(mapApiMaintenanceLog)),
-        total: last?.meta.total ?? 0,
-        hasMore: last?.meta.hasMore ?? false,
+        items,
+        total: lastMeta?.total ?? items.length,
+        hasMore: lastMeta?.hasMore ?? false,
       };
     },
   });
@@ -68,26 +73,28 @@ export function useInfiniteMaintenanceQueueQuery(
         status: params.status,
         search: params.search,
       }),
-    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    getNextPageParam: (lastPage) => getSafeNextPageParam(lastPage),
     select: (data) => {
       const last = data.pages[data.pages.length - 1];
+      const lastMeta = getSafePageMeta(last);
+      const items = data.pages.flatMap((p) =>
+        getSafePageData<ApiMaintenanceLog>(p).map((row) => ({
+          ...mapApiMaintenanceLog(row),
+          asset: row.assets
+            ? {
+                id: row.assets.id,
+                name: row.assets.name,
+                sku: row.assets.sku,
+                image: row.assets.image_url || '',
+                status: row.assets.status,
+              }
+            : null,
+        })),
+      );
       return {
-        items: data.pages.flatMap((p) =>
-          p.data.map((row) => ({
-            ...mapApiMaintenanceLog(row),
-            asset: row.assets
-              ? {
-                  id: row.assets.id,
-                  name: row.assets.name,
-                  sku: row.assets.sku,
-                  image: row.assets.image_url || '',
-                  status: row.assets.status,
-                }
-              : null,
-          })),
-        ),
-        total: last?.meta.total ?? 0,
-        hasMore: last?.meta.hasMore ?? false,
+        items,
+        total: lastMeta?.total ?? items.length,
+        hasMore: lastMeta?.hasMore ?? false,
       };
     },
   });

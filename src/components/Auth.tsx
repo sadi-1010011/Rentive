@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v4';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Mail,
   Lock,
@@ -14,9 +14,16 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
+  Clock,
+  RefreshCw,
 } from 'lucide-react';
 import { Button, Input, ThemeSwitcher } from '@/components/ui';
-import { ROUTES } from '@/constants';
+import {
+  AUTH_LINK_EXPIRY_SECONDS,
+  AUTH_RESEND_COOLDOWN_SECONDS,
+  ROUTES,
+} from '@/constants';
+import { formatCountdown, savePendingVerification } from '@/lib/authCallback';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
 import { getErrorMessage } from '@/types/api';
@@ -37,6 +44,7 @@ const authFormSchema = z.object({
 type AuthFormValues = z.infer<typeof authFormSchema>;
 
 export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const resolvedMode = ((): AuthMode => {
     const q = searchParams.get('mode');
@@ -51,8 +59,20 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
   }, [resolvedMode]);
   const [showPassword, setShowPassword] = useState(false);
   const [isResetSent, setIsResetSent] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const [resetExpiry, setResetExpiry] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isResetSent) return;
+    const timer = window.setInterval(() => {
+      setResetCooldown((prev) => Math.max(0, prev - 1));
+      setResetExpiry((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isResetSent]);
 
   const {
     register,
@@ -69,6 +89,8 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
     setMode(nextMode);
     setError(null);
     setIsResetSent(false);
+    setResetCooldown(0);
+    setResetExpiry(0);
     clearErrors();
   };
 
@@ -79,12 +101,35 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}${ROUTES.DASHBOARD}`,
+          redirectTo: `${window.location.origin}${ROUTES.AUTH_CALLBACK}`,
         },
       });
       if (oauthErr) throw oauthErr;
     } catch (err: unknown) {
       setError(getErrorMessage(err, `Failed to sign in with ${provider}`));
+      setLoading(false);
+    }
+  };
+
+  const sendResetEmail = async (email: string) => {
+    const redirectTo = `${window.location.origin}${ROUTES.AUTH_CALLBACK}?next=${encodeURIComponent(ROUTES.RESET_PASSWORD)}`;
+    const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (resetErr) throw resetErr;
+    setResetEmail(email);
+    setIsResetSent(true);
+    setResetCooldown(AUTH_RESEND_COOLDOWN_SECONDS);
+    setResetExpiry(AUTH_LINK_EXPIRY_SECONDS);
+  };
+
+  const handleResendReset = async () => {
+    if (!resetEmail || resetCooldown > 0) return;
+    setError(null);
+    setLoading(true);
+    try {
+      await sendResetEmail(resetEmail);
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to resend reset email'));
+    } finally {
       setLoading(false);
     }
   };
@@ -106,17 +151,17 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
     setLoading(true);
     try {
       if (mode === 'forgotPassword') {
-        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(values.email);
-        if (resetErr) throw resetErr;
-        setIsResetSent(true);
+        await sendResetEmail(values.email.trim());
         return;
       }
 
       if (mode === 'signup') {
+        const cleanedEmail = values.email.trim();
         const { data, error: signUpErr } = await supabase.auth.signUp({
-          email: values.email,
+          email: cleanedEmail,
           password: values.password!,
           options: {
+            emailRedirectTo: `${window.location.origin}${ROUTES.AUTH_CALLBACK}`,
             data: { full_name: values.name?.trim() || '' },
           },
         });
@@ -125,7 +170,11 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
         if (data.session) {
           onLogin();
         } else {
-          setError('Check your email for the confirmation link.');
+          const now = Date.now();
+          savePendingVerification({ email: cleanedEmail, sentAt: now, lastResentAt: now });
+          navigate(`${ROUTES.VERIFY_EMAIL}?email=${encodeURIComponent(cleanedEmail)}`, {
+            replace: true,
+          });
         }
       } else {
         const { data, error: signInErr } = await supabase.auth.signInWithPassword({
@@ -281,6 +330,38 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
             </Button>
           )}
         </form>
+
+        {isResetSent && mode === 'forgotPassword' && (
+          <div className="mt-4 space-y-3">
+            <div
+              className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
+                resetExpiry <= 0
+                  ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
+                  : 'border-edge bg-surface-field text-ink-secondary'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                {resetExpiry <= 0 ? 'Reset link expired' : 'Link expires in'}
+              </span>
+              <span className="font-mono font-bold tabular-nums">
+                {resetExpiry <= 0 ? '00:00' : formatCountdown(resetExpiry)}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              loading={loading}
+              disabled={resetCooldown > 0}
+              icon={<RefreshCw className="h-4 w-4" />}
+              onClick={handleResendReset}
+              className="w-full"
+            >
+              {resetCooldown > 0 ? `Resend link in ${resetCooldown}s` : 'Resend reset link'}
+            </Button>
+          </div>
+        )}
 
         {mode !== 'forgotPassword' && (
           <>

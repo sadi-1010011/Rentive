@@ -283,21 +283,42 @@ export default function Maintenance() {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      ) : queueQuery.isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          title="Could not load maintenance logs"
+          description="We ran into a problem fetching your maintenance queue. Please try again."
+          actionLabel="Retry"
+          onAction={() => void queueQuery.refetch()}
+          className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+        />
       ) : displayedItems.length === 0 ? (
         <EmptyState
           icon={Wrench}
           title={
-            statusFilter === 'Pending' ? 'All caught up!' : 'No maintenance tickets found'
+            statusFilter === 'Pending'
+              ? 'No pending maintenance tickets'
+              : 'No maintenance tickets found'
           }
           description={
             searchQuery
               ? 'No service logs match your current search.'
-              : statusFilter === 'Pending'
-                ? 'Every piece of equipment is clear with zero pending service tickets.'
-                : 'Schedule a service log whenever an asset needs inspection or repair.'
+              : statusFilter === 'Pending' && (summary?.completedCount ?? 0) > 0
+                ? `There are ${summary?.completedCount ?? 0} completed ticket(s) in your history.`
+                : statusFilter === 'Pending'
+                  ? 'Every piece of equipment is clear with zero pending service tickets.'
+                  : 'Schedule a service log whenever an asset needs inspection or repair.'
           }
-          actionLabel="Schedule Service"
-          onAction={handleOpenSchedule}
+          actionLabel={
+            !searchQuery && statusFilter === 'Pending' && (summary?.completedCount ?? 0) > 0
+              ? 'View All Tickets'
+              : 'Schedule Service'
+          }
+          onAction={
+            !searchQuery && statusFilter === 'Pending' && (summary?.completedCount ?? 0) > 0
+              ? () => setStatusFilter('All')
+              : handleOpenSchedule
+          }
           className="bg-surface border-edge-strong rounded-2xl border border-dashed"
         />
       ) : (
@@ -397,7 +418,7 @@ export default function Maintenance() {
           <LoadMoreFooter
             loadedCount={displayedItems.length}
             total={meta.total}
-            hasMore={meta.hasMore}
+            hasMore={Boolean(meta?.hasMore)}
             isLoadingMore={queueQuery.isFetching && page > 1}
             onLoadMore={() => setPage((p) => p + 1)}
             autoLoad

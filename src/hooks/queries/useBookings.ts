@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { bookingsApi } from '@/api';
 import { mapApiBooking } from '@/api/mappers';
+import { getSafeNextPageParam, getSafePageData, getSafePageMeta } from '@/api/pagination';
 import { DEFAULT_PAGE_SIZE } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import type { Booking } from '@/types';
@@ -57,10 +58,19 @@ export function usePaginatedBookingsQuery(params: {
       }),
     placeholderData: keepPreviousData,
     enabled: params.enabled ?? true,
-    select: (res) => ({
-      items: res.data.map(mapApiBooking),
-      meta: res.meta,
-    }),
+    select: (res) => {
+      const items = getSafePageData<ApiBooking>(res).map(mapApiBooking);
+      return {
+        items,
+        meta: getSafePageMeta(res) ?? {
+          page: params.page,
+          limit,
+          total: items.length,
+          totalPages: 1,
+          hasMore: false,
+        },
+      };
+    },
   });
 }
 
@@ -92,14 +102,16 @@ export function useInfiniteBookingsQuery(params: {
         tab: params.tab || undefined,
         customer_id: params.customerId || undefined,
       }),
-    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    getNextPageParam: (lastPage) => getSafeNextPageParam(lastPage),
     enabled: params.enabled ?? true,
     select: (data) => {
       const last = data.pages[data.pages.length - 1];
+      const lastMeta = getSafePageMeta(last);
+      const items = data.pages.flatMap((p) => getSafePageData<ApiBooking>(p).map(mapApiBooking));
       return {
-        items: data.pages.flatMap((p) => p.data.map(mapApiBooking)),
-        total: last?.meta.total ?? 0,
-        hasMore: last?.meta.hasMore ?? false,
+        items,
+        total: lastMeta?.total ?? items.length,
+        hasMore: lastMeta?.hasMore ?? false,
       };
     },
   });

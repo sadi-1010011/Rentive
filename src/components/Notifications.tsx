@@ -51,9 +51,8 @@ export default function Notifications() {
   const [filter, setFilter] = useState<'All' | 'Unread'>('All');
 
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
-  const { data, isLoading, isFetchingNextPage, fetchNextPage } = useInfiniteNotificationsQuery(
-    filter === 'Unread',
-  );
+  const { data, isLoading, isError, refetch, isFetchingNextPage, fetchNextPage } =
+    useInfiniteNotificationsQuery(filter === 'Unread');
   const markAsReadMutation = useMarkNotificationReadMutation();
 
   const notifications = data?.items || [];
@@ -83,6 +82,27 @@ export default function Notifications() {
           <SkeletonRow />
           <SkeletonRow />
         </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="space-y-4 md:space-y-6">
+        <PageHeader
+          title="Notifications"
+          subtitle="Stay updated with your workspace activities"
+          backTo={ROUTES.DASHBOARD}
+          icon={<Bell className="text-brand h-6 w-6" />}
+        />
+        <EmptyState
+          icon={AlertTriangle}
+          title="Could not load notifications"
+          description="We ran into a problem fetching your notifications. Please try again."
+          actionLabel="Retry"
+          onAction={() => void refetch()}
+          className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+        />
       </div>
     );
   }

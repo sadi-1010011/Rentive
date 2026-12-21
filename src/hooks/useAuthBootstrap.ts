@@ -6,6 +6,7 @@ import { useAppStore } from '@/store/useAppStore';
 
 export function useAuthBootstrap() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const { user, setUser } = useAppStore();
   const syncSystemTheme = useThemeStore((s) => s.syncSystemTheme);
 
@@ -46,7 +47,12 @@ export function useAuthBootstrap() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      } else if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false);
+      }
       void hydrate(session);
     });
 
@@ -59,9 +65,12 @@ export function useAuthBootstrap() {
   return {
     user,
     isAuthenticated,
+    isPasswordRecovery,
+    clearPasswordRecovery: () => setIsPasswordRecovery(false),
     setIsAuthenticated,
     logout: async () => {
       await supabase.auth.signOut();
+      setIsPasswordRecovery(false);
       setIsAuthenticated(false);
       setUser(null);
     },

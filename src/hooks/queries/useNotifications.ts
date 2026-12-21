@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { notificationsApi } from '@/api';
 import { mapApiNotification, type NotificationItem } from '@/api/mappers';
+import { getSafeNextPageParam, getSafePageData, getSafePageMeta } from '@/api/pagination';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage, type ApiNotification } from '@/types/api';
 import { queryKeys } from './queryKeys';
@@ -30,12 +31,19 @@ export function useInfiniteNotificationsQuery(unreadOnly: boolean) {
         limit: NOTIFICATIONS_PAGE_SIZE,
         unread_only: unreadOnly ? true : undefined,
       }),
-    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
-    select: (data) => ({
-      items: data.pages.flatMap((p) => p.data.map(mapApiNotification)),
-      total: data.pages[data.pages.length - 1]?.meta.total ?? 0,
-      hasMore: data.pages[data.pages.length - 1]?.meta.hasMore ?? false,
-    }),
+    getNextPageParam: (lastPage) => getSafeNextPageParam(lastPage),
+    select: (data) => {
+      const last = data.pages[data.pages.length - 1];
+      const lastMeta = getSafePageMeta(last);
+      const items = data.pages.flatMap((p) =>
+        getSafePageData<ApiNotification>(p).map(mapApiNotification),
+      );
+      return {
+        items,
+        total: lastMeta?.total ?? items.length,
+        hasMore: lastMeta?.hasMore ?? false,
+      };
+    },
   });
 }
 

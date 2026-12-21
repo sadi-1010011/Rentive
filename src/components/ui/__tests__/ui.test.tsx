@@ -118,4 +118,37 @@ describe('UI Kit primitives', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps focus on the active input inside Modal when parent re-renders with an inline onClose', () => {
+    function FormModal({ valueA, valueB, onChangeA, onChangeB }: {
+      valueA: string;
+      valueB: string;
+      onChangeA: (v: string) => void;
+      onChangeB: (v: string) => void;
+    }) {
+      return (
+        <Modal isOpen={true} onClose={() => {}} title="Add Customer">
+          <Input label="First Field" value={valueA} onChange={(e) => onChangeA(e.target.value)} />
+          <Input label="Second Field" value={valueB} onChange={(e) => onChangeB(e.target.value)} />
+        </Modal>
+      );
+    }
+
+    const { rerender } = render(
+      <FormModal valueA="" valueB="" onChangeA={() => {}} onChangeB={() => {}} />,
+    );
+
+    const first = screen.getByLabelText('First Field');
+    const second = screen.getByLabelText('Second Field');
+
+    // Opening modal focuses the first form field rather than the Close button
+    expect(first).toHaveFocus();
+
+    second.focus();
+    expect(second).toHaveFocus();
+
+    // Simulate typing triggering parent re-render with a fresh inline onClose arrow function
+    rerender(<FormModal valueA="A" valueB="b" onChangeA={() => {}} onChangeB={() => {}} />);
+    expect(second).toHaveFocus();
+  });
 });

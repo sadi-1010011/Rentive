@@ -163,7 +163,10 @@ export const getMaintenanceSummary = asyncHandler(async (req: AuthRequest, res: 
       completedCount += 1;
     } else {
       pendingCount += 1;
-      const d = new Date(row.date);
+      const dateMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(row.date || ''));
+      const d = dateMatch
+        ? new Date(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3]))
+        : new Date(row.date);
       if (!isNaN(d.getTime()) && d < todayStart) {
         overdueCount += 1;
       }

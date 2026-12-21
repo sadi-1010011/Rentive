@@ -332,7 +332,16 @@ export default function CustomerDetails() {
       {/* Tab 1: Bookings History */}
       {activeTab === 'Bookings' && (
         <div className="space-y-3">
-          {customerBookings.length === 0 ? (
+          {customerBookingsQuery.isError ? (
+            <EmptyState
+              icon={CalendarCheck2}
+              title="Could not load bookings"
+              description="We ran into a problem fetching this customer's bookings. Please try again."
+              actionLabel="Retry"
+              onAction={() => void customerBookingsQuery.refetch()}
+              className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+            />
+          ) : customerBookings.length === 0 ? (
             <EmptyState
               icon={CalendarCheck2}
               title="No bookings yet"

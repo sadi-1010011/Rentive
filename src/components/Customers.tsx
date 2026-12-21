@@ -89,10 +89,11 @@ export default function Customers() {
 
   const customers = isMobile ? mobileQuery.data?.items || [] : desktopQuery.data?.items || [];
   const isLoading = isMobile ? mobileQuery.isLoading : desktopQuery.isLoading;
+  const activeQuery = isMobile ? mobileQuery : desktopQuery;
   const totalFiltered = isMobile
     ? mobileQuery.data?.total ?? 0
-    : desktopQuery.data?.meta.total ?? 0;
-  const totalPages = desktopQuery.data?.meta.totalPages ?? 1;
+    : desktopQuery.data?.meta?.total ?? 0;
+  const totalPages = desktopQuery.data?.meta?.totalPages ?? 1;
   const summary = (isMobile ? mobileQuery.data?.summary : desktopQuery.data?.summary) || {
     total: 0,
     vipCount: 0,
@@ -248,6 +249,15 @@ export default function Customers() {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      ) : activeQuery.isError ? (
+        <EmptyState
+          icon={Users}
+          title="Could not load customers"
+          description="We ran into a problem fetching your customer list. Please try again."
+          actionLabel="Retry"
+          onAction={() => void activeQuery.refetch()}
+          className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+        />
       ) : summary.total === 0 ? (
         <EmptyState
           icon={Users}

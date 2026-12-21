@@ -259,22 +259,39 @@ export default function AssetDetails() {
 
               {activeTab === 'Maintenance' && (
                 <div className="space-y-4">
-                  <AssetMaintenanceTab
-                    maintenanceLogs={maintenanceLogs}
-                    nextServiceDate={nextServiceDate}
-                    currencySymbol={currencySymbol}
-                    isCompleting={completeMaintenanceMutation.isPending}
-                    onOpenScheduleModal={() => setShowScheduleModal(true)}
-                    onCompleteLog={(logId) => completeMaintenanceMutation.mutate(logId)}
-                  />
-                  <LoadMoreFooter
-                    loadedCount={maintenanceLogs.length}
-                    total={maintenanceQuery.data?.total ?? 0}
-                    hasMore={Boolean(maintenanceQuery.data?.hasMore)}
-                    isLoadingMore={maintenanceQuery.isFetchingNextPage}
-                    onLoadMore={() => maintenanceQuery.fetchNextPage()}
-                    label="logs"
-                  />
+                  {maintenanceQuery.isError ? (
+                    <div className="bg-surface border-edge-strong space-y-3 rounded-2xl border border-dashed p-6 text-center">
+                      <p className="text-ink text-sm font-semibold">
+                        Could not load maintenance logs
+                      </p>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void maintenanceQuery.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <AssetMaintenanceTab
+                        maintenanceLogs={maintenanceLogs}
+                        nextServiceDate={nextServiceDate}
+                        currencySymbol={currencySymbol}
+                        isCompleting={completeMaintenanceMutation.isPending}
+                        onOpenScheduleModal={() => setShowScheduleModal(true)}
+                        onCompleteLog={(logId) => completeMaintenanceMutation.mutate(logId)}
+                      />
+                      <LoadMoreFooter
+                        loadedCount={maintenanceLogs.length}
+                        total={maintenanceQuery.data?.total ?? 0}
+                        hasMore={Boolean(maintenanceQuery.data?.hasMore)}
+                        isLoadingMore={maintenanceQuery.isFetchingNextPage}
+                        onLoadMore={() => maintenanceQuery.fetchNextPage()}
+                        label="logs"
+                      />
+                    </>
+                  )}
                 </div>
               )}
 

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { customersApi } from '@/api';
 import { mapApiCustomer, mapApiCustomerDocument } from '@/api/mappers';
+import { getSafeNextPageParam, getSafePageData, getSafePageMeta } from '@/api/pagination';
 import { DEFAULT_PAGE_SIZE } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import type { Customer, CustomerDocument } from '@/types';
@@ -51,9 +52,19 @@ export function usePaginatedCustomersQuery(params: {
     placeholderData: keepPreviousData,
     enabled: params.enabled ?? true,
     select: (res) => ({
-      items: res.data.map(mapApiCustomer),
-      meta: res.meta,
-      summary: res.summary,
+      items: getSafePageData<ApiCustomer>(res).map(mapApiCustomer),
+      meta: getSafePageMeta(res) ?? {
+        page: params.page,
+        limit,
+        total: getSafePageData<ApiCustomer>(res).length,
+        totalPages: 1,
+        hasMore: false,
+      },
+      summary: res?.summary ?? {
+        total: getSafePageMeta(res)?.total ?? getSafePageData<ApiCustomer>(res).length,
+        vipCount: 0,
+        verifiedCount: 0,
+      },
     }),
   });
 }
@@ -79,15 +90,21 @@ export function useInfiniteCustomersQuery(params: {
         search: params.search || undefined,
         tier: params.tier && params.tier !== 'All' ? params.tier : undefined,
       }),
-    getNextPageParam: (lastPage) => (lastPage.meta.hasMore ? lastPage.meta.page + 1 : undefined),
+    getNextPageParam: (lastPage) => getSafeNextPageParam(lastPage),
     enabled: params.enabled ?? true,
     select: (data) => {
       const last = data.pages[data.pages.length - 1];
+      const lastMeta = getSafePageMeta(last);
+      const items = data.pages.flatMap((p) => getSafePageData<ApiCustomer>(p).map(mapApiCustomer));
       return {
-        items: data.pages.flatMap((p) => p.data.map(mapApiCustomer)),
-        total: last?.meta.total ?? 0,
-        hasMore: last?.meta.hasMore ?? false,
-        summary: last?.summary ?? { total: 0, vipCount: 0, verifiedCount: 0 },
+        items,
+        total: lastMeta?.total ?? items.length,
+        hasMore: lastMeta?.hasMore ?? false,
+        summary: last?.summary ?? {
+          total: lastMeta?.total ?? items.length,
+          vipCount: 0,
+          verifiedCount: 0,
+        },
       };
     },
   });

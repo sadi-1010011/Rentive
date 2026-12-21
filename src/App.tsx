@@ -8,6 +8,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ROUTES, STORAGE_KEYS } from '@/constants';
 import { useAuthBootstrap } from '@/hooks/useAuthBootstrap';
 import { useUnreadNotificationCountQuery } from '@/hooks/queries';
+import { hasAuthCallbackParams } from '@/lib/authCallback';
 import { prefetchCoreRoutesOnIdle, workspaceRouteLoaders } from '@/lib/routePrefetch';
 import { AppShell } from '@/components/layout';
 import { BrandLoader, PwaStatusBanner, RouteProgressBar } from '@/components/shared';
@@ -23,6 +24,9 @@ const PublicInvoicePage = lazy(() => import('./components/pages/PublicInvoicePag
 const NotFoundPage = lazy(() => import('./components/pages/NotFoundPage'));
 const PrivacyPolicy = lazy(() => import('./components/legal/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./components/legal/TermsOfService'));
+const VerifyEmailPage = lazy(() => import('./components/auth/VerifyEmailPage'));
+const AuthCallbackPage = lazy(() => import('./components/auth/AuthCallbackPage'));
+const ResetPasswordPage = lazy(() => import('./components/auth/ResetPasswordPage'));
 const Dashboard = lazy(workspaceRouteLoaders[ROUTES.DASHBOARD]);
 const Inventory = lazy(workspaceRouteLoaders[ROUTES.INVENTORY]);
 const AssetDetails = lazy(workspaceRouteLoaders[ROUTES.INVENTORY_ASSET_DETAIL]);
@@ -79,7 +83,14 @@ export default function App() {
   const location = useLocation();
   const isProtectedRoute = isKnownProtectedPath(location.pathname);
 
-  const { user, isAuthenticated, setIsAuthenticated, logout } = useAuthBootstrap();
+  const {
+    user,
+    isAuthenticated,
+    isPasswordRecovery,
+    clearPasswordRecovery,
+    setIsAuthenticated,
+    logout,
+  } = useAuthBootstrap();
   const isWorkspaceReady = Boolean(isAuthenticated && user?.hasCompletedOnboarding);
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery(isWorkspaceReady);
 
@@ -90,8 +101,44 @@ export default function App() {
 
   let content: ReactNode;
 
-  // Instant public routes (Landing, About, Contact, Legal, Public Invoice) — zero splash delay and zero auth redirect
-  if (location.pathname === ROUTES.LANDING) {
+  // Forward Supabase email/OAuth callbacks that land on `/` directly to `/auth/callback`
+  if (
+    location.pathname === ROUTES.LANDING &&
+    hasAuthCallbackParams(location.search, location.hash)
+  ) {
+    content = (
+      <Navigate
+        to={`${ROUTES.AUTH_CALLBACK}${location.search}${location.hash}`}
+        replace
+      />
+    );
+  } else if (isPasswordRecovery && location.pathname !== ROUTES.RESET_PASSWORD) {
+    content = <Navigate to={ROUTES.RESET_PASSWORD} replace />;
+  } else if (location.pathname === ROUTES.AUTH_CALLBACK) {
+    content = (
+      <Suspense fallback={<RouteFallback label="Verifying link" />}>
+        <AuthCallbackPage />
+      </Suspense>
+    );
+  } else if (location.pathname === ROUTES.VERIFY_EMAIL) {
+    content = (
+      <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+        <VerifyEmailPage />
+      </Suspense>
+    );
+  } else if (location.pathname === ROUTES.RESET_PASSWORD) {
+    content =
+      isAuthenticated === null && !isPasswordRecovery ? (
+        <RouteFallback label="Checking reset session" />
+      ) : (
+        <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+          <ResetPasswordPage
+            hasSession={Boolean(isAuthenticated || isPasswordRecovery)}
+            onPasswordReset={clearPasswordRecovery}
+          />
+        </Suspense>
+      );
+  } else if (location.pathname === ROUTES.LANDING) {
     content = <LandingPage isAuthenticated={isAuthenticated === true} />;
   } else if (location.pathname === ROUTES.ABOUT) {
     content = (

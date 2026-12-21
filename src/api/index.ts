@@ -1,4 +1,8 @@
 import api from '@/lib/api';
+import {
+  normalizePaginatedCustomersResponse,
+  normalizePaginatedResponse,
+} from '@/api/pagination';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_USER_NOTIFICATION_PREFS } from '@/constants';
 import type { Session } from '@supabase/supabase-js';
@@ -41,8 +45,22 @@ export const assetsApi = {
     category_id?: string;
     status?: string;
   }) => {
-    const { data } = await api.get<PaginatedResponse<ApiAsset>>('/assets', { params });
-    return data;
+    const { data } = await api.get<PaginatedResponse<ApiAsset> | ApiAsset[]>('/assets', { params });
+    const search = params.search?.trim().toLowerCase() || '';
+    return normalizePaginatedResponse<ApiAsset>(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => {
+        if (params.category_id && item.category_id !== params.category_id) return false;
+        if (params.status && params.status !== 'All' && item.status !== params.status) return false;
+        if (search) {
+          return (
+            item.name?.toLowerCase().includes(search) || item.sku?.toLowerCase().includes(search)
+          );
+        }
+        return true;
+      },
+    });
   },
   getById: async (id: string) => {
     const { data } = await api.get<ApiAsset>(`/assets/${id}`);
@@ -59,8 +77,15 @@ export const categoriesApi = {
     return data || [];
   },
   listPaginated: async (params: { page: number; limit: number; search?: string }) => {
-    const { data } = await api.get<PaginatedResponse<ApiCategory>>('/categories', { params });
-    return data;
+    const { data } = await api.get<PaginatedResponse<ApiCategory> | ApiCategory[]>('/categories', {
+      params,
+    });
+    const search = params.search?.trim().toLowerCase() || '';
+    return normalizePaginatedResponse<ApiCategory>(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => (!search ? true : item.name?.toLowerCase().includes(search)),
+    });
   },
   create: (payload: CreateCategoryPayload) =>
     api.post<ApiCategory>('/categories', { name: payload.title, image_url: payload.image }),
@@ -82,8 +107,26 @@ export const bookingsApi = {
     status?: string;
     customer_id?: string;
   }) => {
-    const { data } = await api.get<PaginatedResponse<ApiBooking>>('/bookings', { params });
-    return data;
+    const { data } = await api.get<PaginatedResponse<ApiBooking> | ApiBooking[]>('/bookings', {
+      params,
+    });
+    const search = params.search?.trim().toLowerCase() || '';
+    return normalizePaginatedResponse<ApiBooking>(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => {
+        if (params.customer_id && item.customer_id !== params.customer_id) return false;
+        if (params.status && params.status !== 'All' && item.status !== params.status) return false;
+        if (search) {
+          return (
+            Boolean(item.notes?.toLowerCase().includes(search)) ||
+            Boolean(item.customers?.name?.toLowerCase().includes(search)) ||
+            Boolean(item.customers?.email?.toLowerCase().includes(search))
+          );
+        }
+        return true;
+      },
+    });
   },
   create: (payload: CreateBookingPayload) => api.post<ApiBooking>('/bookings', payload),
   update: ({ id, updates }: { id: string; updates: UpdateBookingPayload }) =>
@@ -243,8 +286,28 @@ export const customersApi = {
     tier?: string;
     kyc_status?: string;
   }) => {
-    const { data } = await api.get<PaginatedCustomersResponse>('/customers', { params });
-    return data;
+    const { data } = await api.get<PaginatedCustomersResponse | ApiCustomer[]>('/customers', {
+      params,
+    });
+    const search = params.search?.trim().toLowerCase() || '';
+    return normalizePaginatedCustomersResponse(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => {
+        if (params.tier && params.tier !== 'All' && item.tier !== params.tier) return false;
+        if (params.kyc_status && params.kyc_status !== 'All' && item.kyc_status !== params.kyc_status) {
+          return false;
+        }
+        if (search) {
+          return (
+            Boolean(item.name?.toLowerCase().includes(search)) ||
+            Boolean(item.email?.toLowerCase().includes(search)) ||
+            Boolean(item.phone?.toLowerCase().includes(search))
+          );
+        }
+        return true;
+      },
+    });
   },
   getById: async (id: string) => {
     const { data } = await api.get<ApiCustomer>(`/customers/${id}`);
@@ -283,10 +346,19 @@ export const maintenanceApi = {
     limit: number;
     status?: string;
   }) => {
-    const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog>>('/maintenance', {
-      params,
+    const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog> | ApiMaintenanceLog[]>(
+      '/maintenance',
+      { params },
+    );
+    return normalizePaginatedResponse<ApiMaintenanceLog>(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => {
+        if (item.asset_id !== params.asset_id) return false;
+        if (params.status && params.status !== 'All' && item.status !== params.status) return false;
+        return true;
+      },
     });
-    return data;
   },
   listAllPaginated: async (params: {
     page: number;
@@ -294,10 +366,27 @@ export const maintenanceApi = {
     status?: string;
     search?: string;
   }) => {
-    const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog>>('/maintenance', {
-      params,
+    const { data } = await api.get<PaginatedResponse<ApiMaintenanceLog> | ApiMaintenanceLog[]>(
+      '/maintenance',
+      { params },
+    );
+    const search = params.search?.trim().toLowerCase() || '';
+    return normalizePaginatedResponse<ApiMaintenanceLog>(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => {
+        if (params.status && params.status !== 'All' && item.status !== params.status) return false;
+        if (search) {
+          return (
+            Boolean(item.description?.toLowerCase().includes(search)) ||
+            Boolean(item.technician?.toLowerCase().includes(search)) ||
+            Boolean(item.assets?.name?.toLowerCase().includes(search)) ||
+            Boolean(item.assets?.sku?.toLowerCase().includes(search))
+          );
+        }
+        return true;
+      },
     });
-    return data;
   },
   summary: async () => {
     const { data } = await api.get<MaintenanceSummaryDto>('/maintenance/summary');
@@ -315,10 +404,15 @@ export const notificationsApi = {
     return data || [];
   },
   listPaginated: async (params: { page: number; limit: number; unread_only?: boolean }) => {
-    const { data } = await api.get<PaginatedResponse<ApiNotification>>('/notifications', {
-      params,
+    const { data } = await api.get<PaginatedResponse<ApiNotification> | ApiNotification[]>(
+      '/notifications',
+      { params },
+    );
+    return normalizePaginatedResponse<ApiNotification>(data, {
+      page: params.page,
+      limit: params.limit,
+      filterLegacy: (item) => (!params.unread_only ? true : !item.is_read),
     });
-    return data;
   },
   unreadCount: async () => {
     const { data } = await api.get<{ count: number }>('/notifications/unread-count');
