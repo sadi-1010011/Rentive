@@ -46,7 +46,7 @@ export function UtilizationCard({
             />
           </div>
           <p className="mt-1 text-right text-[10px] font-semibold text-[#1a43e5]/80 dark:text-[#9cb8ff]">
-            {rentedCount}/{totalAssetsCount} rented
+            {rentedCount}/{totalAssetsCount} booked
           </p>
         </div>
       </div>

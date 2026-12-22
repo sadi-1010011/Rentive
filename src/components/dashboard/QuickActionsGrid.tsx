@@ -15,7 +15,10 @@ export function QuickActionsGrid({ onOpenQRScanner }: QuickActionsGridProps) {
       id: 'add-booking',
       label: 'Add Booking',
       icon: Plus,
-      onClick: () => navigate(`${ROUTES.BOOKINGS}?openWizard=true`),
+      onClick: () =>
+        navigate(`${ROUTES.BOOKINGS}?openWizard=true`, {
+          state: { openWizardRequest: Date.now() },
+        }),
     },
     {
       id: 'scan-qr',
@@ -27,7 +30,10 @@ export function QuickActionsGrid({ onOpenQRScanner }: QuickActionsGridProps) {
       id: 'register-client',
       label: 'Register Client',
       icon: UserPlus,
-      onClick: () => navigate(`${ROUTES.BOOKINGS}?openCustomerForm=true`),
+      onClick: () =>
+        navigate(`${ROUTES.BOOKINGS}?openCustomerForm=true`, {
+          state: { openCustomerFormRequest: Date.now() },
+        }),
     },
     {
       id: 'check-availability',

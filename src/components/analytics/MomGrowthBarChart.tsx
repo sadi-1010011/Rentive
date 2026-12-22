@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { TrendingUp } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 import type { AnalyticsMomRevenueItem } from '@/types/api';
 
 interface MomGrowthBarChartProps {
@@ -49,8 +50,7 @@ export function MomGrowthBarChart({
               className="group relative flex h-full flex-1 cursor-default flex-col items-center justify-end"
             >
               <div className="pointer-events-none absolute top-0 z-10 mb-2 rounded bg-[#111111] px-2 py-1 text-[10px] font-bold whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-300 group-hover:opacity-100">
-                {currencySymbol}
-                {item.label}
+                {formatCurrency(item.revenue, currencySymbol)}
               </div>
 
               <div className="dark:bg-surface-muted border-edge group-hover:bg-surface-muted dark:group-hover:bg-surface-subtle relative flex h-[85%] w-full max-w-12 items-end justify-center overflow-hidden rounded-t-xl border-b-2 bg-[#f9f8f6] transition-colors">

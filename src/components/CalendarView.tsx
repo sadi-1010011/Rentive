@@ -19,7 +19,7 @@ import {
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
 import { buildCalendarAgendaItems, type AgendaItem } from '@/lib/domain';
-import { getCurrencySymbol, parseLocalDate, toLocalDateKey } from '@/lib/utils';
+import { formatDate, getCurrencySymbol, parseLocalDate, toLocalDateKey } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
 import type { ReturnBookingPayload } from '@/types/api';
@@ -246,12 +246,7 @@ export default function CalendarView() {
           <div className="mb-4 flex items-center justify-between gap-2">
             <h3 className="text-ink flex items-center gap-2 text-sm font-bold">
               <CalendarIcon className="text-brand h-4 w-4" />
-              Agenda for{' '}
-              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('default', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}
+              Agenda for {formatDate(selectedDate)}
             </h3>
             <button
               type="button"

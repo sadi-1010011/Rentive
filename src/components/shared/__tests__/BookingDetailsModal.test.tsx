@@ -197,10 +197,10 @@ describe('BookingDetailsModal GST summary & live ledger updates', () => {
     const summaryBox = summaryHeading.parentElement!;
 
     expect(within(summaryBox).getByText('Rental Subtotal')).toBeInTheDocument();
-    expect(within(summaryBox).getByText('₹2500.00')).toBeInTheDocument();
+    expect(within(summaryBox).getByText('₹2,500')).toBeInTheDocument();
     expect(within(summaryBox).getByText('GST (18%)')).toBeInTheDocument();
-    expect(within(summaryBox).getByText('₹450.00')).toBeInTheDocument();
-    expect(within(within(summaryBox).getByText('Total Charged').parentElement!).getByText('₹2950.00')).toBeInTheDocument();
+    expect(within(summaryBox).getByText('₹450')).toBeInTheDocument();
+    expect(within(within(summaryBox).getByText('Total Charged').parentElement!).getByText('₹2,950')).toBeInTheDocument();
 
     const submitEntry = async (kind: string, amount: string) => {
       fireEvent.click(screen.getByRole('button', { name: /Add Entry/i }));
@@ -212,29 +212,29 @@ describe('BookingDetailsModal GST summary & live ledger updates', () => {
     await submitEntry('balance', '1000');
     await waitFor(() => {
       expect(
-        within(within(summaryBox).getByText('Total Collected').parentElement!).getByText('₹1000.00'),
+        within(within(summaryBox).getByText('Total Collected').parentElement!).getByText('₹1,000'),
       ).toBeInTheDocument();
     });
 
     await submitEntry('late_fee', '500');
     await waitFor(() => {
       expect(
-        within(within(summaryBox).getByText('Late Fees').parentElement!).getByText('+₹500.00'),
+        within(within(summaryBox).getByText('Late Fees').parentElement!).getByText('+₹500'),
       ).toBeInTheDocument();
     });
 
     await submitEntry('damage_fee', '750');
     await waitFor(() => {
       expect(
-        within(within(summaryBox).getByText('Damage Fees').parentElement!).getByText('+₹750.00'),
+        within(within(summaryBox).getByText('Damage Fees').parentElement!).getByText('+₹750'),
       ).toBeInTheDocument();
     });
 
     // Final exact totals: 2500 + 450 + 500 + 750 = 4200, collected 1000, due 3200, refundable 5000
-    expect(within(within(summaryBox).getByText('Total Charged').parentElement!).getByText('₹4200.00')).toBeInTheDocument();
-    expect(within(within(summaryBox).getByText('Total Collected').parentElement!).getByText('₹1000.00')).toBeInTheDocument();
-    expect(within(within(summaryBox).getByText('Balance Due').parentElement!).getByText('₹3200.00')).toBeInTheDocument();
-    expect(within(within(summaryBox).getByText('Deposit Refundable').parentElement!).getByText('₹5000.00')).toBeInTheDocument();
+    expect(within(within(summaryBox).getByText('Total Charged').parentElement!).getByText('₹4,200')).toBeInTheDocument();
+    expect(within(within(summaryBox).getByText('Total Collected').parentElement!).getByText('₹1,000')).toBeInTheDocument();
+    expect(within(within(summaryBox).getByText('Balance Due').parentElement!).getByText('₹3,200')).toBeInTheDocument();
+    expect(within(within(summaryBox).getByText('Deposit Refundable').parentElement!).getByText('₹5,000')).toBeInTheDocument();
 
     // Dashboard metrics and booking caches were invalidated with refetchType: 'all'
     expect(invalidateSpy).toHaveBeenCalledWith(

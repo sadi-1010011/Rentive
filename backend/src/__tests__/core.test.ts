@@ -12,7 +12,11 @@ import {
   verifyRazorpayWebhookSignature,
 } from '../services/razorpay.service';
 import { escapeEmailHtml } from '../services/email.service';
-import { sumCollectedRevenueInWindow } from '../services/analytics.service';
+import {
+  computeTopYieldingAssets,
+  sumCollectedRevenueInWindow,
+} from '../services/analytics.service';
+import { formatCurrency, formatDate } from '../utils/format';
 import {
   evaluateBookingAssetsForTransition,
   isRevenueCollectionKind,
@@ -498,5 +502,69 @@ describe('late fee calculation (backend parity)', () => {
     assert.equal(late.isLate, true);
     assert.equal(late.billableOverdueHours, 2);
     assert.equal(late.calculatedFee, 208);
+  });
+});
+
+describe('format utils & top yielding assets', () => {
+  it('formats currency with Indian grouping and dates as "5 Jan 2027"', () => {
+    assert.equal(formatCurrency(1950), '₹1,950');
+    assert.equal(formatCurrency(1999999), '₹19,99,999');
+    assert.equal(formatCurrency(-45.5), '-₹45.5');
+    assert.equal(formatCurrency(2500.0), '₹2,500');
+    assert.equal(formatDate('2027-01-05'), '5 Jan 2027');
+    assert.equal(formatDate(new Date(2026, 8, 9)), '9 Sep 2026');
+  });
+
+  it('derives Top Yielding Assets strictly from collections with rate-weighted proration', () => {
+    const assets = [
+      {
+        id: 'a1',
+        name: 'Sony FX3',
+        sku: 'CAM-01',
+        image_url: null,
+        status: 'Rented',
+        daily_rate: 3000,
+        replacement_value: 350000,
+      },
+      {
+        id: 'a2',
+        name: 'RS4 Gimbal',
+        sku: 'GMB-01',
+        image_url: null,
+        status: 'Available',
+        daily_rate: 1000,
+        replacement_value: 50000,
+      },
+    ];
+    const bookingAssets = [
+      { booking_id: 'b1', asset_id: 'a1' },
+      { booking_id: 'b1', asset_id: 'a2' },
+    ];
+    const payments = [
+      { booking_id: 'b1', amount: 2000, kind: 'advance', direction: 1 },
+      { booking_id: 'b1', amount: 2000, kind: 'deposit_applied', direction: 1 },
+      { booking_id: 'b1', amount: 1000, kind: 'balance', direction: 1 },
+      { booking_id: 'b1', amount: 1000, kind: 'balance', direction: -1 }, // reversal reduces yield
+      // Excluded non-revenue rows
+      { booking_id: 'b1', amount: 5000, kind: 'deposit_hold', direction: 1 },
+      { booking_id: 'b1', amount: 9000, kind: 'rent_charge', direction: 1 },
+      { booking_id: 'b1', amount: 1000, kind: 'late_fee', direction: 1 },
+    ];
+
+    // Total net collected = 2000 + 2000 + 1000 - 1000 = 4000
+    // Prorated 3000:1000 => Sony FX3 = ₹3,000, RS4 Gimbal = ₹1,000
+    const top = computeTopYieldingAssets({
+      assets,
+      payments,
+      bookingAssets,
+      currencySymbol: '₹',
+    });
+
+    assert.equal(top[0].name, 'Sony FX3');
+    assert.equal(top[0].earnings, '₹3,000');
+    assert.equal(top[0].insurance, 'Verified (₹3,50,000)');
+    assert.equal(top[1].name, 'RS4 Gimbal');
+    assert.equal(top[1].earnings, '₹1,000');
+    assert.equal(top[1].insurance, 'Verified (₹50,000)');
   });
 });

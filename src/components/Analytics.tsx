@@ -124,7 +124,7 @@ export default function Analytics() {
         />
       </div>
 
-      <TopYieldLeaderboard topYieldingAssetsData={topYieldingAssetsData} />
+      <TopYieldLeaderboard topYieldingAssetsData={topYieldingAssetsData} timeframe={timeframe} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { BillingSettings, Booking, PaymentLedgerSummary } from '@/types';
 import { getBookingLedger } from '@/api/mappers';
 import { DELIVERY_FEE, INSURANCE_RATES, SUPPORT_CONTACT } from '@/constants';
-import { getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
+import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -20,7 +20,8 @@ export async function downloadInvoice(
   ledgerOverride?: PaymentLedgerSummary,
 ): Promise<void> {
   const ledger = ledgerOverride ?? booking.ledger ?? getBookingLedger(booking);
-  const sym = escapeHtml(getCurrencySymbol(currency));
+  const rawSym = getCurrencySymbol(currency);
+  const fmt = (value: number) => escapeHtml(formatCurrency(value, rawSym));
   const days = getInclusiveRentalDays(
     booking.rawStartDate || booking.startDate,
     booking.rawEndDate || booking.endDate,
@@ -78,7 +79,7 @@ export async function downloadInvoice(
         <div class="meta">
           <h1 class="invoice-title">INVOICE</h1>
           <p style="margin-top: 12px; font-weight: 700; color: #1a1c1a; font-size: 16px;">${escapeHtml(displayInvoiceId)}</p>
-          <p>Generated: ${escapeHtml(new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))}</p>
+          <p>Generated: ${escapeHtml(formatDate(new Date()))}</p>
         </div>
       </div>
 
@@ -117,7 +118,7 @@ export async function downloadInvoice(
                 <tr>
                   <td class="info-value">${escapeHtml(a.name)}<br><span style="font-size: 11px; color: #7f7663; font-weight: 400; font-family: monospace;">${escapeHtml(a.id || '')}</span></td>
                   <td style="font-weight: 600;">1</td>
-                  <td class="amount">${sym}${(a.rate ?? 0).toFixed(2)} / day</td>
+                  <td class="amount">${fmt(a.rate ?? 0)} / day</td>
                 </tr>
               `,
                     )
@@ -141,7 +142,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row">
               <span>Rental Subtotal</span>
-              <span>${sym}${booking.subtotal.toFixed(2)}</span>
+              <span>${fmt(booking.subtotal)}</span>
             </div>
           `
               : ''
@@ -151,7 +152,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row">
               <span>Delivery Fee</span>
-              <span>${sym}${resolvedDeliveryFee.toFixed(2)}</span>
+              <span>${fmt(resolvedDeliveryFee)}</span>
             </div>
           `
               : ''
@@ -161,7 +162,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row">
               <span>Protection (${escapeHtml(booking.insuranceType)})</span>
-              <span>${sym}${insuranceCost.toFixed(2)}</span>
+              <span>${fmt(insuranceCost)}</span>
             </div>
           `
               : ''
@@ -171,7 +172,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row" style="color: #006837;">
               <span style="font-weight: 600;">Discount Applied</span>
-              <span style="color: #006837;">-${sym}${(booking.discount || 0).toFixed(2)}</span>
+              <span style="color: #006837;">-${fmt(booking.discount || 0)}</span>
             </div>
           `
               : ''
@@ -182,7 +183,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row">
               <span>${escapeHtml(taxLabel)}</span>
-              <span>${sym}${taxAmount.toFixed(2)}</span>
+              <span>${fmt(taxAmount)}</span>
             </div>
           `
               : ''
@@ -193,7 +194,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row" style="color: #93000a;">
               <span>Late Fees</span>
-              <span style="color: #93000a;">+${sym}${ledger.lateFees.toFixed(2)}</span>
+              <span style="color: #93000a;">+${fmt(ledger.lateFees)}</span>
             </div>
           `
               : ''
@@ -203,7 +204,7 @@ export async function downloadInvoice(
               ? `
             <div class="total-row" style="color: #93000a;">
               <span>Damage Fees</span>
-              <span style="color: #93000a;">+${sym}${ledger.damageFees.toFixed(2)}</span>
+              <span style="color: #93000a;">+${fmt(ledger.damageFees)}</span>
             </div>
           `
               : ''
@@ -211,7 +212,7 @@ export async function downloadInvoice(
 
           <div class="total-row grand-total">
             <span>Total Charges</span>
-            <span>${sym}${ledger.totalCharged.toFixed(2)}</span>
+            <span>${fmt(ledger.totalCharged)}</span>
           </div>
 
           <div style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed #d0c5af;">
@@ -220,7 +221,7 @@ export async function downloadInvoice(
                 ? `
               <div class="total-row">
                 <span>Payments Collected</span>
-                <span style="color: #006837;">-${sym}${ledger.paymentsCollected.toFixed(2)}</span>
+                <span style="color: #006837;">-${fmt(ledger.paymentsCollected)}</span>
               </div>
             `
                 : ''
@@ -230,7 +231,7 @@ export async function downloadInvoice(
                 ? `
               <div class="total-row">
                 <span>Deposit Applied</span>
-                <span style="color: #3730a3;">-${sym}${ledger.depositApplied.toFixed(2)}</span>
+                <span style="color: #3730a3;">-${fmt(ledger.depositApplied)}</span>
               </div>
             `
                 : ''
@@ -240,7 +241,7 @@ export async function downloadInvoice(
                 ? `
               <div class="total-row">
                 <span>Deposit Held</span>
-                <span>${sym}${ledger.depositHeld.toFixed(2)}</span>
+                <span>${fmt(ledger.depositHeld)}</span>
               </div>
             `
                 : ''
@@ -250,7 +251,7 @@ export async function downloadInvoice(
                 ? `
               <div class="total-row">
                 <span>Deposit Refunded</span>
-                <span>-${sym}${ledger.depositRefunded.toFixed(2)}</span>
+                <span>-${fmt(ledger.depositRefunded)}</span>
               </div>
             `
                 : ''
@@ -260,14 +261,14 @@ export async function downloadInvoice(
                 ? `
               <div class="total-row">
                 <span>Deposit Refundable</span>
-                <span>${sym}${ledger.depositBalance.toFixed(2)}</span>
+                <span>${fmt(ledger.depositBalance)}</span>
               </div>
             `
                 : ''
             }
             <div class="total-row" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #efeeeb;">
               <span style="font-weight: 700; color: #93000a;">Balance Due</span>
-              <span style="font-weight: 800; color: #93000a; font-size: 16px;">${sym}${ledger.amountDue.toFixed(2)}</span>
+              <span style="font-weight: 800; color: #93000a; font-size: 16px;">${fmt(ledger.amountDue)}</span>
             </div>
           </div>
         </div>

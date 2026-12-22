@@ -5,6 +5,7 @@ import { bookingsApi } from '@/api';
 import { Button } from '@/components/ui';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
+import { formatCurrency, formatDate } from '@/lib/utils';
 import type { BookingStatus, PaymentLedgerKind, PaymentLedgerSummary } from '@/types';
 import {
   getErrorMessage,
@@ -289,8 +290,8 @@ export function BookingPaymentsLedger({
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>
-            Balance due {currencySymbol}
-            {localReversalBalance.toFixed(2)} after reversal — review before handover.
+            Balance due {formatCurrency(localReversalBalance, currencySymbol)} after reversal —
+            review before handover.
           </span>
         </div>
       )}
@@ -303,36 +304,31 @@ export function BookingPaymentsLedger({
             <span
               className={`font-bold tabular-nums ${summary.amountDue > 0 ? 'text-danger' : 'text-success'}`}
             >
-              {currencySymbol}
-              {summary.amountDue.toFixed(2)}
+              {formatCurrency(summary.amountDue, currencySymbol)}
             </span>
           </div>
           <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
             <span className="text-ink-muted block">Collected</span>
             <span className="text-success font-bold tabular-nums">
-              {currencySymbol}
-              {summary.collected.toFixed(2)}
+              {formatCurrency(summary.collected, currencySymbol)}
             </span>
           </div>
           <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
             <span className="text-ink-muted block">Deposit Refundable</span>
             <span className="text-brand font-bold tabular-nums">
-              {currencySymbol}
-              {summary.depositBalance.toFixed(2)}
+              {formatCurrency(summary.depositBalance, currencySymbol)}
             </span>
           </div>
           <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
             <span className="text-ink-muted block">Late/Damage Fees</span>
             <span className="text-danger font-bold tabular-nums">
-              {currencySymbol}
-              {summary.extraFees.toFixed(2)}
+              {formatCurrency(summary.extraFees, currencySymbol)}
             </span>
           </div>
           <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
             <span className="text-ink-muted block">Deposit Held</span>
             <span className="text-ink font-bold tabular-nums">
-              {currencySymbol}
-              {summary.depositHeld.toFixed(2)}
+              {formatCurrency(summary.depositHeld, currencySymbol)}
             </span>
           </div>
         </div>
@@ -355,8 +351,7 @@ export function BookingPaymentsLedger({
               className="border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200 inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
             >
               <ShieldCheck className="h-3 w-3" />
-              Apply Deposit to Balance ({currencySymbol}
-              {applyDepositAmount.toFixed(2)})
+              Apply Deposit to Balance ({formatCurrency(applyDepositAmount, currencySymbol)})
             </button>
           )}
           {defaultDepositAmount > 0 && summary.depositHeld === 0 && !isClosed && (
@@ -366,8 +361,7 @@ export function BookingPaymentsLedger({
               className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold"
             >
               <ShieldCheck className="h-3 w-3 text-blue-600" />
-              Hold Deposit ({currencySymbol}
-              {defaultDepositAmount.toFixed(0)})
+              Hold Deposit ({formatCurrency(defaultDepositAmount, currencySymbol)})
             </button>
           )}
           {summary.depositBalance > 0 && (
@@ -376,8 +370,7 @@ export function BookingPaymentsLedger({
               onClick={() => handleOpenPreset('deposit_refund', summary.depositBalance, 'UPI')}
               className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold"
             >
-              Refund Deposit ({currencySymbol}
-              {summary.depositBalance.toFixed(0)})
+              Refund Deposit ({formatCurrency(summary.depositBalance, currencySymbol)})
             </button>
           )}
         </div>
@@ -515,7 +508,7 @@ export function BookingPaymentsLedger({
                       )}
                       <span className="text-ink-muted text-[11px]">{entry.method}</span>
                       <span className="text-ink-muted text-[10.5px]">
-                        · {new Date(entry.paid_at).toLocaleDateString()}
+                        · {formatDate(entry.paid_at)}
                       </span>
                     </div>
                     {entry.note && (
@@ -533,8 +526,7 @@ export function BookingPaymentsLedger({
                       }`}
                     >
                       {displayPrefix}
-                      {currencySymbol}
-                      {Number(entry.amount).toFixed(2)}
+                      {formatCurrency(Number(entry.amount), currencySymbol)}
                     </span>
                     {canReverse && (
                       <button

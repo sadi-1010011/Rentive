@@ -6,18 +6,20 @@ interface InventoryStatusCardProps {
   availablePct: number;
   rentedPct: number;
   maintenancePct: number;
+  bookedLabel?: string;
 }
 
 export function InventoryStatusCard({
   availablePct,
   rentedPct,
   maintenancePct,
+  bookedLabel = 'Rented Out',
 }: InventoryStatusCardProps) {
   const navigate = useNavigate();
 
   const rows = [
     { label: 'Available', pct: availablePct, barClass: 'bg-[#00e676]' },
-    { label: 'Rented Out', pct: rentedPct, barClass: 'bg-[#2979ff]' },
+    { label: bookedLabel, pct: rentedPct, barClass: 'bg-[#2979ff]' },
     { label: 'Maintenance', pct: maintenancePct, barClass: 'bg-[#ff1744]' },
   ];
 

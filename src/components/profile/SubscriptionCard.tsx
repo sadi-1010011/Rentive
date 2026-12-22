@@ -3,6 +3,7 @@ import { Check, CreditCard, Crown, Loader2, Sparkles } from 'lucide-react';
 import { billingApi, type BillingSubscriptionResponse } from '@/api';
 import { Button, Card, CardContent } from '@/components/ui';
 import { toast } from '@/hooks/useToast';
+import { formatCurrency, formatDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import { getErrorMessage } from '@/types/api';
 
@@ -165,9 +166,9 @@ export function SubscriptionCard() {
             <p className="text-ink text-sm font-bold">{currentPlanLabel}</p>
             <p className="text-ink-muted mt-0.5 text-xs">
               {subscription.plan_id === 'trial' && subscription.trial_ends_at
-                ? `Trial ends ${new Date(subscription.trial_ends_at).toLocaleDateString()}`
+                ? `Trial ends ${formatDate(subscription.trial_ends_at)}`
                 : subscription.current_period_end
-                  ? `Active through ${new Date(subscription.current_period_end).toLocaleDateString()} (${subscription.billing_cycle})`
+                  ? `Active through ${formatDate(subscription.current_period_end)} (${subscription.billing_cycle})`
                   : 'Manage or upgrade your plan below.'}
             </p>
           </div>
@@ -240,7 +241,7 @@ export function SubscriptionCard() {
                 <div>
                   <p className="font-display text-ink text-base font-bold">{p.name}</p>
                   <p className="font-display text-ink tabular-nums mt-1 text-2xl font-bold">
-                    ₹{displayPrice.toLocaleString('en-IN')}
+                    {formatCurrency(displayPrice, '₹')}
                     <span className="text-ink-muted text-xs font-medium">/mo</span>
                   </p>
                   <p className="text-ink-muted mt-1.5 flex items-center gap-1 text-xs">

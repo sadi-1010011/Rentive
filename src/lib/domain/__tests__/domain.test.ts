@@ -6,6 +6,7 @@ import {
   calculateBookingPricing,
   calculateDiscountAmount,
   calculateLateFee,
+  computeDashboardFleetAvailability,
   getBookingAssetIssue,
   getConflictingAssetIds,
   isBookingOverdueReturn,
@@ -235,6 +236,85 @@ describe('assetReconciliation', () => {
 
     const reconciled = reconcileEffectiveAssets(assets, bookings, refToday);
     expect(reconciled[0]?.status).toBe('Archived');
+  });
+});
+
+describe('computeDashboardFleetAvailability', () => {
+  it('counts Ready for Pickup bookings overlapping today as booked, excluding archived assets', () => {
+    const refToday = new Date(2026, 11, 23, 10, 0, 0);
+    const assets = [
+      makeAsset({ id: 'a1', status: 'Available' }), // booked today (Ready for Pickup)
+      makeAsset({ id: 'a2', status: 'Available' }), // active today
+      makeAsset({ id: 'a3', status: 'Available' }), // free today (future booking only)
+      makeAsset({ id: 'a4', status: 'Maintenance' }), // maintenance
+      makeAsset({ id: 'a5', status: 'Archived' }), // excluded from fleet denominator
+    ];
+    const bookings = [
+      makeBooking({
+        id: 'b-today-pickup',
+        status: 'Ready for Pickup',
+        assetId: 'a1',
+        rawStartDate: '2026-12-23',
+        rawEndDate: '2026-12-24',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 1000 }],
+      }),
+      makeBooking({
+        id: 'b-active',
+        status: 'Active',
+        assetId: 'a2',
+        rawStartDate: '2026-12-22',
+        rawEndDate: '2026-12-25',
+        rentedAssets: [{ id: 'a2', name: 'A2', rate: 1000 }],
+      }),
+      makeBooking({
+        id: 'b-future',
+        status: 'Ready for Pickup',
+        assetId: 'a3',
+        rawStartDate: '2026-12-27',
+        rawEndDate: '2026-12-28',
+        rentedAssets: [{ id: 'a3', name: 'A3', rate: 1000 }],
+      }),
+    ];
+
+    const stats = computeDashboardFleetAvailability(assets, bookings, refToday);
+    expect(stats).toEqual({
+      totalAssetsCount: 4,
+      availableCount: 1,
+      rentedCount: 1,
+      reservedTodayCount: 1,
+      bookedTodayCount: 2,
+      maintenanceCount: 1,
+      availablePct: 25,
+      bookedPct: 50,
+      maintenancePct: 25,
+    });
+  });
+
+  it('does not mark asset booked today for Draft or Cancelled bookings', () => {
+    const refToday = new Date(2026, 11, 23, 10, 0, 0);
+    const assets = [makeAsset({ id: 'a1', status: 'Available' })];
+    const bookings = [
+      makeBooking({
+        id: 'b-draft',
+        status: 'Draft',
+        assetId: 'a1',
+        rawStartDate: '2026-12-23',
+        rawEndDate: '2026-12-25',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 1000 }],
+      }),
+      makeBooking({
+        id: 'b-cancel',
+        status: 'Cancelled',
+        assetId: 'a1',
+        rawStartDate: '2026-12-23',
+        rawEndDate: '2026-12-25',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 1000 }],
+      }),
+    ];
+
+    const stats = computeDashboardFleetAvailability(assets, bookings, refToday);
+    expect(stats.availablePct).toBe(100);
+    expect(stats.bookedTodayCount).toBe(0);
   });
 });
 

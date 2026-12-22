@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { bookingsApi } from '@/api';
 import { getBookingLedger, mapApiCustomer } from '@/api/mappers';
 import {
@@ -87,7 +87,8 @@ import { DateRangePickerModal } from './bookings/DateRangePickerModal';
 type BookingsTab = 'Upcoming' | 'Active' | 'Completed' | 'Drafts';
 
 export default function Bookings() {
-  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user, setMobileDockHidden } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
@@ -233,13 +234,38 @@ export default function Bookings() {
         }
       }
     }
-    if (searchParams.get('openWizard') === 'true') {
+
+    const navState = location.state as {
+      openWizardRequest?: number;
+      openCustomerFormRequest?: number;
+    } | null;
+
+    let consumed = false;
+    const nextParams = new URLSearchParams(searchParams);
+
+    if (searchParams.get('openWizard') === 'true' || navState?.openWizardRequest) {
       setShowWizard(true);
+      setShowCustomerForm(false);
+      setShowSuccessScreen(false);
+      if (nextParams.has('openWizard')) {
+        nextParams.delete('openWizard');
+        consumed = true;
+      }
     }
-    if (searchParams.get('openCustomerForm') === 'true') {
+    if (searchParams.get('openCustomerForm') === 'true' || navState?.openCustomerFormRequest) {
       setShowCustomerForm(true);
+      setShowWizard(false);
+      setShowSuccessScreen(false);
+      if (nextParams.has('openCustomerForm')) {
+        nextParams.delete('openCustomerForm');
+        consumed = true;
+      }
     }
-  }, [searchParams]);
+
+    if (consumed) {
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, location.state]);
 
   useEffect(() => {
     if (!deepLinkBookingId || bookings.length === 0) return;

@@ -14,6 +14,7 @@ import {
 } from '../services/booking.service';
 import type { Database, Json } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
+import { formatDate } from '../utils/format';
 import {
   buildPaginatedResponse,
   parsePagination,
@@ -348,7 +349,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
       await supabase.from('notifications').insert({
         tenant_id: tenantId,
         title: 'New Booking Created',
-        message: `Booking scheduled from ${new Date(validatedStart).toLocaleDateString()} to ${new Date(validatedEnd).toLocaleDateString()}.`,
+        message: `Booking scheduled from ${formatDate(validatedStart)} to ${formatDate(validatedEnd)}.`,
         type: 'success',
         link: '/bookings',
         is_read: false,
@@ -968,7 +969,7 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     await supabase.from('notifications').insert({
       tenant_id: tenantId,
       title: 'Booking Extended',
-      message: `Booking ${bookingId.slice(0, 8).toUpperCase()} extended by ${addedDays} day${addedDays === 1 ? '' : 's'} to ${newEnd.toLocaleDateString()}.`,
+      message: `Booking ${bookingId.slice(0, 8).toUpperCase()} extended by ${addedDays} day${addedDays === 1 ? '' : 's'} to ${formatDate(newEnd)}.`,
       type: 'info',
       link: `/bookings?bookingId=${bookingId}`,
       is_read: false,

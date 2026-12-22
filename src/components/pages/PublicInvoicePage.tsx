@@ -5,7 +5,7 @@ import { publicApi, type PublicInvoicePayload } from '@/api';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { Button, StatusBadge, ThemeSwitcher } from '@/components/ui';
 import { ROUTES } from '@/constants';
-import { formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
+import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
 
 export default function PublicInvoicePage() {
   const { token } = useParams<{ token: string }>();
@@ -206,15 +206,13 @@ export default function PublicInvoicePage() {
                         )}
                       </td>
                       <td className="text-ink-secondary tabular-nums px-3 py-3 text-right">
-                        {sym}
-                        {rate.toFixed(2)}
+                        {formatCurrency(rate, sym)}
                       </td>
                       <td className="text-ink-secondary tabular-nums px-3 py-3 text-right">
                         {days}
                       </td>
                       <td className="text-ink tabular-nums px-3 py-3 text-right font-semibold">
-                        {sym}
-                        {(rate * days).toFixed(2)}
+                        {formatCurrency(rate * days, sym)}
                       </td>
                     </tr>
                   );
@@ -228,16 +226,14 @@ export default function PublicInvoicePage() {
             <div className="flex justify-between">
               <span className="text-ink-secondary">Subtotal</span>
               <span className="text-ink tabular-nums font-semibold">
-                {sym}
-                {Number(booking.subtotal ?? 0).toFixed(2)}
+                {formatCurrency(Number(booking.subtotal ?? 0), sym)}
               </span>
             </div>
             {booking.delivery_type === 'Delivery' && (
               <div className="flex justify-between">
                 <span className="text-ink-secondary">Delivery Fee</span>
                 <span className="text-ink tabular-nums font-semibold">
-                  {sym}
-                  {business.defaultDeliveryFee.toFixed(2)}
+                  {formatCurrency(business.defaultDeliveryFee, sym)}
                 </span>
               </div>
             )}
@@ -245,8 +241,7 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between">
                 <span className="text-ink-secondary">Protection ({booking.insurance_type})</span>
                 <span className="text-ink tabular-nums font-semibold">
-                  {sym}
-                  {insuranceCost.toFixed(2)}
+                  {formatCurrency(insuranceCost, sym)}
                 </span>
               </div>
             )}
@@ -254,8 +249,7 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                 <span className="font-semibold">Discount</span>
                 <span className="tabular-nums font-semibold">
-                  -{sym}
-                  {Number(booking.discount).toFixed(2)}
+                  -{formatCurrency(Number(booking.discount), sym)}
                 </span>
               </div>
             )}
@@ -266,8 +260,7 @@ export default function PublicInvoicePage() {
                   {booking.tax_rate ? ` (${booking.tax_rate}%)` : ''}
                 </span>
                 <span className="text-ink tabular-nums font-semibold">
-                  {sym}
-                  {Number(booking.tax_amount).toFixed(2)}
+                  {formatCurrency(Number(booking.tax_amount), sym)}
                 </span>
               </div>
             )}
@@ -275,8 +268,7 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between text-red-600 dark:text-red-400">
                 <span>Late Fees</span>
                 <span className="tabular-nums font-semibold">
-                  +{sym}
-                  {ledger.lateFees.toFixed(2)}
+                  +{formatCurrency(ledger.lateFees, sym)}
                 </span>
               </div>
             )}
@@ -284,24 +276,21 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between text-red-600 dark:text-red-400">
                 <span>Damage Fees</span>
                 <span className="tabular-nums font-semibold">
-                  +{sym}
-                  {ledger.damageFees.toFixed(2)}
+                  +{formatCurrency(ledger.damageFees, sym)}
                 </span>
               </div>
             )}
             <div className="border-edge-strong flex justify-between border-t pt-2.5 text-base font-bold">
               <span className="text-ink">Total Charges</span>
               <span className="text-brand dark:text-brand-accent tabular-nums">
-                {sym}
-                {ledger.totalCharged.toFixed(2)}
+                {formatCurrency(ledger.totalCharged, sym)}
               </span>
             </div>
             {ledger.paymentsCollected > 0 && (
               <div className="flex justify-between pt-1 text-emerald-700 dark:text-emerald-400">
                 <span>Payments Collected</span>
                 <span className="tabular-nums font-semibold">
-                  -{sym}
-                  {ledger.paymentsCollected.toFixed(2)}
+                  -{formatCurrency(ledger.paymentsCollected, sym)}
                 </span>
               </div>
             )}
@@ -309,8 +298,7 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between text-indigo-700 dark:text-indigo-300">
                 <span>Deposit Applied</span>
                 <span className="tabular-nums font-semibold">
-                  -{sym}
-                  {ledger.depositApplied.toFixed(2)}
+                  -{formatCurrency(ledger.depositApplied, sym)}
                 </span>
               </div>
             )}
@@ -318,8 +306,7 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between">
                 <span className="text-ink-secondary">Deposit Held</span>
                 <span className="text-ink tabular-nums font-semibold">
-                  {sym}
-                  {ledger.depositHeld.toFixed(2)}
+                  {formatCurrency(ledger.depositHeld, sym)}
                 </span>
               </div>
             )}
@@ -327,8 +314,7 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between">
                 <span className="text-ink-secondary">Deposit Refunded</span>
                 <span className="text-ink tabular-nums font-semibold">
-                  -{sym}
-                  {ledger.depositRefunded.toFixed(2)}
+                  -{formatCurrency(ledger.depositRefunded, sym)}
                 </span>
               </div>
             )}
@@ -336,17 +322,13 @@ export default function PublicInvoicePage() {
               <div className="flex justify-between">
                 <span className="text-ink-secondary">Deposit Refundable</span>
                 <span className="text-ink tabular-nums font-semibold">
-                  {sym}
-                  {ledger.depositBalance.toFixed(2)}
+                  {formatCurrency(ledger.depositBalance, sym)}
                 </span>
               </div>
             )}
             <div className="border-edge flex justify-between border-t pt-2 text-sm font-bold text-red-600 dark:text-red-400">
               <span>Balance Due</span>
-              <span className="tabular-nums">
-                {sym}
-                {ledger.amountDue.toFixed(2)}
-              </span>
+              <span className="tabular-nums">{formatCurrency(ledger.amountDue, sym)}</span>
             </div>
           </div>
 

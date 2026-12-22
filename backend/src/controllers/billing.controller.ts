@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
+import { formatDate } from '../utils/format';
 import {
   PLAN_CATALOG,
   createRazorpayOrder,
@@ -177,7 +178,7 @@ export const verifyPayment = asyncHandler(async (req: AuthRequest, res: Response
   await supabase.from('notifications').insert({
     tenant_id: tenantId,
     title: `Upgraded to ${PLAN_CATALOG[planId].name} Plan`,
-    message: `Your ${billingCycle} subscription is now active through ${new Date(periodEnd).toLocaleDateString()}.`,
+    message: `Your ${billingCycle} subscription is now active through ${formatDate(periodEnd)}.`,
     type: 'success',
     link: '/profile',
     is_read: false,

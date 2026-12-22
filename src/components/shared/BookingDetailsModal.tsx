@@ -20,7 +20,7 @@ import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constant
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
 import { getBookingAssetIssue } from '@/lib/domain';
-import { getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
+import { formatCurrency, getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
 import { BookingExtendPanel } from './BookingExtendPanel';
@@ -356,8 +356,7 @@ export function BookingDetailsModal({
                     >
                       <span className="text-ink font-semibold">{asset.name}</span>
                       <span className="text-ink-subtle text-xs">
-                        {currencySymbol}
-                        {asset.rate}/day
+                        {formatCurrency(asset.rate, currencySymbol)}/day
                       </span>
                     </div>
                   ))}
@@ -467,8 +466,8 @@ export function BookingDetailsModal({
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
-                Balance due {currencySymbol}
-                {reversalBalanceWarning.toFixed(2)} after reversal — review before handover.
+                Balance due {formatCurrency(reversalBalanceWarning, currencySymbol)} after reversal
+                — review before handover.
               </span>
             </div>
           )}
@@ -481,9 +480,8 @@ export function BookingDetailsModal({
               {booking.subtotal !== undefined && (
                 <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                   <span>Rental Subtotal</span>
-                  <span>
-                    {currencySymbol}
-                    {booking.subtotal.toFixed(2)}
+                  <span className="tabular-nums">
+                    {formatCurrency(booking.subtotal, currencySymbol)}
                   </span>
                 </div>
               )}
@@ -491,8 +489,7 @@ export function BookingDetailsModal({
                 <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                   <span>Delivery Fee</span>
                   <span className="tabular-nums">
-                    {currencySymbol}
-                    {resolvedDeliveryFee.toFixed(2)}
+                    {formatCurrency(resolvedDeliveryFee, currencySymbol)}
                   </span>
                 </div>
               )}
@@ -500,8 +497,7 @@ export function BookingDetailsModal({
                 <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                   <span>Insurance ({booking.insuranceType})</span>
                   <span className="tabular-nums">
-                    {currencySymbol}
-                    {insuranceCost.toFixed(2)}
+                    {formatCurrency(insuranceCost, currencySymbol)}
                   </span>
                 </div>
               )}
@@ -509,8 +505,7 @@ export function BookingDetailsModal({
                 <div className="flex items-center justify-between font-semibold text-[#25D366]">
                   <span>Discount Applied</span>
                   <span className="tabular-nums">
-                    -{currencySymbol}
-                    {booking.discount?.toFixed(2)}
+                    -{formatCurrency(booking.discount || 0, currencySymbol)}
                   </span>
                 </div>
               )}
@@ -521,8 +516,7 @@ export function BookingDetailsModal({
                     {booking.taxRate ? ` (${booking.taxRate}%)` : ''}
                   </span>
                   <span className="tabular-nums">
-                    {currencySymbol}
-                    {(booking.taxAmount || 0).toFixed(2)}
+                    {formatCurrency(booking.taxAmount || 0, currencySymbol)}
                   </span>
                 </div>
               )}
@@ -533,8 +527,7 @@ export function BookingDetailsModal({
                     <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                       <span>Late Fees</span>
                       <span className="text-danger font-semibold tabular-nums">
-                        +{currencySymbol}
-                        {ledgerSummary.lateFees.toFixed(2)}
+                        +{formatCurrency(ledgerSummary.lateFees, currencySymbol)}
                       </span>
                     </div>
                   )}
@@ -542,8 +535,7 @@ export function BookingDetailsModal({
                     <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                       <span>Damage Fees</span>
                       <span className="text-danger font-semibold tabular-nums">
-                        +{currencySymbol}
-                        {ledgerSummary.damageFees.toFixed(2)}
+                        +{formatCurrency(ledgerSummary.damageFees, currencySymbol)}
                       </span>
                     </div>
                   )}
@@ -551,8 +543,7 @@ export function BookingDetailsModal({
                   <div className="text-ink border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold">
                     <span>Total Charged</span>
                     <span className="text-brand text-lg tabular-nums">
-                      {currencySymbol}
-                      {ledgerSummary.totalCharged.toFixed(2)}
+                      {formatCurrency(ledgerSummary.totalCharged, currencySymbol)}
                     </span>
                   </div>
 
@@ -561,8 +552,7 @@ export function BookingDetailsModal({
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                         <span>Payments Collected</span>
                         <span className="text-success font-semibold tabular-nums">
-                          -{currencySymbol}
-                          {ledgerSummary.paymentsCollected.toFixed(2)}
+                          -{formatCurrency(ledgerSummary.paymentsCollected, currencySymbol)}
                         </span>
                       </div>
                     )}
@@ -570,24 +560,21 @@ export function BookingDetailsModal({
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                         <span>Deposit Applied</span>
                         <span className="text-indigo-700 dark:text-indigo-300 font-semibold tabular-nums">
-                          -{currencySymbol}
-                          {ledgerSummary.depositApplied.toFixed(2)}
+                          -{formatCurrency(ledgerSummary.depositApplied, currencySymbol)}
                         </span>
                       </div>
                     )}
                     <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs font-semibold">
                       <span>Total Collected</span>
                       <span className="text-success tabular-nums">
-                        {currencySymbol}
-                        {ledgerSummary.collected.toFixed(2)}
+                        {formatCurrency(ledgerSummary.collected, currencySymbol)}
                       </span>
                     </div>
                     {ledgerSummary.depositHeld > 0 && (
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                         <span>Deposit Held</span>
                         <span className="tabular-nums">
-                          {currencySymbol}
-                          {ledgerSummary.depositHeld.toFixed(2)}
+                          {formatCurrency(ledgerSummary.depositHeld, currencySymbol)}
                         </span>
                       </div>
                     )}
@@ -595,8 +582,7 @@ export function BookingDetailsModal({
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                         <span>Deposit Refunded</span>
                         <span className="tabular-nums">
-                          -{currencySymbol}
-                          {ledgerSummary.depositRefunded.toFixed(2)}
+                          -{formatCurrency(ledgerSummary.depositRefunded, currencySymbol)}
                         </span>
                       </div>
                     )}
@@ -604,16 +590,14 @@ export function BookingDetailsModal({
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                         <span>Deposit Refundable</span>
                         <span className="text-brand font-semibold tabular-nums">
-                          {currencySymbol}
-                          {ledgerSummary.depositBalance.toFixed(2)}
+                          {formatCurrency(ledgerSummary.depositBalance, currencySymbol)}
                         </span>
                       </div>
                     )}
                     <div className="border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold text-[#93000a] dark:text-red-400">
                       <span>Balance Due</span>
                       <span className="tabular-nums">
-                        {currencySymbol}
-                        {ledgerSummary.amountDue.toFixed(2)}
+                        {formatCurrency(ledgerSummary.amountDue, currencySymbol)}
                       </span>
                     </div>
                   </div>

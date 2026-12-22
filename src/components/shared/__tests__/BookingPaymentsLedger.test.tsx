@@ -168,11 +168,11 @@ describe('BookingPaymentsLedger', () => {
     await waitFor(() => {
       expect(screen.getByText('Amount Due')).toBeInTheDocument();
     });
-    expect(within(screen.getByText('Amount Due').parentElement!).getByText('₹3200.00')).toBeInTheDocument();
-    expect(within(screen.getByText('Collected').parentElement!).getByText('₹1000.00')).toBeInTheDocument();
-    expect(within(screen.getByText('Deposit Refundable').parentElement!).getByText('₹5000.00')).toBeInTheDocument();
-    expect(within(screen.getByText('Late/Damage Fees').parentElement!).getByText('₹1250.00')).toBeInTheDocument();
-    expect(within(screen.getByText('Deposit Held').parentElement!).getByText('₹5000.00')).toBeInTheDocument();
+    expect(within(screen.getByText('Amount Due').parentElement!).getByText('₹3,200')).toBeInTheDocument();
+    expect(within(screen.getByText('Collected').parentElement!).getByText('₹1,000')).toBeInTheDocument();
+    expect(within(screen.getByText('Deposit Refundable').parentElement!).getByText('₹5,000')).toBeInTheDocument();
+    expect(within(screen.getByText('Late/Damage Fees').parentElement!).getByText('₹1,250')).toBeInTheDocument();
+    expect(within(screen.getByText('Deposit Held').parentElement!).getByText('₹5,000')).toBeInTheDocument();
   });
 
   it('prefills Apply Deposit to Balance with min(depositBalance, amountDue) and method Deposit', async () => {
@@ -187,7 +187,7 @@ describe('BookingPaymentsLedger', () => {
     renderLedger();
 
     const applyBtn = await screen.findByRole('button', {
-      name: /Apply Deposit to Balance \(₹1500\.00\)/i,
+      name: /Apply Deposit to Balance \(₹1,500\)/i,
     });
     fireEvent.click(applyBtn);
 
@@ -264,7 +264,7 @@ describe('BookingPaymentsLedger', () => {
     });
 
     expect(
-      await screen.findByText(/Balance due ₹4200\.00 after reversal — review before handover\./i),
+      await screen.findByText(/Balance due ₹4,200 after reversal — review before handover\./i),
     ).toBeInTheDocument();
   });
 });

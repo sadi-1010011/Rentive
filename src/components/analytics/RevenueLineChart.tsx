@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { EASE_OUT_EXPO } from '@/lib/motion';
+import { formatCurrency } from '@/lib/utils';
 import type { AnalyticsRevenuePoint } from '@/types/api';
 
 interface RevenueLineChartProps {
@@ -102,7 +103,7 @@ export function RevenueLineChart({
                   strokeWidth="2"
                   tabIndex={0}
                   role="button"
-                  aria-label={`${pointData?.month}: ${currencySymbol}${Number(pointData?.value || 0).toLocaleString('en-IN')}`}
+                  aria-label={`${pointData?.month}: ${formatCurrency(Number(pointData?.value || 0), currencySymbol)}`}
                   className="cursor-pointer transition-all outline-none"
                   onMouseEnter={() => setHoveredPointIdx(idx)}
                   onMouseLeave={() => setHoveredPointIdx(null)}
@@ -122,8 +123,8 @@ export function RevenueLineChart({
         </svg>
         <div className="text-ink-secondary dark:text-ink bg-surface-field border-edge absolute top-2 left-2 rounded-lg border px-2.5 py-1 text-[10px] font-bold tabular-nums shadow-xs">
           {hoveredPointIdx !== null && revenueData[hoveredPointIdx]
-            ? `${revenueData[hoveredPointIdx].month}: ${currencySymbol}${Number(revenueData[hoveredPointIdx].value).toLocaleString('en-IN')}`
-            : `Peak: ${currencySymbol}${maxRevenue.toLocaleString('en-IN')}`}
+            ? `${revenueData[hoveredPointIdx].month}: ${formatCurrency(Number(revenueData[hoveredPointIdx].value), currencySymbol)}`
+            : `Peak: ${formatCurrency(maxRevenue, currencySymbol)}`}
         </div>
       </div>
 

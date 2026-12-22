@@ -41,24 +41,32 @@ describe('formatCurrency', () => {
     expect(formatCurrency(100, '€')).toBe('€100');
   });
 
-  it('formats large numbers with commas', () => {
+  it('formats large numbers with Indian grouping', () => {
     expect(formatCurrency(12450)).toBe('₹12,450');
+    expect(formatCurrency(1950)).toBe('₹1,950');
+    expect(formatCurrency(1999999)).toBe('₹19,99,999');
+  });
+
+  it('drops trailing .00 and handles negative values and -0', () => {
+    expect(formatCurrency(2500.0)).toBe('₹2,500');
+    expect(formatCurrency(-1950)).toBe('-₹1,950');
+    expect(formatCurrency(-0)).toBe('₹0');
   });
 });
 
 describe('formatDate', () => {
-  it('formats ISO date string', () => {
-    // Note: output depends on locale, but should contain month, day, year
-    const result = formatDate('2024-10-15');
-    expect(result).toContain('Oct');
-    expect(result).toContain('15');
-    expect(result).toContain('2024');
+  it('formats ISO date string as "5 Jan 2027" style without ambiguity', () => {
+    expect(formatDate('2027-01-05')).toBe('5 Jan 2027');
+    expect(formatDate('2024-10-15')).toBe('15 Oct 2024');
   });
 
   it('formats Date object', () => {
-    const result = formatDate(new Date(2024, 9, 15)); // Oct 15, 2024
-    expect(result).toContain('Oct');
-    expect(result).toContain('15');
+    expect(formatDate(new Date(2027, 0, 5))).toBe('5 Jan 2027');
+    expect(formatDate(new Date(2024, 9, 15))).toBe('15 Oct 2024');
+  });
+
+  it('formats September as "Sep" consistently', () => {
+    expect(formatDate(new Date(2026, 8, 9))).toBe('9 Sep 2026');
   });
 
   it('returns original string for invalid date', () => {

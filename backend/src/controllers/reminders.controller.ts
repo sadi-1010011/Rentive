@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { attachLedgersToBookings } from '../services/booking.service';
 import { escapeEmailHtml, sendEmail } from '../services/email.service';
 import { getAdminClient } from '../services/supabase';
+import { formatCurrency } from '../utils/format';
 import { asyncHandler, HttpError } from '../utils/httpError';
 
 /**
@@ -65,10 +66,20 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
       ) / 100;
     const openBalanceCount = bookingsWithLedger.filter((b) => b.ledger.amountDue > 0).length;
 
+    const currencySymbol =
+      profile.currency === 'USD'
+        ? '$'
+        : profile.currency === 'EUR'
+          ? '€'
+          : profile.currency === 'GBP'
+            ? '£'
+            : '₹';
+
     if (dueHandovers.length > 0 || dueReturns.length > 0 || openBalanceCount > 0) {
+      const formattedBalance = formatCurrency(outstandingBalance, currencySymbol);
       const balanceNote =
         openBalanceCount > 0
-          ? ` ${openBalanceCount} booking(s) have ${outstandingBalance.toFixed(2)} due.`
+          ? ` ${openBalanceCount} booking(s) have ${formattedBalance} due.`
           : '';
       await supabase.from('notifications').insert({
         tenant_id: profile.id,
@@ -93,7 +104,7 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
               <ul>
                 <li><strong>Pickups / Handovers today:</strong> ${dueHandovers.length}</li>
                 <li><strong>Returns due / overdue:</strong> ${dueReturns.length}</li>
-                <li><strong>Outstanding balance due:</strong> ${escapeEmailHtml(profile.currency || 'INR')} ${outstandingBalance.toFixed(2)} (${openBalanceCount} booking(s))</li>
+                <li><strong>Outstanding balance due:</strong> ${escapeEmailHtml(formattedBalance)} (${openBalanceCount} booking(s))</li>
               </ul>
               <p><a href="https://rentive-phi.vercel.app/calendar">Open Calendar →</a></p>
             `,

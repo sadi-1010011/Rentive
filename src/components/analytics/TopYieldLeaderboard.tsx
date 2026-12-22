@@ -2,9 +2,15 @@ import type { AnalyticsTopAsset } from '@/types/api';
 
 interface TopYieldLeaderboardProps {
   topYieldingAssetsData: AnalyticsTopAsset[];
+  timeframe?: '7d' | '30d' | 'ytd';
 }
 
-export function TopYieldLeaderboard({ topYieldingAssetsData }: TopYieldLeaderboardProps) {
+export function TopYieldLeaderboard({
+  topYieldingAssetsData,
+  timeframe = 'ytd',
+}: TopYieldLeaderboardProps) {
+  const earningsColumnLabel =
+    timeframe === '7d' ? 'Earnings (7d)' : timeframe === '30d' ? 'Earnings (30d)' : 'Earning YTD';
   return (
     <div className="bg-surface border-edge overflow-hidden rounded-2xl border shadow-sm">
       <div className="border-edge border-b p-6">
@@ -55,7 +61,7 @@ export function TopYieldLeaderboard({ topYieldingAssetsData }: TopYieldLeaderboa
                 <th className="p-4 pl-6">Equipment</th>
                 <th className="p-4">Util. Rate</th>
                 <th className="p-4">Repl. Insurance</th>
-                <th className="p-4 pr-6 text-right">Earning YTD</th>
+                <th className="p-4 pr-6 text-right">{earningsColumnLabel}</th>
               </tr>
             </thead>
             <tbody className="divide-edge text-ink divide-y">

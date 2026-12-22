@@ -1,5 +1,6 @@
 import type { TypedSupabaseClient } from './supabase';
 import type { Database } from '../types/database.types';
+import { formatCurrency } from '../utils/format';
 import { reconcileAssetStatuses } from './assetStatus.service';
 import { isRevenueCollectionKind, summarizePayments } from './booking.service';
 
@@ -141,6 +142,86 @@ function computeTenantLedgerBalances(bookings: BookingRow[], payments: PaymentRo
     depositsHeld: depositsHeldPaise / 100,
     openBalancesCount,
   };
+}
+
+/**
+ * Pure helper computing Top Yielding Assets strictly from collected ledger entries
+ * (`advance`, `balance`, `deposit_applied`, signed by `direction`).
+ * Multi-asset bookings are prorated by each asset's `daily_rate` (equal split if rates sum to 0).
+ */
+export function computeTopYieldingAssets(params: {
+  assets: ReadonlyArray<{
+    id: string;
+    name: string;
+    sku: string | null;
+    image_url: string | null;
+    status: string;
+    daily_rate: number;
+    replacement_value: number | null;
+  }>;
+  payments: ReadonlyArray<Pick<PaymentRow, 'booking_id' | 'amount' | 'kind' | 'direction'>>;
+  bookingAssets: ReadonlyArray<{ asset_id: string; booking_id: string }>;
+  currencySymbol: string;
+  limit?: number;
+}) {
+  const { assets, payments, bookingAssets, currencySymbol, limit = 3 } = params;
+
+  const collectedByBookingPaise = new Map<string, number>();
+  for (const p of payments) {
+    const paise = signedCollectionPaise(p);
+    if (paise === 0) continue;
+    collectedByBookingPaise.set(
+      p.booking_id,
+      (collectedByBookingPaise.get(p.booking_id) || 0) + paise,
+    );
+  }
+
+  const assetRateById = new Map<string, number>();
+  for (const a of assets) {
+    assetRateById.set(a.id, Math.max(0, Number(a.daily_rate || 0)));
+  }
+
+  const assetsByBooking = new Map<string, string[]>();
+  for (const ba of bookingAssets) {
+    const list = assetsByBooking.get(ba.booking_id);
+    if (list) list.push(ba.asset_id);
+    else assetsByBooking.set(ba.booking_id, [ba.asset_id]);
+  }
+
+  const assetEarningsPaise: Record<string, number> = {};
+  for (const [bookingId, collectedPaise] of collectedByBookingPaise.entries()) {
+    const linkedAssetIds = assetsByBooking.get(bookingId);
+    if (!linkedAssetIds || linkedAssetIds.length === 0) continue;
+
+    const totalRate = linkedAssetIds.reduce(
+      (sum, assetId) => sum + (assetRateById.get(assetId) || 0),
+      0,
+    );
+
+    for (const assetId of linkedAssetIds) {
+      const weight =
+        totalRate > 0
+          ? (assetRateById.get(assetId) || 0) / totalRate
+          : 1 / linkedAssetIds.length;
+      assetEarningsPaise[assetId] = (assetEarningsPaise[assetId] || 0) + collectedPaise * weight;
+    }
+  }
+
+  return assets
+    .map((a) => ({
+      name: a.name,
+      id: a.sku || a.id,
+      image: a.image_url || '/default-asset.svg',
+      utilization: a.status === 'Rented' ? '100%' : '0%',
+      insurance: `Verified (${formatCurrency(a.replacement_value || 0, currencySymbol)})`,
+      earningsNumeric: Math.round((assetEarningsPaise[a.id] || 0) / 100),
+    }))
+    .sort((a, b) => b.earningsNumeric - a.earningsNumeric)
+    .slice(0, limit)
+    .map(({ earningsNumeric, ...rest }) => ({
+      ...rest,
+      earnings: formatCurrency(earningsNumeric, currencySymbol),
+    }));
 }
 
 export async function generateDashboardMetrics(
@@ -321,7 +402,7 @@ export async function generateAnalyticsReport(
     return {
       month: entry.label,
       revenue,
-      label: `${Math.round(revenue / 1000)}K`,
+      label: formatCurrency(revenue, currencySymbol),
     };
   });
 
@@ -346,17 +427,13 @@ export async function generateAnalyticsReport(
     .sort((a, b) => b.percentage - a.percentage);
 
   // Top Yielding Assets (prorate collected ledger revenue within timeframe across booking_assets)
-  const collectedByBookingPaise = new Map<string, number>();
-  for (const p of scopedPayments) {
-    const paise = signedCollectionPaise(p);
-    if (paise === 0) continue;
-    collectedByBookingPaise.set(
-      p.booking_id,
-      (collectedByBookingPaise.get(p.booking_id) || 0) + paise,
-    );
-  }
-
-  const activeBookingIds = Array.from(collectedByBookingPaise.keys());
+  const activeBookingIds = Array.from(
+    new Set(
+      scopedPayments
+        .filter((p) => signedCollectionPaise(p) !== 0)
+        .map((p) => p.booking_id),
+    ),
+  );
   let bookingAssets: Array<{ asset_id: string; booking_id: string }> = [];
   if (activeBookingIds.length > 0) {
     const res = await supabase
@@ -367,34 +444,12 @@ export async function generateAnalyticsReport(
     bookingAssets = res.data || [];
   }
 
-  const bookingAssetCounts: Record<string, number> = {};
-  for (const ba of bookingAssets) {
-    bookingAssetCounts[ba.booking_id] = (bookingAssetCounts[ba.booking_id] || 0) + 1;
-  }
-
-  const assetEarningsPaise: Record<string, number> = {};
-  for (const ba of bookingAssets) {
-    const collectedPaise = collectedByBookingPaise.get(ba.booking_id) || 0;
-    const shareCount = bookingAssetCounts[ba.booking_id] || 1;
-    assetEarningsPaise[ba.asset_id] =
-      (assetEarningsPaise[ba.asset_id] || 0) + collectedPaise / shareCount;
-  }
-
-  const topYieldingAssetsData = reconciledAssets
-    .map((a) => ({
-      name: a.name,
-      id: a.sku || a.id,
-      image: a.image_url || '/default-asset.svg',
-      utilization: a.status === 'Rented' ? '100%' : '0%',
-      insurance: `Verified (${currencySymbol}${a.replacement_value || 0})`,
-      earningsNumeric: Math.round((assetEarningsPaise[a.id] || 0) / 100),
-    }))
-    .sort((a, b) => b.earningsNumeric - a.earningsNumeric)
-    .slice(0, 3)
-    .map(({ earningsNumeric, ...rest }) => ({
-      ...rest,
-      earnings: `${currencySymbol}${earningsNumeric.toLocaleString('en-IN')}`,
-    }));
+  const topYieldingAssetsData = computeTopYieldingAssets({
+    assets: reconciledAssets,
+    payments: scopedPayments,
+    bookingAssets,
+    currencySymbol,
+  });
 
   // Payment Methods Breakdown strictly from collected ledger rows (deposit settlements show as 'Deposit')
   const paymentMethodsPaise: Record<string, number> = {};
@@ -423,7 +478,7 @@ export async function generateAnalyticsReport(
       return {
         method,
         percentage,
-        amount: `${amount < 0 ? '-' : ''}${currencySymbol}${Math.abs(amount).toLocaleString('en-IN')}`,
+        amount: formatCurrency(amount, currencySymbol),
         color: PAYMENT_COLORS[idx % PAYMENT_COLORS.length],
       };
     })
@@ -557,16 +612,16 @@ export async function generateAnalyticsReport(
     paymentMethodsData,
     optimizationInsight,
     summary: {
-      totalProfit: `${totalProfit < 0 ? '-' : ''}${currencySymbol}${Math.abs(totalProfit).toLocaleString('en-IN')}`,
-      grossRevenue: `${currencySymbol}${grossRevenue.toLocaleString('en-IN')}`,
-      receivables: `${currencySymbol}${receivables.toLocaleString('en-IN')}`,
-      depositsHeld: `${currencySymbol}${depositsHeld.toLocaleString('en-IN')}`,
+      totalProfit: formatCurrency(totalProfit, currencySymbol),
+      grossRevenue: formatCurrency(grossRevenue, currencySymbol),
+      receivables: formatCurrency(receivables, currencySymbol),
+      depositsHeld: formatCurrency(depositsHeld, currencySymbol),
       openBalancesCount,
-      totalExpenses: `${currencySymbol}${totalExpenses.toLocaleString('en-IN')}`,
+      totalExpenses: formatCurrency(totalExpenses, currencySymbol),
       avgUtil: `${avgUtil.toFixed(1)}%`,
       serviceTickets: `${serviceTickets} Active`,
       avgRentalTerm: `${avgRentalTerm.toFixed(1)} Days`,
-      ytdRevenue: `YTD ${currencySymbol}${ytdRevenue.toLocaleString('en-IN')}`,
+      ytdRevenue: `YTD ${formatCurrency(ytdRevenue, currencySymbol)}`,
       avgMomGrowth: avgMomGrowthStr,
       trends,
     },

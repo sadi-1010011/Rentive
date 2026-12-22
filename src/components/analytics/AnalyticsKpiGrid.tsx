@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 import type { AnalyticsReportDto, AnalyticsTrendItem } from '@/types/api';
 
 interface AnalyticsKpiGridProps {
@@ -31,7 +32,7 @@ function TrendBadge({ trend }: { trend?: AnalyticsTrendItem }) {
 }
 
 export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridProps) {
-  const zero = `${currencySymbol}0`;
+  const zero = formatCurrency(0, currencySymbol);
 
   return (
     <div className="space-y-2.5">

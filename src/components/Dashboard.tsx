@@ -18,8 +18,12 @@ import {
   useUpdateBookingMutation,
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
-import { buildTodayAgendaItems, reconcileEffectiveAssets, type AgendaItem } from '@/lib/domain';
-import { calculateSafeGrowth, getCurrencySymbol } from '@/lib/utils';
+import {
+  buildTodayAgendaItems,
+  computeDashboardFleetAvailability,
+  type AgendaItem,
+} from '@/lib/domain';
+import { calculateSafeGrowth, formatCurrency, getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
 import type { ReturnBookingPayload } from '@/types/api';
@@ -57,14 +61,7 @@ export default function Dashboard() {
 
   const { revenueData, receivablesFormatted, depositsHeldFormatted, openBalancesCount } =
     useMemo(() => {
-      const currencyCode = user?.currency || 'INR';
-      const locale = currencyCode === 'INR' ? 'en-IN' : 'en-US';
-      const formatMoney = (val: number) =>
-        new Intl.NumberFormat(locale, {
-          style: 'currency',
-          currency: currencyCode,
-          maximumFractionDigits: 0,
-        }).format(val);
+      const formatMoney = (val: number) => formatCurrency(Math.round(val), currencySymbol);
 
       const collections = dashboardMetrics?.collections;
       const toPeriod = (p?: { current: number; growth: string; positive: boolean }) => ({
@@ -84,29 +81,25 @@ export default function Dashboard() {
         depositsHeldFormatted: formatMoney(dashboardMetrics?.depositsHeld ?? 0),
         openBalancesCount: dashboardMetrics?.openBalancesCount ?? 0,
       };
-    }, [dashboardMetrics, user?.currency]);
+    }, [dashboardMetrics, currencySymbol]);
 
   const dynamicAgendaItems = useMemo(
     () => buildTodayAgendaItems(bookings, completedAgendaItems),
     [bookings, completedAgendaItems],
   );
 
-  const effectiveAssets = useMemo(
-    () =>
-      reconcileEffectiveAssets(assets, bookings).filter((a) => a.status !== 'Archived'),
+  const fleetAvailability = useMemo(
+    () => computeDashboardFleetAvailability(assets, bookings),
     [assets, bookings],
   );
-
-  const totalAssets = effectiveAssets.length || 1;
-  const availableCount = effectiveAssets.filter((a) => a.status === 'Available').length;
-  const rentedCount = effectiveAssets.filter((a) => a.status === 'Rented').length;
-  const maintenanceCount = effectiveAssets.filter((a) => a.status === 'Maintenance').length;
-
-  const availablePct =
-    effectiveAssets.length > 0 ? Math.round((availableCount / totalAssets) * 100) : 0;
-  const rentedPct = effectiveAssets.length > 0 ? Math.round((rentedCount / totalAssets) * 100) : 0;
-  const maintenancePct =
-    effectiveAssets.length > 0 ? Math.round((maintenanceCount / totalAssets) * 100) : 0;
+  const {
+    totalAssetsCount,
+    availablePct,
+    bookedPct: rentedPct,
+    bookedTodayCount: rentedCount,
+    reservedTodayCount,
+    maintenancePct,
+  } = fleetAvailability;
 
   const utilizationTrend = useMemo(() => {
     if (rentedCount === 0) {
@@ -286,7 +279,7 @@ export default function Dashboard() {
         <UtilizationCard
           rentedPct={rentedPct}
           rentedCount={rentedCount}
-          totalAssetsCount={assets.length}
+          totalAssetsCount={totalAssetsCount}
           trend={utilizationTrend}
         />
       </div>
@@ -304,6 +297,7 @@ export default function Dashboard() {
         availablePct={availablePct}
         rentedPct={rentedPct}
         maintenancePct={maintenancePct}
+        bookedLabel={reservedTodayCount > 0 ? 'Rented / Booked Today' : 'Rented Out'}
       />
 
       <QRScannerModal

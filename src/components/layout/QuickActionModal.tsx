@@ -67,7 +67,12 @@ export function QuickActionModal({ isOpen, onClose, onTriggerHaptic }: QuickActi
               onClick={() => {
                 onTriggerHaptic();
                 onClose();
-                navigate(action.path);
+                navigate(
+                  action.path,
+                  action.id === 'new-booking'
+                    ? { state: { openWizardRequest: Date.now() } }
+                    : undefined,
+                );
               }}
               className={`flex cursor-pointer flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-colors ${
                 action.accent
