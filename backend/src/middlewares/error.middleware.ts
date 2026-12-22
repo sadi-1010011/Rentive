@@ -31,6 +31,10 @@ export const errorHandler = (
       return;
     }
     if (err.code === '23503') {
+      if (err.message?.includes('Cannot delete asset')) {
+        res.status(409).json({ error: err.message, code: 'ASSET_DELETE_BLOCKED' });
+        return;
+      }
       res.status(400).json({ error: 'Referenced record does not exist' });
       return;
     }

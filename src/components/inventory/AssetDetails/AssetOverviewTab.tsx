@@ -1,4 +1,4 @@
-import { CheckCircle, Clock, Wrench } from 'lucide-react';
+import { Archive, CheckCircle, Clock, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui';
 import type { Asset, AssetStatus } from '@/types';
 
@@ -8,7 +8,7 @@ interface AssetOverviewTabProps {
   currencySymbol: string;
   currencyCode: string;
   isUpdatingStatus: boolean;
-  onUpdateStatus: (status: 'Available' | 'Maintenance') => void;
+  onUpdateStatus: (status: 'Available' | 'Maintenance' | 'Archived') => void;
 }
 
 export function AssetOverviewTab({
@@ -112,6 +112,29 @@ export function AssetOverviewTab({
                 className="w-full sm:w-auto"
               >
                 Mark Available
+              </Button>
+            </div>
+          )}
+
+          {effectiveStatus === 'Archived' && (
+            <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-stone-700 dark:bg-stone-800/60">
+              <div className="flex items-center gap-3.5">
+                <Archive className="h-7 w-7 shrink-0 text-gray-500 dark:text-stone-400" />
+                <div>
+                  <strong className="text-ink block text-base md:text-lg">Archived</strong>
+                  <span className="text-ink-muted text-xs">
+                    Hidden from new bookings. Existing booking and maintenance history is preserved.
+                  </span>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => onUpdateStatus('Available')}
+                disabled={isUpdatingStatus}
+                className="w-full sm:w-auto"
+              >
+                Restore Asset
               </Button>
             </div>
           )}

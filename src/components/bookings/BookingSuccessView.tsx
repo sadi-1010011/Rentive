@@ -9,7 +9,8 @@ import type { Customer } from '@/types';
 interface BookingSuccessViewProps {
   customer: Customer | null;
   bookingIds: string[];
-  payingNow: number;
+  advancePaid: number;
+  securityDeposit: number;
   balanceDue: number;
   currencySymbol: string;
   onViewDetails: (bookingId?: string) => void;
@@ -25,7 +26,8 @@ const formatMoney = (value: number) =>
 export function BookingSuccessView({
   customer,
   bookingIds,
-  payingNow,
+  advancePaid,
+  securityDeposit,
   balanceDue,
   currencySymbol,
   onViewDetails,
@@ -82,11 +84,22 @@ export function BookingSuccessView({
               </span>
             </div>
           ))}
+          {advancePaid > 0 && (
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-ink text-sm font-semibold">Amount Paid</span>
+              <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                {currencySymbol}
+                {formatMoney(advancePaid)}
+              </span>
+            </div>
+          )}
           <div className="flex items-center justify-between pt-1">
-            <span className="text-ink text-sm font-semibold">Amount Paid Upfront</span>
-            <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+            <span className="text-ink text-sm font-semibold">
+              Security Deposit (held, refundable)
+            </span>
+            <span className="text-brand text-sm font-bold">
               {currencySymbol}
-              {formatMoney(payingNow)}
+              {formatMoney(securityDeposit)}
             </span>
           </div>
           <div className="flex items-center justify-between pt-1">

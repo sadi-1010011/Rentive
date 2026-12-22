@@ -1,5 +1,6 @@
 import { toLocalDateKey } from '@/lib/utils';
 import type { Booking, BookingStatus, DeliveryType } from '@/types';
+import { getBookingAssetIssue } from './bookingAvailability';
 
 export interface AgendaItem {
   id: string;
@@ -37,6 +38,7 @@ export function buildTodayAgendaItems(
       const isCompleted =
         optimisticallyCompletedIds.has(id) ||
         ['Active', 'Out for Delivery', 'Completed', 'Cancelled'].includes(b.status);
+      const assetIssue = isCompleted ? null : getBookingAssetIssue(b);
 
       items.push({
         id,
@@ -50,10 +52,14 @@ export function buildTodayAgendaItems(
         assetName: b.assetName,
         renter: b.customerName,
         status: b.status,
-        actionText: 'Complete Handover',
+        actionText: assetIssue
+          ? assetIssue.kind === 'missing'
+            ? 'Asset Deleted'
+            : 'Asset Archived'
+          : 'Complete Handover',
         actionCompletedText: 'Handover Completed',
         isCompleted,
-        isDisabled: isCompleted,
+        isDisabled: isCompleted || Boolean(assetIssue),
         badgeLabel: isCompleted ? 'Handed Over' : b.status,
       });
     }
@@ -62,6 +68,7 @@ export function buildTodayAgendaItems(
       const id = `end-${b.id}`;
       const isCompleted =
         optimisticallyCompletedIds.has(id) || ['Completed', 'Cancelled'].includes(b.status);
+      const assetIssue = isCompleted ? null : getBookingAssetIssue(b);
 
       items.push({
         id,
@@ -75,10 +82,14 @@ export function buildTodayAgendaItems(
         assetName: b.assetName,
         renter: b.customerName,
         status: b.status,
-        actionText: 'Inspect Return',
+        actionText: assetIssue
+          ? assetIssue.kind === 'missing'
+            ? 'Asset Deleted'
+            : 'Asset Archived'
+          : 'Inspect Return',
         actionCompletedText: 'Return Inspected',
         isCompleted,
-        isDisabled: isCompleted,
+        isDisabled: isCompleted || Boolean(assetIssue),
         badgeLabel: isCompleted ? b.status : 'In Transit',
       });
     }
@@ -103,6 +114,7 @@ export function buildCalendarAgendaItems(
         b.status,
       );
       const isFutureStart = startKey > todayKey;
+      const assetIssue = isHandedOver ? null : getBookingAssetIssue(b);
       const badgeLabel =
         b.status === 'Completed'
           ? 'Completed'
@@ -124,10 +136,16 @@ export function buildCalendarAgendaItems(
         assetName: b.assetName,
         renter: b.customerName,
         status: b.status,
-        actionText: isFutureStart ? 'Scheduled' : 'Complete Handover',
+        actionText: assetIssue
+          ? assetIssue.kind === 'missing'
+            ? 'Asset Deleted'
+            : 'Asset Archived'
+          : isFutureStart
+            ? 'Scheduled'
+            : 'Complete Handover',
         actionCompletedText: b.status === 'Completed' ? 'Handover Completed' : 'Handed Over',
         isCompleted: isHandedOver,
-        isDisabled: isHandedOver || isFutureStart,
+        isDisabled: isHandedOver || isFutureStart || Boolean(assetIssue),
         badgeLabel,
       });
     }
@@ -135,6 +153,7 @@ export function buildCalendarAgendaItems(
     if (endKey) {
       const isReturned = ['Completed', 'Cancelled'].includes(b.status);
       const canReturn = ['Active', 'Out for Delivery'].includes(b.status);
+      const assetIssue = isReturned ? null : getBookingAssetIssue(b);
 
       items.push({
         id: `end-${b.id}`,
@@ -148,10 +167,16 @@ export function buildCalendarAgendaItems(
         assetName: b.assetName,
         renter: b.customerName,
         status: b.status,
-        actionText: canReturn ? 'Complete Return' : 'Awaiting Handover',
+        actionText: assetIssue
+          ? assetIssue.kind === 'missing'
+            ? 'Asset Deleted'
+            : 'Asset Archived'
+          : canReturn
+            ? 'Complete Return'
+            : 'Awaiting Handover',
         actionCompletedText: b.status === 'Cancelled' ? 'Cancelled' : 'Return Completed',
         isCompleted: isReturned,
-        isDisabled: isReturned || !canReturn,
+        isDisabled: isReturned || !canReturn || Boolean(assetIssue),
         badgeLabel: b.status,
       });
     }

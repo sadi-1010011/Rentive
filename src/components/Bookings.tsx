@@ -31,7 +31,7 @@ import {
   useUpdateBookingMutation,
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
-import { calculateBookingPricing, getConflictingAssetIds } from '@/lib/domain';
+import { calculateBookingPricing, getBookingAssetIssue, getConflictingAssetIds } from '@/lib/domain';
 import { downloadInvoice } from '@/lib/pdfGenerator';
 import {
   formatDate,
@@ -117,7 +117,7 @@ export default function Bookings() {
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>(() => {
     if (prefillAssetId) {
       const asset = assets.find((a) => a.id === prefillAssetId);
-      if (asset && asset.status !== 'Maintenance') return [asset];
+      if (asset && asset.status !== 'Maintenance' && asset.status !== 'Archived') return [asset];
     }
     return [];
   });
@@ -163,6 +163,13 @@ export default function Bookings() {
   const [lastCreatedBookingIds, setLastCreatedBookingIds] = useState<string[]>([]);
   const [lastCreatedBooking, setLastCreatedBooking] = useState<Booking | null>(null);
   const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
+  const activeViewingBooking = useMemo(
+    () =>
+      viewingBooking
+        ? (bookings.find((b) => b.id === viewingBooking.id) ?? viewingBooking)
+        : null,
+    [viewingBooking, bookings],
+  );
 
   useEffect(() => {
     return () => {
@@ -188,7 +195,7 @@ export default function Bookings() {
   useEffect(() => {
     if (selectedAssets.length === 0 && assets.length > 0 && prefillAssetId) {
       const asset = assets.find((a) => a.id === prefillAssetId);
-      if (asset && asset.status !== 'Maintenance') {
+      if (asset && asset.status !== 'Maintenance' && asset.status !== 'Archived') {
         setSelectedAssets([asset]);
       }
     }
@@ -246,7 +253,10 @@ export default function Bookings() {
   useEffect(() => {
     if (!showWizard || selectedAssets.length === 0) return;
     const valid = selectedAssets.filter(
-      (a) => a.status !== 'Maintenance' && !wizardConflictingAssetIds.has(a.id),
+      (a) =>
+        a.status !== 'Maintenance' &&
+        a.status !== 'Archived' &&
+        !wizardConflictingAssetIds.has(a.id),
     );
     if (valid.length !== selectedAssets.length) {
       setSelectedAssets(valid);
@@ -446,6 +456,9 @@ export default function Bookings() {
       total: pricing.total,
       subtotal: pricing.subtotal,
       discount: pricing.discountAmount,
+      taxAmount: pricing.taxAmount,
+      taxRate: pricing.taxRate,
+      taxName: user?.billing?.taxName || 'GST',
       advancePaid: advanceNum,
       securityDeposit: depositNum,
       paymentMethod: payload.payment_method,
@@ -559,7 +572,14 @@ export default function Bookings() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
         queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(booking.id) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.analyticsAll }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.analyticsAll,
+          refetchType: 'all',
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.dashboardMetrics,
+          refetchType: 'all',
+        }),
       ]);
       const remaining = res.summary.amountDue;
       toast.success(
@@ -575,6 +595,11 @@ export default function Bookings() {
 
   const handleHandover = (e: React.MouseEvent, booking: Booking) => {
     e.stopPropagation();
+    const issue = getBookingAssetIssue(booking);
+    if (issue) {
+      toast.error(issue.message);
+      return;
+    }
     if (isBookingFuture(booking.rawStartDate)) {
       toast.error(`Cannot hand over before scheduled start date (${booking.startDate}).`);
       return;
@@ -593,6 +618,11 @@ export default function Bookings() {
 
   const handleMarkReturned = (e: React.MouseEvent, booking: Booking) => {
     e.stopPropagation();
+    const issue = getBookingAssetIssue(booking);
+    if (issue) {
+      toast.error(issue.message);
+      return;
+    }
     if (isBookingFuture(booking.rawStartDate)) {
       toast.error(`Cannot mark a future booking returned before ${booking.startDate}.`);
       return;
@@ -888,7 +918,8 @@ export default function Bookings() {
           <BookingSuccessView
             customer={selectedCustomer}
             bookingIds={lastCreatedBookingIds}
-            payingNow={payingNow}
+            advancePaid={advanceNum}
+            securityDeposit={depositNum}
             balanceDue={balanceDue}
             currencySymbol={currencySymbol}
             onViewDetails={(targetId) => {
@@ -907,7 +938,7 @@ export default function Bookings() {
         )}
 
         <BookingDetailsModal
-          booking={viewingBooking}
+          booking={activeViewingBooking}
           currencySymbol={currencySymbol}
           onClose={() => setViewingBooking(null)}
           isUpdating={updateBookingMutation.isPending}

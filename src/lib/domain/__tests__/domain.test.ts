@@ -5,6 +5,7 @@ import {
   buildTodayAgendaItems,
   calculateBookingPricing,
   calculateDiscountAmount,
+  getBookingAssetIssue,
   getConflictingAssetIds,
   reconcileEffectiveAssets,
 } from '@/lib/domain';
@@ -197,6 +198,77 @@ describe('assetReconciliation', () => {
     expect(reconciled.find((a) => a.id === 'a1')?.status).toBe('Rented');
     expect(reconciled.find((a) => a.id === 'a2')?.status).toBe('Maintenance');
     expect(reconciled.find((a) => a.id === 'a3')?.status).toBe('Available');
+  });
+
+  it('preserves Archived status even when an active booking references the asset', () => {
+    const refToday = new Date(2026, 11, 18, 12, 0, 0);
+    const assets = [makeAsset({ id: 'a1', status: 'Archived' })];
+    const bookings = [
+      makeBooking({
+        id: 'b1',
+        status: 'Active',
+        assetId: 'a1',
+        rawStartDate: '2026-12-18',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 100, status: 'Archived' }],
+      }),
+    ];
+
+    const reconciled = reconcileEffectiveAssets(assets, bookings, refToday);
+    expect(reconciled[0]?.status).toBe('Archived');
+  });
+});
+
+describe('getBookingAssetIssue', () => {
+  it('flags missing/deleted assets and archived assets', () => {
+    expect(getBookingAssetIssue(makeBooking({ rentedAssets: [] }))?.kind).toBe('missing');
+    expect(
+      getBookingAssetIssue(
+        makeBooking({ rentedAssets: [{ id: 'a1', name: 'FX3', rate: 1000, status: 'Archived' }] }),
+      ),
+    ).toMatchObject({
+      kind: 'archived',
+      assetName: 'FX3',
+    });
+    expect(
+      getBookingAssetIssue(
+        makeBooking({ rentedAssets: [{ id: 'a1', name: 'FX3', rate: 1000, status: 'Available' }] }),
+      ),
+    ).toBeNull();
+  });
+
+  it('disables handover and return agenda actions for orphaned and archived bookings', () => {
+    const refToday = new Date(2026, 11, 18, 10, 0, 0);
+    const todayItems = buildTodayAgendaItems(
+      [
+        makeBooking({
+          id: 'orphan',
+          status: 'Ready for Pickup',
+          rawStartDate: '2026-12-18',
+          rawEndDate: '2026-12-20',
+          rentedAssets: [],
+        }),
+        makeBooking({
+          id: 'archived',
+          status: 'Active',
+          rawStartDate: '2026-12-15',
+          rawEndDate: '2026-12-18',
+          rentedAssets: [{ id: 'a1', name: 'FX3', rate: 1000, status: 'Archived' }],
+        }),
+      ],
+      new Set(),
+      refToday,
+    );
+
+    expect(todayItems[0]).toMatchObject({
+      id: 'start-orphan',
+      isDisabled: true,
+      actionText: 'Asset Deleted',
+    });
+    expect(todayItems[1]).toMatchObject({
+      id: 'end-archived',
+      isDisabled: true,
+      actionText: 'Asset Archived',
+    });
   });
 });
 

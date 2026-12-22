@@ -86,6 +86,35 @@ describe('API DTO mappers', () => {
     expect(mapped.rentedAssets).toHaveLength(2);
   });
 
+  it('maps orphaned ApiBooking with no booking_assets to Deleted / Missing Asset label and preserves asset status', () => {
+    const orphan = mapApiBooking({
+      id: 'b-orphan',
+      customer_id: 'cust1',
+      customers: { name: 'Alex', email: 'alex@test.com' },
+      booking_assets: [],
+      start_date: '2026-12-22T12:00:00.000Z',
+      end_date: '2026-12-23T12:00:00.000Z',
+      status: 'Ready for Pickup',
+      total_amount: 1000,
+    });
+    expect(orphan.assetName).toBe('Deleted / Missing Asset');
+    expect(orphan.rentedAssets).toEqual([]);
+
+    const archived = mapApiBooking({
+      id: 'b-arch',
+      customer_id: 'cust1',
+      customers: { name: 'Alex', email: 'alex@test.com' },
+      booking_assets: [
+        { asset_id: 'a1', assets: { id: 'a1', name: 'Sony FX3', daily_rate: 2500, status: 'Archived' } },
+      ],
+      start_date: '2026-12-22T12:00:00.000Z',
+      end_date: '2026-12-23T12:00:00.000Z',
+      status: 'Ready for Pickup',
+      total_amount: 2500,
+    });
+    expect(archived.rentedAssets?.[0]?.status).toBe('Archived');
+  });
+
   it('maps ApiMaintenanceLog preserving rawDate for date comparisons', () => {
     const mapped = mapApiMaintenanceLog({
       id: 'm1',

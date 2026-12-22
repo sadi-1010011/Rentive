@@ -257,6 +257,7 @@ export async function generateAnalyticsReport(
   const payments: PaymentRow[] = (paymentsRes.data || []) as PaymentRow[];
   const rawAssets = (assetsRes.data || []) as AssetWithCategoryRow[];
   const reconciledAssets = await reconcileAssetStatuses(supabase, tenantId, rawAssets);
+  const activeFleetAssets = reconciledAssets.filter((a) => a.status !== 'Archived');
 
   const assetIds = reconciledAssets.map((a) => a.id);
   let maintenanceLogs: Array<{ cost: number | null; date: string; status: string | null }> = [];
@@ -326,7 +327,7 @@ export async function generateAnalyticsReport(
 
   // Category Utilization
   const categoryStats: Record<string, { total: number; rented: number }> = {};
-  for (const a of reconciledAssets) {
+  for (const a of activeFleetAssets) {
     const catName = unwrapSingle(a.categories)?.name || 'Uncategorized';
     if (!categoryStats[catName]) categoryStats[catName] = { total: 0, rented: 0 };
     categoryStats[catName].total += 1;
@@ -447,12 +448,12 @@ export async function generateAnalyticsReport(
 
   let rentedAssetsCount = 0;
   let serviceTickets = 0;
-  for (const a of reconciledAssets) {
+  for (const a of activeFleetAssets) {
     if (a.status === 'Rented') rentedAssetsCount++;
     if (a.status === 'Maintenance') serviceTickets++;
   }
   const avgUtil =
-    reconciledAssets.length > 0 ? (rentedAssetsCount / reconciledAssets.length) * 100 : 0;
+    activeFleetAssets.length > 0 ? (rentedAssetsCount / activeFleetAssets.length) * 100 : 0;
 
   let totalRentalDays = 0;
   let totalBookings = 0;

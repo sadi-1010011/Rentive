@@ -1,7 +1,7 @@
 import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient, TypedSupabaseClient } from '../services/supabase';
-import { reconcileAssetStatuses } from '../services/assetStatus.service';
+import { checkAssetDeletion, reconcileAssetStatuses } from '../services/assetStatus.service';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import {
@@ -20,7 +20,7 @@ import {
 type AssetInsert = Database['public']['Tables']['assets']['Insert'];
 type AssetUpdate = Database['public']['Tables']['assets']['Update'];
 
-const ASSET_STATUSES = ['Available', 'Rented', 'Maintenance'] as const;
+const ASSET_STATUSES = ['Available', 'Rented', 'Maintenance', 'Archived'] as const;
 
 async function verifyCategoryOwnership(
   supabase: TypedSupabaseClient,
@@ -186,10 +186,57 @@ export const updateAsset = asyncHandler(async (req: AuthRequest, res: Response) 
   res.json(data);
 });
 
+export const getAssetDeletionCheck = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'asset id');
+  const supabase = getAdminClient();
+
+  const { data: asset, error: assetErr } = await supabase
+    .from('assets')
+    .select('id, name, status')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (assetErr) throw assetErr;
+  if (!asset) throw new HttpError(404, 'Asset not found');
+
+  const check = await checkAssetDeletion(supabase, tenantId, asset.id, asset.name);
+  res.json({
+    assetId: asset.id,
+    assetName: asset.name,
+    status: asset.status,
+    ...check,
+    canArchive: asset.status !== 'Archived',
+  });
+});
+
 export const deleteAsset = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const id = requireUuid(req.params.id, 'asset id');
   const supabase = getAdminClient();
+
+  const { data: asset, error: assetErr } = await supabase
+    .from('assets')
+    .select('id, name, status')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (assetErr) throw assetErr;
+  if (!asset) throw new HttpError(404, 'Asset not found');
+
+  const check = await checkAssetDeletion(supabase, tenantId, asset.id, asset.name);
+  if (!check.canDelete) {
+    res.status(409).json({
+      error: check.message,
+      code: 'ASSET_DELETE_BLOCKED',
+      canArchive: asset.status !== 'Archived',
+      blockingBookings: check.blockingBookings,
+      blockingMaintenance: check.blockingMaintenance,
+    });
+    return;
+  }
 
   const { data, error } = await supabase
     .from('assets')

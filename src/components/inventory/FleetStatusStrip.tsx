@@ -3,6 +3,7 @@ interface FleetCounts {
   available: number;
   rented: number;
   maintenance: number;
+  archived?: number;
 }
 
 interface FleetStatusStripProps {
@@ -12,15 +13,23 @@ interface FleetStatusStripProps {
 }
 
 export function FleetStatusStrip({ statusFilter, counts, onChange }: FleetStatusStripProps) {
+  const showArchived = (counts.archived ?? 0) > 0 || statusFilter === 'Archived';
   const segments = [
     { key: 'All', label: 'All', count: counts.all },
     { key: 'Available', label: 'Avail', count: counts.available },
     { key: 'Rented', label: 'Rented', count: counts.rented },
     { key: 'Maintenance', label: 'Maint', count: counts.maintenance },
+    ...(showArchived
+      ? [{ key: 'Archived', label: 'Arch', count: counts.archived ?? 0 }]
+      : []),
   ];
 
   return (
-    <div className="bg-surface border-edge grid grid-cols-4 items-center gap-1 rounded-2xl border p-1 shadow-xs">
+    <div
+      className={`bg-surface border-edge grid items-center gap-1 rounded-2xl border p-1 shadow-xs ${
+        showArchived ? 'grid-cols-5' : 'grid-cols-4'
+      }`}
+    >
       {segments.map((seg) => {
         const active = statusFilter === seg.key;
         return (
@@ -28,7 +37,7 @@ export function FleetStatusStrip({ statusFilter, counts, onChange }: FleetStatus
             key={seg.key}
             type="button"
             onClick={() => onChange(seg.key)}
-            className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[11px] font-bold transition-colors ${
+            className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition-colors sm:px-2 ${
               active ? 'bg-brand-tint text-brand shadow-2xs' : 'text-ink-muted hover:text-ink'
             }`}
           >

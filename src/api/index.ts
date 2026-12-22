@@ -17,6 +17,7 @@ import type {
   ApiMaintenanceLog,
   ApiNotification,
   ApiPaymentEntry,
+  AssetDeletionCheckResponse,
   CreateAssetPayload,
   CreateBookingPayload,
   CreateCategoryPayload,
@@ -65,6 +66,10 @@ export const assetsApi = {
   },
   getById: async (id: string) => {
     const { data } = await api.get<ApiAsset>(`/assets/${id}`);
+    return data;
+  },
+  checkDeletion: async (id: string) => {
+    const { data } = await api.get<AssetDeletionCheckResponse>(`/assets/${id}/deletion-check`);
     return data;
   },
   create: (payload: CreateAssetPayload) => api.post<ApiAsset>('/assets', payload),

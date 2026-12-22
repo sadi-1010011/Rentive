@@ -173,6 +173,14 @@ export async function validateBookingAssetsAvailability(
     return;
   }
 
+  const archivedAsset = ownedAssets.find((a) => a.status === 'Archived');
+  if (archivedAsset) {
+    throw new HttpError(
+      409,
+      `Asset "${archivedAsset.name}" is archived and cannot be booked.`,
+    );
+  }
+
   const maintenanceAsset = ownedAssets.find((a) => a.status === 'Maintenance');
   if (maintenanceAsset) {
     throw new HttpError(
@@ -214,6 +222,106 @@ export async function validateBookingAssetsAvailability(
   }
 }
 
+export interface LinkedAssetCheckRow {
+  asset_id: string | null;
+  asset: { id: string; name: string; status: string } | null;
+}
+
+/**
+ * Pure helper validating that a booking's linked assets exist and are not archived
+ * before handover ('Active' / 'Out for Delivery') or return ('Completed').
+ */
+export function evaluateBookingAssetsForTransition(
+  linkedAssets: ReadonlyArray<LinkedAssetCheckRow>,
+  targetStatus: string,
+): { allowed: boolean; reason: string | null } {
+  const isHandover = targetStatus === 'Active' || targetStatus === 'Out for Delivery';
+  const isReturn = targetStatus === 'Completed';
+  if (!isHandover && !isReturn) {
+    return { allowed: true, reason: null };
+  }
+
+  const actionLabel = isHandover ? 'hand over this booking' : 'mark this booking returned';
+
+  if (linkedAssets.length === 0 || linkedAssets.some((row) => !row.asset)) {
+    return {
+      allowed: false,
+      reason: `Cannot ${actionLabel} because its linked asset has been deleted or is missing. Cancel the booking or reassign an available asset first.`,
+    };
+  }
+
+  const archived = linkedAssets.find((row) => row.asset?.status === 'Archived');
+  if (archived?.asset) {
+    return {
+      allowed: false,
+      reason: `Cannot ${actionLabel} because asset "${archived.asset.name}" is archived. Restore the asset or reassign another unit first.`,
+    };
+  }
+
+  return { allowed: true, reason: null };
+}
+
+/**
+ * Belt-and-braces server guard ensuring handover and return cannot proceed
+ * for orphaned bookings (deleted/missing assets) or archived assets.
+ */
+export async function verifyBookingAssetsForTransition(
+  supabase: TypedSupabaseClient,
+  tenantId: string,
+  bookingId: string,
+  targetStatus: string,
+  overrideAssetIds?: string[],
+): Promise<void> {
+  if (!['Active', 'Out for Delivery', 'Completed'].includes(targetStatus)) {
+    return;
+  }
+
+  let checkRows: LinkedAssetCheckRow[];
+
+  if (overrideAssetIds !== undefined) {
+    const uniqueIds = Array.from(new Set(overrideAssetIds));
+    if (uniqueIds.length === 0) {
+      checkRows = [];
+    } else {
+      const { data: assets, error } = await supabase
+        .from('assets')
+        .select('id, name, status')
+        .in('id', uniqueIds)
+        .eq('tenant_id', tenantId);
+      if (error) throw error;
+      const byId = new Map((assets || []).map((a) => [a.id, a]));
+      checkRows = uniqueIds.map((aid) => ({
+        asset_id: aid,
+        asset: byId.get(aid) ?? null,
+      }));
+    }
+  } else {
+    const { data, error } = await supabase
+      .from('booking_assets')
+      .select('asset_id, assets(id, name, status, tenant_id)')
+      .eq('booking_id', bookingId);
+    if (error) throw error;
+
+    checkRows = (data || []).map((row) => {
+      const joined = getJoinedBooking(
+        row.assets as
+          | { id: string; name: string; status: string; tenant_id: string }
+          | Array<{ id: string; name: string; status: string; tenant_id: string }>
+          | null,
+      );
+      return {
+        asset_id: row.asset_id,
+        asset: joined && joined.tenant_id === tenantId ? joined : null,
+      };
+    });
+  }
+
+  const verdict = evaluateBookingAssetsForTransition(checkRows, targetStatus);
+  if (!verdict.allowed) {
+    throw new HttpError(409, verdict.reason || 'Booking assets are unavailable for this action.');
+  }
+}
+
 export async function syncAssetsForBookingStatus(
   supabase: TypedSupabaseClient,
   tenantId: string,
@@ -240,7 +348,7 @@ export async function syncAssetsForBookingStatus(
       .from('assets')
       .update({ status: 'Rented', updated_at: nowIso })
       .in('id', assetIds)
-      .neq('status', 'Maintenance')
+      .not('status', 'in', '("Maintenance","Archived")')
       .eq('tenant_id', tenantId);
     if (error) throw error;
     return;
@@ -258,7 +366,7 @@ export async function syncAssetsForBookingStatus(
         .from('assets')
         .update({ status: 'Available', updated_at: nowIso })
         .in('id', toReleaseIds)
-        .neq('status', 'Maintenance')
+        .not('status', 'in', '("Maintenance","Archived")')
         .eq('tenant_id', tenantId);
       if (error) throw error;
     }

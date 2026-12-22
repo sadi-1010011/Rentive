@@ -1,8 +1,9 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { CalendarDays, MessageCircle, Phone, Store, Truck } from 'lucide-react';
+import { AlertTriangle, CalendarDays, MessageCircle, Phone, Store, Truck } from 'lucide-react';
 import { getBookingLedger } from '@/api/mappers';
 import { Button, StatusBadge } from '@/components/ui';
+import { getBookingAssetIssue } from '@/lib/domain';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { getInclusiveRentalDays, getInitials, isBookingFuture, toLocalDateKey } from '@/lib/utils';
 import type { Booking } from '@/types';
@@ -44,6 +45,10 @@ export function BookingCard({
   const isOverdueReturn = Boolean(
     endKey && endKey < toLocalDateKey() && ['Active', 'Out for Delivery'].includes(booking.status),
   );
+  const assetIssue =
+    booking.status === 'Completed' || booking.status === 'Cancelled'
+      ? null
+      : getBookingAssetIssue(booking);
 
   return (
     <motion.div
@@ -121,6 +126,16 @@ export function BookingCard({
               </span>
             )}
           </div>
+
+          {assetIssue && (
+            <div
+              role="alert"
+              className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{assetIssue.message}</span>
+            </div>
+          )}
         </div>
       </button>
 
@@ -175,11 +190,13 @@ export function BookingCard({
               size="sm"
               variant="primary"
               onClick={(e) => onHandover(e, booking)}
-              disabled={isUpdating || isBookingFuture(booking.rawStartDate)}
+              disabled={isUpdating || isBookingFuture(booking.rawStartDate) || Boolean(assetIssue)}
               title={
-                isBookingFuture(booking.rawStartDate)
-                  ? `Scheduled for ${booking.startDate}`
-                  : 'Hand over item to customer'
+                assetIssue
+                  ? assetIssue.message
+                  : isBookingFuture(booking.rawStartDate)
+                    ? `Scheduled for ${booking.startDate}`
+                    : 'Hand over item to customer'
               }
             >
               Handover
@@ -191,7 +208,8 @@ export function BookingCard({
                 size="sm"
                 variant="primary"
                 onClick={(e) => onMarkReturned(e, booking)}
-                disabled={isUpdating}
+                disabled={isUpdating || Boolean(assetIssue)}
+                title={assetIssue ? assetIssue.message : 'Mark item returned'}
               >
                 Mark Returned
               </Button>

@@ -36,9 +36,17 @@ export function BookingExtendPanel({
   const extendMutation = useMutation({
     mutationFn: () => bookingsApi.extend(bookingId, newEndDate),
     onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(bookingId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
       queryClient.invalidateQueries({ queryKey: queryKeys.assets });
-      queryClient.invalidateQueries({ queryKey: queryKeys.analyticsAll });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.analyticsAll,
+        refetchType: 'all',
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboardMetrics,
+        refetchType: 'all',
+      });
       toast.success(
         `Extended by ${res.addedDays} day${res.addedDays === 1 ? '' : 's'} (+${currencySymbol}${res.deltaAmount.toFixed(2)})`,
       );

@@ -14,11 +14,13 @@ import {
 import { escapeEmailHtml } from '../services/email.service';
 import { sumCollectedRevenueInWindow } from '../services/analytics.service';
 import {
+  evaluateBookingAssetsForTransition,
   isRevenueCollectionKind,
   summarizePayments,
   validateLedgerEntry,
   validateLedgerReversal,
 } from '../services/booking.service';
+import { evaluateAssetDeletionBlockers } from '../services/assetStatus.service';
 
 describe('pagination utils', () => {
   it('returns null when neither page nor limit is supplied', () => {
@@ -306,5 +308,161 @@ describe('payment ledger summary', () => {
     ];
 
     assert.equal(sumCollectedRevenueInWindow(rows, windowStart, windowEnd), 4200);
+  });
+});
+
+describe('asset deletion guard', () => {
+  it('allows deletion when asset has only cancelled bookings and completed maintenance logs', () => {
+    const result = evaluateAssetDeletionBlockers({
+      assetName: 'Sony FX3',
+      bookings: [
+        {
+          id: '11111111-2222-3333-4444-555555555555',
+          status: 'Cancelled',
+          start_date: '2026-12-20T00:00:00Z',
+          end_date: '2026-12-22T00:00:00Z',
+          customerName: 'Asha',
+        },
+      ],
+      maintenanceLogs: [
+        { id: 'm1', description: 'Lens clean', status: 'Completed', date: '2026-12-01' },
+      ],
+    });
+
+    assert.equal(result.canDelete, true);
+    assert.equal(result.blockingBookings.length, 0);
+    assert.equal(result.blockingMaintenance.length, 0);
+    assert.equal(result.message, null);
+  });
+
+  it('blocks deletion for any non-cancelled booking (including Ready for Pickup and Completed) and names it', () => {
+    const live = evaluateAssetDeletionBlockers({
+      assetName: 'Sony A7IV',
+      bookings: [
+        {
+          id: '8af55397-8558-40ac-9208-d222c5c58c76',
+          status: 'Ready for Pickup',
+          start_date: '2026-12-22T12:00:00Z',
+          end_date: '2026-12-23T12:00:00Z',
+          customerName: 'RETEST Customer',
+        },
+      ],
+      maintenanceLogs: [],
+    });
+
+    assert.equal(live.canDelete, false);
+    assert.equal(live.blockingBookings.length, 1);
+    assert.equal(live.blockingBookings[0].reference, '#8AF55397');
+    assert.match(live.message || '', /#8AF55397/);
+    assert.match(live.message || '', /RETEST Customer/);
+    assert.match(live.message || '', /Ready for Pickup/);
+    assert.match(live.message || '', /Archive it instead/i);
+
+    const completed = evaluateAssetDeletionBlockers({
+      assetName: 'Sony A7IV',
+      bookings: [
+        {
+          id: '3100b4e3-0277-4203-90c0-e9bbe445f622',
+          status: 'Completed',
+          start_date: '2026-12-20T12:00:00Z',
+          end_date: '2026-12-21T12:00:00Z',
+          customerName: 'Past Client',
+        },
+      ],
+      maintenanceLogs: [],
+    });
+
+    assert.equal(completed.canDelete, false);
+    assert.match(completed.message || '', /#3100B4E3/);
+    assert.match(completed.message || '', /Completed/);
+  });
+
+  it('blocks deletion for open maintenance tickets including null status', () => {
+    const result = evaluateAssetDeletionBlockers({
+      assetName: 'Aputure 600D',
+      bookings: [],
+      maintenanceLogs: [
+        { id: 'm1', description: 'Replace ballast fan', status: 'Pending', date: '2026-12-22' },
+        { id: 'm2', description: 'Old check', status: 'Completed', date: '2026-11-01' },
+        { id: 'm3', description: 'Cable repair', status: null, date: '2026-12-23' },
+      ],
+    });
+
+    assert.equal(result.canDelete, false);
+    assert.equal(result.blockingMaintenance.length, 2);
+    assert.match(result.message || '', /2 open maintenance tickets/i);
+    assert.match(result.message || '', /Replace ballast fan/);
+  });
+
+  it('deduplicates blocking bookings and combines booking and maintenance reasons', () => {
+    const id = '43c11007-9ef0-4254-8137-eb9cde20feaa';
+    const result = evaluateAssetDeletionBlockers({
+      assetName: 'DJI RS4',
+      bookings: [
+        { id, status: 'Active', start_date: '2026-12-20', end_date: '2026-12-22', customerName: 'Ria' },
+        { id, status: 'Active', start_date: '2026-12-20', end_date: '2026-12-22', customerName: 'Ria' },
+      ],
+      maintenanceLogs: [
+        { id: 'm1', description: 'Motor calibration', status: 'Pending', date: '2026-12-22' },
+      ],
+    });
+
+    assert.equal(result.canDelete, false);
+    assert.equal(result.blockingBookings.length, 1);
+    assert.equal(result.blockingMaintenance.length, 1);
+    assert.match(result.message || '', /#43C11007/);
+    assert.match(result.message || '', /Motor calibration/);
+  });
+});
+
+describe('handover and return asset guard', () => {
+  it('blocks handover and return for orphaned bookings with missing/deleted assets', () => {
+    const handoverEmpty = evaluateBookingAssetsForTransition([], 'Active');
+    assert.equal(handoverEmpty.allowed, false);
+    assert.match(handoverEmpty.reason || '', /deleted or is missing/i);
+
+    const deliveryNull = evaluateBookingAssetsForTransition(
+      [{ asset_id: 'a1', asset: null }],
+      'Out for Delivery',
+    );
+    assert.equal(deliveryNull.allowed, false);
+
+    const returnEmpty = evaluateBookingAssetsForTransition([], 'Completed');
+    assert.equal(returnEmpty.allowed, false);
+    assert.match(returnEmpty.reason || '', /deleted or is missing/i);
+  });
+
+  it('blocks handover and return when any linked asset is archived', () => {
+    const archivedRows = [
+      { asset_id: 'a1', asset: { id: 'a1', name: 'Canon R5', status: 'Available' } },
+      { asset_id: 'a2', asset: { id: 'a2', name: 'RF 24-70mm', status: 'Archived' } },
+    ];
+
+    const handover = evaluateBookingAssetsForTransition(archivedRows, 'Active');
+    assert.equal(handover.allowed, false);
+    assert.match(handover.reason || '', /RF 24-70mm/);
+    assert.match(handover.reason || '', /archived/i);
+
+    const ret = evaluateBookingAssetsForTransition(archivedRows, 'Completed');
+    assert.equal(ret.allowed, false);
+    assert.match(ret.reason || '', /RF 24-70mm/);
+  });
+
+  it('allows cancellation of orphaned/archived bookings and allows normal active transitions', () => {
+    assert.equal(evaluateBookingAssetsForTransition([], 'Cancelled').allowed, true);
+    assert.equal(
+      evaluateBookingAssetsForTransition(
+        [{ asset_id: 'a1', asset: { id: 'a1', name: 'Canon R5', status: 'Available' } }],
+        'Active',
+      ).allowed,
+      true,
+    );
+    assert.equal(
+      evaluateBookingAssetsForTransition(
+        [{ asset_id: 'a1', asset: { id: 'a1', name: 'Canon R5', status: 'Rented' } }],
+        'Completed',
+      ).allowed,
+      true,
+    );
   });
 });

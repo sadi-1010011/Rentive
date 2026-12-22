@@ -52,6 +52,7 @@ export function ItemsStep({
   const groupedWizardAssets = useMemo(() => {
     const map: Record<string, GroupedWizardAsset> = {};
     for (const asset of assets) {
+      if (asset.status === 'Archived') continue;
       if (!map[asset.name]) {
         map[asset.name] = {
           ...asset,

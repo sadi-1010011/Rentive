@@ -5,8 +5,13 @@ import { bookingsApi } from '@/api';
 import { Button } from '@/components/ui';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
-import type { PaymentLedgerKind } from '@/types';
-import { getErrorMessage } from '@/types/api';
+import type { BookingStatus, PaymentLedgerKind, PaymentLedgerSummary } from '@/types';
+import {
+  getErrorMessage,
+  type ApiBooking,
+  type ApiPaymentEntry,
+  type PaymentLedgerResponse,
+} from '@/types/api';
 
 const KIND_META: Record<
   PaymentLedgerKind,
@@ -103,11 +108,55 @@ export function BookingPaymentsLedger({
     queryFn: () => bookingsApi.listPayments(bookingId),
   });
 
-  const invalidateLedgerQueries = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(bookingId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
-    queryClient.invalidateQueries({ queryKey: queryKeys.analyticsAll });
-    queryClient.invalidateQueries({ queryKey: queryKeys.dashboardMetrics });
+  const syncCachesAfterLedgerChange = (
+    newEntry: ApiPaymentEntry | undefined,
+    nextSummary: PaymentLedgerSummary,
+    nextBookingStatus?: string,
+  ) => {
+    queryClient.setQueryData<PaymentLedgerResponse>(
+      queryKeys.bookingPayments(bookingId),
+      (prev) => {
+        const prevList = prev?.payments ?? [];
+        const merged =
+          newEntry && !prevList.some((p) => p.id === newEntry.id)
+            ? [newEntry, ...prevList].sort(
+                (a, b) => new Date(b.paid_at).getTime() - new Date(a.paid_at).getTime(),
+              )
+            : prevList;
+        return {
+          payments: merged,
+          summary: nextSummary,
+        };
+      },
+    );
+
+    queryClient.setQueryData<ApiBooking[]>(queryKeys.bookings, (prev) => {
+      if (!Array.isArray(prev)) return prev;
+      return prev.map((b) =>
+        b.id === bookingId
+          ? {
+              ...b,
+              ledger: nextSummary,
+              ...(nextBookingStatus ? { status: nextBookingStatus as BookingStatus } : {}),
+            }
+          : b,
+      );
+    });
+  };
+
+  const invalidateLedgerQueries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(bookingId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.analyticsAll,
+        refetchType: 'all',
+      }),
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboardMetrics,
+        refetchType: 'all',
+      }),
+    ]);
   };
 
   const addMutation = useMutation({
@@ -119,7 +168,8 @@ export function BookingPaymentsLedger({
         note: note.trim() || undefined,
       }),
     onSuccess: (res) => {
-      invalidateLedgerQueries();
+      syncCachesAfterLedgerChange(res.payment, res.summary, res.bookingStatus);
+      void invalidateLedgerQueries();
       toast.success('Ledger entry recorded');
       setShowForm(false);
       setNote('');
@@ -138,7 +188,8 @@ export function BookingPaymentsLedger({
     mutationFn: ({ paymentId, reason }: { paymentId: string; reason: string }) =>
       bookingsApi.reversePayment(bookingId, paymentId, reason),
     onSuccess: (res) => {
-      invalidateLedgerQueries();
+      syncCachesAfterLedgerChange(res.reversal, res.summary);
+      void invalidateLedgerQueries();
       toast.success('Ledger entry reversed');
       setReversingId(null);
       setReversalReason('');

@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  Archive,
+  ArchiveRestore,
   Calendar,
   CalendarCheck2,
   CheckCircle,
@@ -21,7 +23,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ActionSheetModal } from '@/components/shared';
 import {
   Button,
-  ConfirmDialog,
   EmptyState,
   LoadMoreFooter,
   PageHeader,
@@ -44,8 +45,9 @@ import { getConflictingAssetIds, reconcileEffectiveAssets } from '@/lib/domain';
 import { getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Asset } from '@/types';
-import type { CreateAssetPayload } from '@/types/api';
+import { getAssetDeleteBlockedError, type CreateAssetPayload } from '@/types/api';
 import { AssetCard } from './inventory/AssetCard';
+import { AssetDeleteDialog } from './inventory/AssetDeleteDialog';
 import { AssetForm } from './inventory/AssetForm';
 import { AvailabilityFilterPanel } from './inventory/AvailabilityFilterPanel';
 import { CsvImportModal } from './inventory/CsvImportModal';
@@ -71,7 +73,7 @@ export default function Inventory() {
   );
   const [showAddForm, setShowAddForm] = useState(searchParams.get('openAddForm') === 'true');
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
-  const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
+  const [deletingAsset, setDeletingAsset] = useState<Asset | null>(null);
   const [actionAsset, setActionAsset] = useState<Asset | null>(null);
   const [showCsvImport, setShowCsvImport] = useState(false);
   const [statusFilter, setStatusFilter] = useState(searchParams.get('statusFilter') || 'All');
@@ -125,6 +127,7 @@ export default function Inventory() {
   const unitCountsMap = useMemo(() => {
     const map = new Map<string, { total: number; available: number }>();
     for (const asset of effectiveAssets) {
+      if (asset.status === 'Archived') continue;
       const entry = map.get(asset.name) || { total: 0, available: 0 };
       entry.total += 1;
       if (asset.status === 'Available') entry.available += 1;
@@ -141,7 +144,10 @@ export default function Inventory() {
         asset.sku.toLowerCase().includes(query) ||
         asset.id.toLowerCase().includes(query);
 
-      const matchesStatus = statusFilter === 'All' ? true : asset.status === statusFilter;
+      const matchesStatus =
+        statusFilter === 'All'
+          ? asset.status !== 'Archived'
+          : asset.status === statusFilter;
       const matchesCategory =
         selectedCategory === 'All Items' ? true : asset.category === selectedCategory;
       const isAvailableByDate =
@@ -160,16 +166,19 @@ export default function Inventory() {
     let available = 0;
     let rented = 0;
     let maintenance = 0;
+    let archived = 0;
     for (const a of effectiveAssets) {
       if (a.status === 'Available') available++;
       else if (a.status === 'Rented') rented++;
       else if (a.status === 'Maintenance') maintenance++;
+      else if (a.status === 'Archived') archived++;
     }
     return {
-      all: effectiveAssets.length,
+      all: effectiveAssets.length - archived,
       available,
       rented,
       maintenance,
+      archived,
     };
   }, [effectiveAssets]);
 
@@ -417,7 +426,7 @@ export default function Inventory() {
         options={
           actionAsset
             ? [
-                ...(actionAsset.status !== 'Maintenance'
+                ...(actionAsset.status !== 'Maintenance' && actionAsset.status !== 'Archived'
                   ? [
                       {
                         id: 'quick-book',
@@ -449,7 +458,7 @@ export default function Inventory() {
                     setShowAddForm(true);
                   },
                 },
-                ...(actionAsset.status !== 'Rented'
+                ...(actionAsset.status !== 'Rented' && actionAsset.status !== 'Archived'
                   ? [
                       {
                         id: 'toggle-maintenance',
@@ -486,9 +495,42 @@ export default function Inventory() {
                     ]
                   : []),
                 {
+                  id: 'toggle-archive',
+                  label: actionAsset.status === 'Archived' ? 'Restore Asset' : 'Archive Asset',
+                  description:
+                    actionAsset.status === 'Archived'
+                      ? 'Return this asset to active inventory'
+                      : 'Hide from new bookings while keeping history',
+                  icon:
+                    actionAsset.status === 'Archived' ? (
+                      <ArchiveRestore className="text-success h-4.5 w-4.5" />
+                    ) : (
+                      <Archive className="text-ink-secondary h-4.5 w-4.5" />
+                    ),
+                  iconWrapperClassName:
+                    'bg-surface border-edge text-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border',
+                  onClick: () => {
+                    const nextStatus =
+                      actionAsset.status === 'Archived' ? 'Available' : 'Archived';
+                    updateAssetMutation.mutate(
+                      { id: actionAsset.id, status: nextStatus },
+                      {
+                        onSuccess: () => {
+                          toast.success(
+                            nextStatus === 'Archived'
+                              ? 'Asset archived. View it under Arch filter.'
+                              : 'Asset restored to inventory.',
+                          );
+                          setActionAsset(null);
+                        },
+                      },
+                    );
+                  },
+                },
+                {
                   id: 'delete-asset',
                   label: 'Delete Asset',
-                  description: 'Permanently remove from inventory',
+                  description: 'Permanently remove if unused',
                   icon: <Trash2 className="h-4.5 w-4.5" />,
                   containerClassName:
                     'border-danger/20 bg-red-50/70 hover:bg-red-100/70 dark:bg-red-950/40 dark:hover:bg-red-950/60 flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors',
@@ -496,7 +538,7 @@ export default function Inventory() {
                     'text-danger flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 dark:bg-red-950/60',
                   labelClassName: 'text-danger block text-sm font-bold',
                   onClick: () => {
-                    setDeletingAssetId(actionAsset.id);
+                    setDeletingAsset(actionAsset);
                     setActionAsset(null);
                   },
                 },
@@ -505,23 +547,41 @@ export default function Inventory() {
         }
       />
 
-      <ConfirmDialog
-        isOpen={Boolean(deletingAssetId)}
-        onClose={() => setDeletingAssetId(null)}
-        onConfirm={() => {
-          if (!deletingAssetId) return;
-          deleteAssetMutation.mutate(deletingAssetId, {
+      <AssetDeleteDialog
+        asset={deletingAsset}
+        onClose={() => setDeletingAsset(null)}
+        isDeleting={deleteAssetMutation.isPending}
+        isArchiving={updateAssetMutation.isPending}
+        onConfirmDelete={(asset, onBlocked) => {
+          deleteAssetMutation.mutate(asset.id, {
             onSuccess: () => {
               toast.success('Asset deleted from inventory');
-              setDeletingAssetId(null);
+              setDeletingAsset(null);
+            },
+            onError: (err) => {
+              const blocked = getAssetDeleteBlockedError(err);
+              if (blocked) {
+                onBlocked({
+                  message: blocked.error,
+                  canArchive: blocked.canArchive,
+                  blockingBookings: blocked.blockingBookings,
+                  blockingMaintenance: blocked.blockingMaintenance,
+                });
+              }
             },
           });
         }}
-        title="Delete Asset"
-        message="Are you sure you want to delete this asset? This action cannot be undone."
-        confirmLabel="Delete"
-        variant="danger"
-        loading={deleteAssetMutation.isPending}
+        onArchive={(asset) => {
+          updateAssetMutation.mutate(
+            { id: asset.id, status: 'Archived' },
+            {
+              onSuccess: () => {
+                toast.success('Asset archived. View it under the Arch filter.');
+                setDeletingAsset(null);
+              },
+            },
+          );
+        }}
       />
 
       <CsvImportModal

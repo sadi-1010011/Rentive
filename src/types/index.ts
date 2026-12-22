@@ -7,7 +7,7 @@ import { z } from 'zod/v4';
 
 // ─── Status & Enum Types ───────────────────────────────────────────────────────
 
-export type AssetStatus = 'Available' | 'Rented' | 'Maintenance';
+export type AssetStatus = 'Available' | 'Rented' | 'Maintenance' | 'Archived';
 
 export type BookingStatus =
   | 'Draft'
@@ -89,7 +89,7 @@ export interface Booking {
   paymentMethod?: PaymentMethod | null;
   discountType?: DiscountType | null;
   discountValue?: number | null;
-  rentedAssets?: { name: string; id?: string; rate: number }[];
+  rentedAssets?: { name: string; id?: string; rate: number; status?: AssetStatus }[];
   cancellationReason?: string;
   ledger?: PaymentLedgerSummary;
 }

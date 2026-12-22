@@ -41,6 +41,13 @@ export default function Dashboard() {
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('week');
   const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
+  const activeViewingBooking = useMemo(
+    () =>
+      viewingBooking
+        ? (bookings.find((b) => b.id === viewingBooking.id) ?? viewingBooking)
+        : null,
+    [viewingBooking, bookings],
+  );
   const [completedAgendaItems, setCompletedAgendaItems] = useState<Set<string>>(new Set());
 
   const { revenueData, receivablesFormatted, depositsHeldFormatted, openBalancesCount } =
@@ -80,7 +87,8 @@ export default function Dashboard() {
   );
 
   const effectiveAssets = useMemo(
-    () => reconcileEffectiveAssets(assets, bookings),
+    () =>
+      reconcileEffectiveAssets(assets, bookings).filter((a) => a.status !== 'Archived'),
     [assets, bookings],
   );
 
@@ -267,7 +275,7 @@ export default function Dashboard() {
       />
 
       <BookingDetailsModal
-        booking={viewingBooking}
+        booking={activeViewingBooking}
         currencySymbol={currencySymbol}
         onClose={() => setViewingBooking(null)}
       />

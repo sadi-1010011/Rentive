@@ -107,6 +107,11 @@ export const ASSET_STATUS_STYLES: Record<string, { bg: string; text: string; dot
     text: 'text-[#93000a] dark:text-red-300',
     dot: 'bg-danger dark:bg-red-400',
   },
+  Archived: {
+    bg: 'bg-gray-100 dark:bg-stone-800',
+    text: 'text-gray-600 dark:text-stone-400',
+    dot: 'bg-gray-400 dark:bg-stone-500',
+  },
 };
 
 export const BOOKING_STATUS_STYLES: Record<string, { bg: string; text: string }> = {

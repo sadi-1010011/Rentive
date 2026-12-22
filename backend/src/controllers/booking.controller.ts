@@ -9,6 +9,7 @@ import {
   summarizePayments,
   syncAssetsForBookingStatus,
   validateBookingAssetsAvailability,
+  verifyBookingAssetsForTransition,
   verifyCustomerOwnership,
 } from '../services/booking.service';
 import type { Database, Json } from '../types/database.types';
@@ -86,7 +87,7 @@ export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) 
     const { data, error } = await supabase
       .from('bookings')
       .select(
-        '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate))',
+        '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate, status))',
       )
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false });
@@ -100,7 +101,7 @@ export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) 
   let query = supabase
     .from('bookings')
     .select(
-      '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate))',
+      '*, customers(name, email, phone, tier, avatar_url), booking_assets(asset_id, assets(id, name, sku, daily_rate, status))',
       { count: 'exact' },
     )
     .eq('tenant_id', tenantId);
@@ -433,6 +434,18 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
       throw new HttpError(
         400,
         'Booking must be handed over (Active or Out for Delivery) before it can be marked Completed.',
+      );
+    }
+
+    if (['Active', 'Out for Delivery', 'Completed'].includes(updates.status)) {
+      await verifyBookingAssetsForTransition(
+        supabase,
+        tenantId,
+        id,
+        updates.status,
+        Array.isArray(asset_ids)
+          ? Array.from(new Set(asset_ids.map((aid) => requireUuid(aid, 'asset_id'))))
+          : undefined,
       );
     }
   }

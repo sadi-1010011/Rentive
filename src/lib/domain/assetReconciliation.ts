@@ -20,7 +20,7 @@ export function reconcileEffectiveAssets(
   }
 
   return assets.map((asset) => {
-    if (asset.status === 'Maintenance') return asset;
+    if (asset.status === 'Maintenance' || asset.status === 'Archived') return asset;
     if (activeRentedAssetIds.has(asset.id)) {
       return { ...asset, status: 'Rented' as const };
     }

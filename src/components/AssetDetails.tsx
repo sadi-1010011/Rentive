@@ -4,7 +4,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, CalendarDays, QrCode } from 'lucide-react';
+import { Calendar as CalendarIcon, CalendarDays, QrCode, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Button,
@@ -21,12 +21,15 @@ import {
   useBookingsQuery,
   useCompleteMaintenanceMutation,
   useCreateMaintenanceMutation,
+  useDeleteAssetMutation,
   useInfiniteMaintenanceLogsQuery,
   useUpdateAssetMutation,
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
 import { getCurrencySymbol, isBookingCurrentlyActive, parseLocalDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
+import { getAssetDeleteBlockedError } from '@/types/api';
+import { AssetDeleteDialog } from './inventory/AssetDeleteDialog';
 import { AssetAvailabilityCalendar } from './inventory/AssetDetails/AssetAvailabilityCalendar';
 import { AssetHeroGallery } from './inventory/AssetDetails/AssetHeroGallery';
 import { AssetHistoryTab } from './inventory/AssetDetails/AssetHistoryTab';
@@ -53,6 +56,7 @@ export default function AssetDetails() {
   const createMaintenanceMutation = useCreateMaintenanceMutation(assetId);
   const completeMaintenanceMutation = useCompleteMaintenanceMutation(assetId);
   const updateAssetMutation = useUpdateAssetMutation(assetId);
+  const deleteAssetMutation = useDeleteAssetMutation();
 
   const [activeTab, setActiveTab] = useState<'Overview' | 'Calendar' | 'Maintenance' | 'History'>(
     'Overview',
@@ -61,6 +65,7 @@ export default function AssetDetails() {
   const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showLightbox, setShowLightbox] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const assetBookings = useMemo(() => {
     if (!assetId) return [];
@@ -75,6 +80,7 @@ export default function AssetDetails() {
   const effectiveStatus = useMemo(() => {
     if (!asset) return 'Available' as const;
     if (asset.status === 'Maintenance') return 'Maintenance' as const;
+    if (asset.status === 'Archived') return 'Archived' as const;
     const hasActiveRental = assetBookings.some((b) =>
       isBookingCurrentlyActive(b.status, b.rawStartDate),
     );
@@ -115,13 +121,15 @@ export default function AssetDetails() {
     return Math.min(100, Math.round((bookedDaysThisYear / daysInYear) * 100));
   }, [assetBookings]);
 
-  const handleUpdateAssetStatus = (status: 'Available' | 'Maintenance') => {
+  const handleUpdateAssetStatus = (status: 'Available' | 'Maintenance' | 'Archived') => {
     if (!assetId) return;
     updateAssetMutation.mutate(
       { id: assetId, status },
       {
         onSuccess: () => {
-          toast.success(`Asset marked ${status}.`);
+          toast.success(
+            status === 'Archived' ? 'Asset archived.' : `Asset marked ${status}.`,
+          );
         },
       },
     );
@@ -200,6 +208,15 @@ export default function AssetDetails() {
                 aria-label="Printable QR label"
               >
                 <span className="hidden sm:inline">QR Label</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Trash2 className="text-danger h-4 w-4" />}
+                onClick={() => setShowDeleteDialog(true)}
+                aria-label="Delete asset"
+              >
+                <span className="hidden sm:inline">Delete</span>
               </Button>
               <StatusBadge status={effectiveStatus} type="asset" />
             </div>
@@ -312,12 +329,16 @@ export default function AssetDetails() {
         <Button
           variant="primary"
           size="md"
-          disabled={effectiveStatus === 'Maintenance'}
+          disabled={effectiveStatus === 'Maintenance' || effectiveStatus === 'Archived'}
           onClick={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true&prefillAssetId=${asset.id}`)}
           icon={<CalendarIcon className="h-4.5 w-4.5" />}
           className="flex-1"
         >
-          {effectiveStatus === 'Maintenance' ? 'Maintenance' : 'Book Now'}
+          {effectiveStatus === 'Maintenance'
+            ? 'Maintenance'
+            : effectiveStatus === 'Archived'
+              ? 'Archived'
+              : 'Book Now'}
         </Button>
         <Button
           variant="secondary"
@@ -370,6 +391,44 @@ export default function AssetDetails() {
           />
         </div>
       </Modal>
+
+      <AssetDeleteDialog
+        asset={showDeleteDialog ? asset : null}
+        onClose={() => setShowDeleteDialog(false)}
+        isDeleting={deleteAssetMutation.isPending}
+        isArchiving={updateAssetMutation.isPending}
+        onConfirmDelete={(target, onBlocked) => {
+          deleteAssetMutation.mutate(target.id, {
+            onSuccess: () => {
+              toast.success('Asset deleted from inventory');
+              setShowDeleteDialog(false);
+              navigate(ROUTES.INVENTORY);
+            },
+            onError: (err) => {
+              const blocked = getAssetDeleteBlockedError(err);
+              if (blocked) {
+                onBlocked({
+                  message: blocked.error,
+                  canArchive: blocked.canArchive,
+                  blockingBookings: blocked.blockingBookings,
+                  blockingMaintenance: blocked.blockingMaintenance,
+                });
+              }
+            },
+          });
+        }}
+        onArchive={(target) => {
+          updateAssetMutation.mutate(
+            { id: target.id, status: 'Archived' },
+            {
+              onSuccess: () => {
+                toast.success('Asset archived.');
+                setShowDeleteDialog(false);
+              },
+            },
+          );
+        }}
+      />
     </>
   );
 }

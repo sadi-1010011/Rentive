@@ -4,6 +4,7 @@ import { mapApiAsset } from '@/api/mappers';
 import { toast } from '@/hooks/useToast';
 import type { Asset } from '@/types';
 import {
+  getAssetDeleteBlockedError,
   getErrorMessage,
   type ApiAsset,
   type CreateAssetPayload,
@@ -74,6 +75,7 @@ export function useDeleteAssetMutation() {
       queryClient.invalidateQueries({ queryKey: queryKeys.analyticsAll });
     },
     onError: (err: unknown) => {
+      if (getAssetDeleteBlockedError(err)) return;
       toast.error(getErrorMessage(err, 'Failed to delete asset.'));
     },
   });

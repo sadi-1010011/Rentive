@@ -40,6 +40,7 @@ export interface ApiBookingAsset {
     name: string;
     sku?: string;
     daily_rate: number;
+    status?: AssetStatus;
   } | null;
 }
 
@@ -348,6 +349,57 @@ export interface CustomersSummary {
 
 export interface PaginatedCustomersResponse extends PaginatedResponse<ApiCustomer> {
   summary: CustomersSummary;
+}
+
+export interface AssetBlockingBooking {
+  id: string;
+  reference: string;
+  status: string;
+  customerName: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface AssetBlockingMaintenance {
+  id: string;
+  description: string;
+  status: string;
+  date: string;
+}
+
+export interface AssetDeletionCheckResponse {
+  assetId: string;
+  assetName: string;
+  status: AssetStatus;
+  canDelete: boolean;
+  canArchive: boolean;
+  blockingBookings: AssetBlockingBooking[];
+  blockingMaintenance: AssetBlockingMaintenance[];
+  message: string | null;
+}
+
+export interface AssetDeleteBlockedPayload {
+  error: string;
+  code: 'ASSET_DELETE_BLOCKED';
+  canArchive: boolean;
+  blockingBookings: AssetBlockingBooking[];
+  blockingMaintenance: AssetBlockingMaintenance[];
+}
+
+export function getAssetDeleteBlockedError(error: unknown): AssetDeleteBlockedPayload | null {
+  if (!error || typeof error !== 'object') return null;
+  const data = (error as { response?: { data?: Partial<AssetDeleteBlockedPayload> } }).response
+    ?.data;
+  if (data?.code === 'ASSET_DELETE_BLOCKED') {
+    return {
+      error: data.error || 'Cannot delete asset because it is referenced by active records.',
+      code: 'ASSET_DELETE_BLOCKED',
+      canArchive: data.canArchive ?? true,
+      blockingBookings: Array.isArray(data.blockingBookings) ? data.blockingBookings : [],
+      blockingMaintenance: Array.isArray(data.blockingMaintenance) ? data.blockingMaintenance : [],
+    };
+  }
+  return null;
 }
 
 export function getErrorMessage(

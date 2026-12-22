@@ -128,7 +128,9 @@ export function mapApiBooking(b: ApiBooking): Booking {
     ? bookedItems.length > 1
       ? `${firstAssetName} +${bookedItems.length - 1} more`
       : firstAssetName
-    : 'Multiple Items';
+    : bookedItems.length === 0
+      ? 'Deleted / Missing Asset'
+      : 'Multiple Items';
 
   return {
     id: b.id,
@@ -164,6 +166,7 @@ export function mapApiBooking(b: ApiBooking): Booking {
       id: ba.assets?.id || ba.asset_id,
       name: ba.assets?.name || 'Asset',
       rate: ba.assets?.daily_rate || 0,
+      status: ba.assets?.status,
     })),
     cancellationReason: b.cancellation_reason || reason,
     ledger: b.ledger,

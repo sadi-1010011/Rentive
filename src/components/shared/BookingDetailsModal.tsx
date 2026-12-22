@@ -19,7 +19,9 @@ import { Button, Modal, StatusBadge } from '@/components/ui';
 import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
+import { getBookingAssetIssue } from '@/lib/domain';
 import { getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
 import { BookingExtendPanel } from './BookingExtendPanel';
 import { BookingPaymentsLedger } from './BookingPaymentsLedger';
@@ -52,6 +54,7 @@ export function BookingDetailsModal({
   onDownloadInvoice,
 }: BookingDetailsModalProps) {
   void _onRecordPayment;
+  const userBilling = useAppStore((s) => s.user?.billing);
   const [sharingLink, setSharingLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -95,6 +98,8 @@ export function BookingDetailsModal({
     }
   };
 
+  const resolvedDeliveryFee = userBilling?.defaultDeliveryFee ?? DELIVERY_FEE;
+
   const insuranceCost = booking
     ? (() => {
         const days = getInclusiveRentalDays(
@@ -102,7 +107,13 @@ export function BookingDetailsModal({
           booking.rawEndDate || booking.endDate,
         );
         const count = booking.rentedAssets?.length || 1;
-        return (INSURANCE_RATES[booking.insuranceType] ?? 0) * days * count;
+        const rate =
+          booking.insuranceType === 'Premium'
+            ? (userBilling?.insurancePremiumRate ?? INSURANCE_RATES.Premium)
+            : booking.insuranceType === 'Basic'
+              ? (userBilling?.insuranceBasicRate ?? INSURANCE_RATES.Basic)
+              : 0;
+        return rate * days * count;
       })()
     : 0;
 
@@ -114,6 +125,11 @@ export function BookingDetailsModal({
     onMarkReturned ||
     onDownloadInvoice,
   );
+
+  const assetIssue =
+    booking && booking.status !== 'Completed' && booking.status !== 'Cancelled'
+      ? getBookingAssetIssue(booking)
+      : null;
 
   const footer = booking ? (
     hasBookingActions ? (
@@ -159,11 +175,13 @@ export function BookingDetailsModal({
           <Button
             variant="primary"
             className="w-full sm:w-auto"
-            disabled={isUpdating || isBookingFuture(booking.rawStartDate)}
+            disabled={isUpdating || isBookingFuture(booking.rawStartDate) || Boolean(assetIssue)}
             title={
-              isBookingFuture(booking.rawStartDate)
-                ? `Scheduled for ${booking.startDate}`
-                : 'Hand over item to customer'
+              assetIssue
+                ? assetIssue.message
+                : isBookingFuture(booking.rawStartDate)
+                  ? `Scheduled for ${booking.startDate}`
+                  : 'Hand over item to customer'
             }
             onClick={(e) => onHandover(e, booking)}
           >
@@ -177,7 +195,8 @@ export function BookingDetailsModal({
             <Button
               variant="primary"
               className="bg-success w-full border-transparent text-white hover:bg-[#1a4a20] sm:w-auto"
-              disabled={isUpdating}
+              disabled={isUpdating || Boolean(assetIssue)}
+              title={assetIssue ? assetIssue.message : 'Mark item returned'}
               onClick={(e) => onMarkReturned(e, booking)}
             >
               Mark Returned
@@ -289,6 +308,16 @@ export function BookingDetailsModal({
               <StatusBadge status={booking.status} type="booking" />
             </div>
           </div>
+
+          {assetIssue && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>{assetIssue.message}</span>
+            </div>
+          )}
 
           {booking.status === 'Cancelled' && booking.cancellationReason && (
             <div className="rounded-xl border border-[#93000a]/20 bg-[#ffdad6]/50 p-4 dark:bg-red-950/40">
@@ -412,16 +441,16 @@ export function BookingDetailsModal({
               {booking.deliveryType === 'Delivery' && (
                 <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                   <span>Delivery Fee</span>
-                  <span>
+                  <span className="tabular-nums">
                     {currencySymbol}
-                    {DELIVERY_FEE.toFixed(2)}
+                    {resolvedDeliveryFee.toFixed(2)}
                   </span>
                 </div>
               )}
               {booking.insuranceType !== 'None' && (
                 <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
                   <span>Insurance ({booking.insuranceType})</span>
-                  <span>
+                  <span className="tabular-nums">
                     {currencySymbol}
                     {insuranceCost.toFixed(2)}
                   </span>
@@ -430,9 +459,21 @@ export function BookingDetailsModal({
               {(booking.discount || 0) > 0 && (
                 <div className="flex items-center justify-between font-semibold text-[#25D366]">
                   <span>Discount Applied</span>
-                  <span>
+                  <span className="tabular-nums">
                     -{currencySymbol}
                     {booking.discount?.toFixed(2)}
+                  </span>
+                </div>
+              )}
+              {(booking.taxAmount || 0) > 0 && (
+                <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
+                  <span>
+                    {booking.taxName || userBilling?.taxName || 'GST'}
+                    {booking.taxRate ? ` (${booking.taxRate}%)` : ''}
+                  </span>
+                  <span className="tabular-nums">
+                    {currencySymbol}
+                    {(booking.taxAmount || 0).toFixed(2)}
                   </span>
                 </div>
               )}
