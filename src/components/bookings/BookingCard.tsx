@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { CalendarDays, MessageCircle, Phone, Store, Truck } from 'lucide-react';
+import { getBookingLedger } from '@/api/mappers';
 import { Button, StatusBadge } from '@/components/ui';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { getInclusiveRentalDays, getInitials, isBookingFuture, toLocalDateKey } from '@/lib/utils';
@@ -33,7 +34,12 @@ export function BookingCard({
     booking.rawStartDate || booking.startDate,
     booking.rawEndDate || booking.endDate,
   );
-  const balanceDue = Math.max(0, booking.total - (booking.advancePaid || 0));
+  const ledger = getBookingLedger(booking);
+  const balanceDue = ledger.amountDue;
+  const totalCharged =
+    booking.status === 'Draft' || booking.status === 'Cancelled'
+      ? booking.total
+      : ledger.totalCharged;
   const endKey = toLocalDateKey(booking.rawEndDate || booking.endDate);
   const isOverdueReturn = Boolean(
     endKey && endKey < toLocalDateKey() && ['Active', 'Out for Delivery'].includes(booking.status),
@@ -122,7 +128,7 @@ export function BookingCard({
         <div className="flex items-center gap-2">
           <span className="text-ink text-sm font-extrabold tabular-nums">
             {currencySymbol}
-            {booking.total.toLocaleString('en-IN')}
+            {totalCharged.toLocaleString('en-IN')}
           </span>
           {(activeTab === 'Upcoming' || activeTab === 'Active') && booking.customerPhone && (
             <div className="flex items-center gap-1">

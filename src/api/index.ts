@@ -22,6 +22,7 @@ import type {
   CreateCategoryPayload,
   CreateCustomerPayload,
   CreateMaintenancePayload,
+  DashboardMetricsDto,
   ExtendBookingResponse,
   MaintenanceSummaryDto,
   PaginatedCustomersResponse,
@@ -152,9 +153,20 @@ export const bookingsApi = {
   ) => {
     const { data } = await api.post<{
       payment: ApiPaymentEntry;
-      advancePaid?: number;
       summary: PaymentLedgerResponse['summary'];
+      bookingStatus?: string;
+      advancePaid?: number;
     }>(`/bookings/${bookingId}/payments`, payload);
+    return data;
+  },
+  reversePayment: async (bookingId: string, paymentId: string, reason?: string) => {
+    const { data } = await api.post<{
+      reversal: ApiPaymentEntry;
+      summary: PaymentLedgerResponse['summary'];
+      balanceAfterReversal: number;
+    }>(`/bookings/${bookingId}/payments/${paymentId}/reverse`, {
+      reason: reason?.trim() || undefined,
+    });
     return data;
   },
   deletePayment: async (bookingId: string, paymentId: string) => {
@@ -229,6 +241,13 @@ export const billingApi = {
 export interface PublicInvoicePayload {
   invoiceNumber: string;
   booking: ApiBooking;
+  ledger?: PaymentLedgerResponse['summary'];
+  ledgerEntries?: Array<
+    Pick<
+      ApiPaymentEntry,
+      'id' | 'amount' | 'kind' | 'direction' | 'reversal_of' | 'method' | 'paid_at' | 'note' | 'created_at'
+    >
+  >;
   business: {
     name: string;
     address: string;
@@ -426,6 +445,10 @@ export const analyticsApi = {
     const { data } = await api.get<AnalyticsReportDto>('/analytics', {
       params: { timeframe },
     });
+    return data;
+  },
+  getDashboardMetrics: async () => {
+    const { data } = await api.get<DashboardMetricsDto>('/analytics/dashboard');
     return data;
   },
 };

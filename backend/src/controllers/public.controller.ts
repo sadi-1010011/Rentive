@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { summarizePayments } from '../services/booking.service';
 import { escapeEmailHtml, getAdminAlertEmail, sendEmail } from '../services/email.service';
 import { getAdminClient } from '../services/supabase';
 import { asyncHandler, HttpError } from '../utils/httpError';
@@ -115,13 +116,26 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
     throw new HttpError(404, 'Invoice not found or link has expired.');
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select(
-      'business_name, business_address, phone, currency, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
-    )
-    .eq('id', booking.tenant_id)
-    .maybeSingle();
+  const [{ data: profile }, { data: payments, error: payErr }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select(
+        'business_name, business_address, phone, currency, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
+      )
+      .eq('id', booking.tenant_id)
+      .maybeSingle(),
+    supabase
+      .from('payments')
+      .select('id, amount, kind, direction, reversal_of, method, paid_at, note, created_at')
+      .eq('booking_id', booking.id)
+      .eq('tenant_id', booking.tenant_id)
+      .order('paid_at', { ascending: true }),
+  ]);
+
+  if (payErr) throw payErr;
+
+  const ledgerEntries = payments || [];
+  const ledger = summarizePayments(ledgerEntries);
 
   const prefix = profile?.invoice_prefix || 'INV';
   const invoiceNumber = `${prefix}-${booking.id.slice(0, 8).toUpperCase()}`;
@@ -133,6 +147,8 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
   res.json({
     invoiceNumber,
     booking: safeBooking,
+    ledger,
+    ledgerEntries,
     business: {
       name: profile?.business_name || 'Rentive',
       address: profile?.business_address || '',

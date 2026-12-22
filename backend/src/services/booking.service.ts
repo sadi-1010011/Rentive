@@ -265,64 +265,247 @@ export async function syncAssetsForBookingStatus(
   }
 }
 
+export const REVENUE_COLLECTION_KINDS = new Set(['advance', 'balance', 'deposit_applied']);
+export const SYSTEM_CHARGE_KINDS = new Set(['rent_charge', 'rent_credit']);
+
+export function isRevenueCollectionKind(kind: string): boolean {
+  return REVENUE_COLLECTION_KINDS.has(kind);
+}
+
+export interface LedgerEntryRow {
+  id?: string;
+  amount: number | string;
+  kind: string;
+  direction?: number | null;
+  reversal_of?: string | null;
+  paid_at?: string;
+  method?: string;
+  note?: string | null;
+}
+
 export interface PaymentSummary {
-  rentPaid: number;
+  rentCharged: number;
+  lateFees: number;
+  damageFees: number;
+  extraFees: number;
+  totalCharged: number;
+  paymentsCollected: number;
+  depositApplied: number;
+  collected: number;
+  amountDue: number;
+  overpaid: number;
   depositHeld: number;
   depositRefunded: number;
   depositBalance: number;
-  damageFees: number;
-  lateFees: number;
-  extraFees: number;
 }
 
-export function summarizePayments(
-  rows: ReadonlyArray<{ amount: number | string; kind: string }>,
-): PaymentSummary {
-  let rentPaid = 0;
-  let depositHeld = 0;
-  let depositRefunded = 0;
-  let damageFees = 0;
-  let lateFees = 0;
+export function emptyPaymentSummary(): PaymentSummary {
+  return {
+    rentCharged: 0,
+    lateFees: 0,
+    damageFees: 0,
+    extraFees: 0,
+    totalCharged: 0,
+    paymentsCollected: 0,
+    depositApplied: 0,
+    collected: 0,
+    amountDue: 0,
+    overpaid: 0,
+    depositHeld: 0,
+    depositRefunded: 0,
+    depositBalance: 0,
+  };
+}
+
+function toPaise(value: number | string): number {
+  const num = Number(value || 0);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num * 100);
+}
+
+function fromPaise(paise: number): number {
+  return paise / 100;
+}
+
+export function summarizePayments(rows: ReadonlyArray<LedgerEntryRow>): PaymentSummary {
+  let rentChargedPaise = 0;
+  let lateFeesPaise = 0;
+  let damageFeesPaise = 0;
+  let paymentsCollectedPaise = 0;
+  let depositAppliedPaise = 0;
+  let depositHeldPaise = 0;
+  let depositRefundedPaise = 0;
 
   for (const row of rows) {
-    const amt = Number(row.amount || 0);
-    if (!Number.isFinite(amt) || amt <= 0) continue;
+    const amtPaise = toPaise(row.amount);
+    if (amtPaise <= 0) continue;
+    const dir = row.direction === -1 ? -1 : 1;
+    const signed = amtPaise * dir;
+
     switch (row.kind) {
-      case 'advance':
-      case 'balance':
-        rentPaid += amt;
+      case 'rent_charge':
+        rentChargedPaise += signed;
         break;
-      case 'deposit_hold':
-        depositHeld += amt;
-        break;
-      case 'deposit_refund':
-        depositRefunded += amt;
-        break;
-      case 'damage_fee':
-        damageFees += amt;
+      case 'rent_credit':
+        rentChargedPaise -= signed;
         break;
       case 'late_fee':
-        lateFees += amt;
+        lateFeesPaise += signed;
+        break;
+      case 'damage_fee':
+        damageFeesPaise += signed;
+        break;
+      case 'advance':
+      case 'balance':
+        paymentsCollectedPaise += signed;
+        break;
+      case 'deposit_applied':
+        depositAppliedPaise += signed;
+        break;
+      case 'deposit_hold':
+        depositHeldPaise += signed;
+        break;
+      case 'deposit_refund':
+        depositRefundedPaise += signed;
         break;
       default:
         break;
     }
   }
 
-  const round2 = (n: number) => Math.round(n * 100) / 100;
-  const rRent = round2(rentPaid);
-  const rHeld = round2(depositHeld);
-  const rRefunded = round2(depositRefunded);
-  const rDamage = round2(damageFees);
-  const rLate = round2(lateFees);
+  const extraFeesPaise = lateFeesPaise + damageFeesPaise;
+  const totalChargedPaise = rentChargedPaise + extraFeesPaise;
+  const collectedPaise = paymentsCollectedPaise + depositAppliedPaise;
+  const amountDuePaise = Math.max(0, totalChargedPaise - collectedPaise);
+  const overpaidPaise = Math.max(0, collectedPaise - totalChargedPaise);
+  const depositBalancePaise = Math.max(
+    0,
+    depositHeldPaise - depositRefundedPaise - depositAppliedPaise,
+  );
 
   return {
-    rentPaid: rRent,
-    depositHeld: rHeld,
-    depositRefunded: rRefunded,
-    depositBalance: round2(Math.max(0, rHeld - rRefunded - rDamage)),
-    damageFees: rDamage,
-    lateFees: rLate,
-    extraFees: round2(rDamage + rLate),
+    rentCharged: fromPaise(rentChargedPaise),
+    lateFees: fromPaise(lateFeesPaise),
+    damageFees: fromPaise(damageFeesPaise),
+    extraFees: fromPaise(extraFeesPaise),
+    totalCharged: fromPaise(totalChargedPaise),
+    paymentsCollected: fromPaise(paymentsCollectedPaise),
+    depositApplied: fromPaise(depositAppliedPaise),
+    collected: fromPaise(collectedPaise),
+    amountDue: fromPaise(amountDuePaise),
+    overpaid: fromPaise(overpaidPaise),
+    depositHeld: fromPaise(depositHeldPaise),
+    depositRefunded: fromPaise(depositRefundedPaise),
+    depositBalance: fromPaise(depositBalancePaise),
   };
+}
+
+export function validateLedgerEntry(
+  summary: PaymentSummary,
+  kind: string,
+  amount: number,
+): void {
+  const amtPaise = toPaise(amount);
+  if (amtPaise <= 0) {
+    throw new HttpError(400, 'Payment amount must be a positive number.');
+  }
+  if (SYSTEM_CHARGE_KINDS.has(kind)) {
+    throw new HttpError(400, `${kind} entries are system-managed and cannot be added manually.`);
+  }
+  const depositBalancePaise = toPaise(summary.depositBalance);
+  const amountDuePaise = toPaise(summary.amountDue);
+
+  if (kind === 'deposit_applied') {
+    if (amtPaise > depositBalancePaise) {
+      throw new HttpError(
+        400,
+        `Amount (${fromPaise(amtPaise)}) exceeds refundable deposit balance (${summary.depositBalance}).`,
+      );
+    }
+    if (amtPaise > amountDuePaise) {
+      throw new HttpError(
+        400,
+        `Amount (${fromPaise(amtPaise)}) exceeds current balance due (${summary.amountDue}).`,
+      );
+    }
+  } else if (kind === 'deposit_refund') {
+    if (amtPaise > depositBalancePaise) {
+      throw new HttpError(
+        400,
+        `Amount (${fromPaise(amtPaise)}) exceeds refundable deposit balance (${summary.depositBalance}).`,
+      );
+    }
+  }
+}
+
+export function validateLedgerReversal(
+  allEntries: ReadonlyArray<LedgerEntryRow>,
+  target: LedgerEntryRow,
+): void {
+  if ((target.direction ?? 1) !== 1) {
+    throw new HttpError(400, 'Cannot reverse a reversal entry.');
+  }
+  if (SYSTEM_CHARGE_KINDS.has(target.kind)) {
+    throw new HttpError(400, `System charge entries (${target.kind}) cannot be manually reversed.`);
+  }
+  if (target.id && allEntries.some((entry) => entry.reversal_of === target.id)) {
+    throw new HttpError(409, 'This payment entry has already been reversed.');
+  }
+  if (target.kind === 'deposit_hold') {
+    const summary = summarizePayments(allEntries);
+    if (toPaise(summary.depositBalance) < toPaise(target.amount)) {
+      throw new HttpError(
+        400,
+        `Cannot reverse deposit hold (${target.amount}): only ${summary.depositBalance} remains refundable.`,
+      );
+    }
+  }
+}
+
+/**
+ * Batch-loads payment rows for all given bookings in ONE query (zero N+1)
+ * and attaches derived `ledger` summaries to each booking object.
+ */
+export async function attachLedgersToBookings<T extends { id: string }>(
+  supabase: TypedSupabaseClient,
+  tenantId: string,
+  bookings: T[],
+): Promise<Array<T & { ledger: PaymentSummary }>> {
+  if (bookings.length === 0) return [];
+
+  const bookingIds = bookings.map((b) => b.id);
+  const { data: rows, error } = await supabase
+    .from('payments')
+    .select('booking_id, amount, kind, direction')
+    .eq('tenant_id', tenantId)
+    .in('booking_id', bookingIds);
+
+  if (error) throw error;
+
+  const grouped = new Map<string, LedgerEntryRow[]>();
+  for (const row of rows || []) {
+    const list = grouped.get(row.booking_id);
+    if (list) list.push(row);
+    else grouped.set(row.booking_id, [row]);
+  }
+
+  return bookings.map((booking) => ({
+    ...booking,
+    ledger: summarizePayments(grouped.get(booking.id) || []),
+  }));
+}
+
+export async function getBookingLedger(
+  supabase: TypedSupabaseClient,
+  tenantId: string,
+  bookingId: string,
+): Promise<PaymentSummary> {
+  const { data: rows, error } = await supabase
+    .from('payments')
+    .select('amount, kind, direction')
+    .eq('tenant_id', tenantId)
+    .eq('booking_id', bookingId);
+
+  if (error) throw error;
+  return summarizePayments(rows || []);
 }

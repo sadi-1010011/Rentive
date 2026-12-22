@@ -3,7 +3,9 @@ import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import {
+  attachLedgersToBookings,
   calculateAuthoritativeBookingTotals,
+  getBookingLedger,
   summarizePayments,
   syncAssetsForBookingStatus,
   validateBookingAssetsAvailability,
@@ -41,34 +43,29 @@ const BOOKING_STATUSES = [
   'Cancelled',
 ] as const;
 
-const PAYMENT_KINDS = [
+const MANUAL_PAYMENT_KINDS = [
   'advance',
   'balance',
   'deposit_hold',
   'deposit_refund',
+  'deposit_applied',
   'damage_fee',
   'late_fee',
 ] as const;
 
-async function syncAdvancePaidFromLedger(
-  supabase: ReturnType<typeof getAdminClient>,
-  tenantId: string,
-  bookingId: string,
-): Promise<number> {
-  const { data: rows, error } = await supabase
-    .from('payments')
-    .select('amount, kind')
-    .eq('booking_id', bookingId)
-    .eq('tenant_id', tenantId);
-  if (error) throw error;
-  const summary = summarizePayments(rows || []);
-  const { error: updateErr } = await supabase
-    .from('bookings')
-    .update({ advance_paid: summary.rentPaid, updated_at: new Date().toISOString() })
-    .eq('id', bookingId)
-    .eq('tenant_id', tenantId);
-  if (updateErr) throw updateErr;
-  return summary.rentPaid;
+function mapLedgerRpcError(error: { code?: string; message?: string }): HttpError {
+  if (error.code === 'P0002') return new HttpError(404, error.message || 'Record not found');
+  if (error.code === '23505') {
+    return new HttpError(409, error.message || 'This payment entry has already been reversed.');
+  }
+  if (error.code === '22023' || error.code === '23514') {
+    return new HttpError(400, error.message || 'Invalid ledger operation.');
+  }
+  return new HttpError(500, error.message || 'Ledger operation failed.');
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function isRpcMissingError(error: { code?: string; message?: string } | null): boolean {
@@ -95,7 +92,8 @@ export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) 
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    res.json(data);
+    const withLedgers = await attachLedgersToBookings(supabase, tenantId, data || []);
+    res.json(withLedgers);
     return;
   }
 
@@ -153,7 +151,8 @@ export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) 
     .range(pagination.from, pagination.to);
 
   if (error) throw error;
-  res.json(buildPaginatedResponse(data || [], count, pagination));
+  const withLedgers = await attachLedgersToBookings(supabase, tenantId, data || []);
+  res.json(buildPaginatedResponse(withLedgers, count, pagination));
 });
 
 export const getBookingById = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -172,7 +171,8 @@ export const getBookingById = asyncHandler(async (req: AuthRequest, res: Respons
 
   if (error) throw error;
   if (!data) throw new HttpError(404, 'Booking not found');
-  res.json(data);
+  const [withLedger] = await attachLedgersToBookings(supabase, tenantId, [data]);
+  res.json(withLedger);
 });
 
 export const createBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -235,6 +235,10 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     resolvedDiscountValue,
   );
 
+  const initialAdvance = optionalNonNegativeNumber(advance_paid, 'advance_paid') ?? 0;
+  const initialDeposit = optionalNonNegativeNumber(security_deposit, 'security_deposit') ?? 0;
+  const resolvedPaymentMethod = optionalString(payment_method) ?? null;
+
   const newBooking: BookingInsert = {
     tenant_id: tenantId,
     customer_id: validatedCustomerId,
@@ -249,76 +253,64 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     tax_amount: pricing.tax_amount,
     tax_rate: pricing.tax_rate,
     tax_name: pricing.tax_name,
-    advance_paid: optionalNonNegativeNumber(advance_paid, 'advance_paid') ?? null,
-    security_deposit: optionalNonNegativeNumber(security_deposit, 'security_deposit') ?? null,
+    advance_paid: initialAdvance || null,
+    security_deposit: initialDeposit || null,
     notes: optionalString(notes) ?? null,
-    payment_method: optionalString(payment_method) ?? null,
+    payment_method: resolvedPaymentMethod,
     discount_type: resolvedDiscountType,
     discount_value: resolvedDiscountValue,
   };
 
-  let booking: Database['public']['Tables']['bookings']['Row'];
+  const initialLedger: Array<{
+    kind: string;
+    amount: number;
+    method: string;
+    note: string;
+  }> = [];
 
-  // Prefer atomic Postgres RPC when migration has been applied
+  if (initialStatus !== 'Draft' && pricing.total_amount > 0) {
+    initialLedger.push({
+      kind: 'rent_charge',
+      amount: pricing.total_amount,
+      method: 'System',
+      note: 'Rental charge recorded at booking creation',
+    });
+  }
+  if (initialAdvance > 0) {
+    initialLedger.push({
+      kind: 'advance',
+      amount: initialAdvance,
+      method: resolvedPaymentMethod || 'Cash',
+      note: 'Initial advance recorded at booking creation',
+    });
+  }
+  if (initialDeposit > 0) {
+    initialLedger.push({
+      kind: 'deposit_hold',
+      amount: initialDeposit,
+      method: resolvedPaymentMethod || 'Cash',
+      note: 'Security deposit held at booking creation',
+    });
+  }
+
+  // Atomic Postgres RPC persists booking + assets + initial ledger rows in one transaction
   const { data: rpcBooking, error: rpcError } = await supabase.rpc('create_booking_atomic', {
     p_booking: newBooking as unknown as Json,
     p_asset_ids: targetAssetIds,
+    p_initial_ledger: initialLedger as unknown as Json,
   });
 
-  if (!rpcError && rpcBooking) {
-    booking = rpcBooking;
-  } else if (isRpcMissingError(rpcError)) {
-    const { data: insertedBooking, error: bookingError } = await supabase
-      .from('bookings')
-      .insert(newBooking)
-      .select()
-      .single();
-
-    if (bookingError) throw bookingError;
-    booking = insertedBooking;
-
-    if (targetAssetIds.length > 0) {
-      const bookingAssets: BookingAssetInsert[] = targetAssetIds.map((asset_id) => ({
-        booking_id: insertedBooking.id,
-        asset_id,
-      }));
-
-      const { error: assetsError } = await supabase.from('booking_assets').insert(bookingAssets);
-      if (assetsError) {
-        await supabase.from('bookings').delete().eq('id', insertedBooking.id);
-        throw new HttpError(500, `Failed to attach assets: ${assetsError.message}`);
-      }
-
-      const todayEnd = getEndOfToday();
-      if (
-        (newBooking.status === 'Active' || newBooking.status === 'Out for Delivery') &&
-        reqStart <= todayEnd
-      ) {
-        await supabase
-          .from('assets')
-          .update({ status: 'Rented', updated_at: new Date().toISOString() })
-          .in('id', targetAssetIds)
-          .eq('tenant_id', tenantId);
-      }
+  if (rpcError || !rpcBooking) {
+    if (isRpcMissingError(rpcError)) {
+      throw new HttpError(
+        500,
+        'Database migration 20261222_ledger_single_source_of_truth.sql must be applied before creating bookings.',
+      );
     }
-  } else {
-    throw rpcError;
+    throw rpcError || new HttpError(500, 'Failed to create booking.');
   }
 
-  if (newBooking.advance_paid && newBooking.advance_paid > 0) {
-    try {
-      await supabase.from('payments').insert({
-        tenant_id: tenantId,
-        booking_id: booking.id,
-        amount: newBooking.advance_paid,
-        kind: 'advance',
-        method: newBooking.payment_method || 'Cash',
-        note: 'Initial advance recorded at booking creation',
-      });
-    } catch {
-      // Non-fatal if ledger insert fails
-    }
-  }
+  const booking = rpcBooking;
 
   if (newBooking.status !== 'Draft') {
     try {
@@ -335,7 +327,8 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     }
   }
 
-  res.status(201).json(booking);
+  const ledger = await getBookingLedger(supabase, tenantId, booking.id);
+  res.status(201).json({ ...booking, ledger });
 });
 
 export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -349,8 +342,6 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     status,
     delivery_type,
     insurance_type,
-    advance_paid,
-    security_deposit,
     notes,
     payment_method,
     discount_type,
@@ -358,12 +349,25 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     cancellation_reason,
   } = req.body;
 
+  // Reject direct mutations to legacy total fields when explicitly sent in the body
+  const hasAdvancePaid = Object.prototype.hasOwnProperty.call(req.body || {}, 'advance_paid');
+  const hasSecurityDeposit = Object.prototype.hasOwnProperty.call(
+    req.body || {},
+    'security_deposit',
+  );
+  if (hasAdvancePaid || hasSecurityDeposit) {
+    throw new HttpError(
+      400,
+      'advance_paid and security_deposit cannot be updated via PUT /bookings/:id. Record payments and deposits using POST /api/bookings/:id/payments.',
+    );
+  }
+
   const supabase = getAdminClient();
 
   const { data: existingBooking, error: existingErr } = await supabase
     .from('bookings')
     .select(
-      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value',
+      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount',
     )
     .eq('id', id)
     .eq('tenant_id', tenantId)
@@ -386,13 +390,6 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   if (status !== undefined) updates.status = validateEnum(status, BOOKING_STATUSES, 'status');
   if (delivery_type !== undefined) updates.delivery_type = optionalString(delivery_type) ?? null;
   if (insurance_type !== undefined) updates.insurance_type = optionalString(insurance_type) ?? null;
-  if (advance_paid !== undefined) {
-    updates.advance_paid = optionalNonNegativeNumber(advance_paid, 'advance_paid') ?? null;
-  }
-  if (security_deposit !== undefined) {
-    updates.security_deposit =
-      optionalNonNegativeNumber(security_deposit, 'security_deposit') ?? null;
-  }
   if (payment_method !== undefined) updates.payment_method = optionalString(payment_method) ?? null;
   if (discount_type !== undefined) updates.discount_type = optionalString(discount_type) ?? null;
   if (discount_value !== undefined) {
@@ -482,6 +479,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   }
 
   // Authoritative server-side recalculation whenever pricing inputs change
+  let nextAuthoritativeTotal = Number(existingBooking.total_amount ?? 0);
   if (pricingFieldsChanged && targetAssetIds.length > 0) {
     const pricing = await calculateAuthoritativeBookingTotals(
       supabase,
@@ -504,9 +502,54 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     updates.tax_rate = pricing.tax_rate;
     updates.tax_name = pricing.tax_name;
     updates.total_amount = pricing.total_amount;
+    nextAuthoritativeTotal = pricing.total_amount;
   }
 
-  let data: Database['public']['Tables']['bookings']['Row'];
+  // Compute lifecycle ledger delta entries inside the same atomic update
+  const currentLedger = await getBookingLedger(supabase, tenantId, id);
+  const ledgerEntries: Array<{ kind: string; amount: number; method: string; note: string }> = [];
+
+  const wasDraft = existingBooking.status === 'Draft';
+  const isNowCancelled = effectiveStatus === 'Cancelled';
+  const isNowConfirmed = effectiveStatus !== 'Draft' && effectiveStatus !== 'Cancelled';
+
+  if (wasDraft && isNowConfirmed) {
+    const chargeAmt = roundMoney(nextAuthoritativeTotal);
+    if (chargeAmt > 0) {
+      ledgerEntries.push({
+        kind: 'rent_charge',
+        amount: chargeAmt,
+        method: 'System',
+        note: 'Rental charge on booking confirmation',
+      });
+    }
+  } else if (isNowCancelled && existingBooking.status !== 'Cancelled') {
+    if (currentLedger.rentCharged > 0) {
+      ledgerEntries.push({
+        kind: 'rent_credit',
+        amount: currentLedger.rentCharged,
+        method: 'System',
+        note: 'Booking cancelled — rental charge reversed',
+      });
+    }
+  } else if (!wasDraft && isNowConfirmed && pricingFieldsChanged) {
+    const delta = roundMoney(nextAuthoritativeTotal - currentLedger.rentCharged);
+    if (delta > 0) {
+      ledgerEntries.push({
+        kind: 'rent_charge',
+        amount: delta,
+        method: 'System',
+        note: 'Rental charge updated',
+      });
+    } else if (delta < 0) {
+      ledgerEntries.push({
+        kind: 'rent_credit',
+        amount: Math.abs(delta),
+        method: 'System',
+        note: 'Rental pricing adjustment credit',
+      });
+    }
+  }
 
   const { data: rpcUpdated, error: rpcError } = await supabase.rpc('update_booking_atomic', {
     p_booking_id: id,
@@ -514,49 +557,27 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     p_updates: updates as unknown as Json,
     p_replace_assets: replaceAssets,
     p_asset_ids: targetAssetIds,
+    p_ledger_entries: ledgerEntries as unknown as Json,
   });
 
-  if (!rpcError && rpcUpdated) {
-    data = rpcUpdated;
-  } else if (isRpcMissingError(rpcError)) {
-    const { data: updatedRow, error } = await supabase
-      .from('bookings')
-      .update(updates)
-      .eq('id', id)
-      .eq('tenant_id', tenantId)
-      .select()
-      .single();
-
-    if (error) throw error;
-    data = updatedRow;
-
-    if (replaceAssets) {
-      const { error: deleteErr } = await supabase
-        .from('booking_assets')
-        .delete()
-        .eq('booking_id', id);
-      if (deleteErr) throw deleteErr;
-
-      if (targetAssetIds.length > 0) {
-        const bookingAssets: BookingAssetInsert[] = targetAssetIds.map((asset_id) => ({
-          booking_id: existingBooking.id,
-          asset_id,
-        }));
-        const { error: insertAssetsErr } = await supabase
-          .from('booking_assets')
-          .insert(bookingAssets);
-        if (insertAssetsErr) throw insertAssetsErr;
-      }
+  if (rpcError || !rpcUpdated) {
+    if (isRpcMissingError(rpcError)) {
+      throw new HttpError(
+        500,
+        'Database migration 20261222_ledger_single_source_of_truth.sql must be applied before updating bookings.',
+      );
     }
-  } else {
-    throw rpcError;
+    throw rpcError || new HttpError(500, 'Failed to update booking.');
   }
+
+  const data = rpcUpdated;
 
   if (updates.status) {
     await syncAssetsForBookingStatus(supabase, tenantId, id, updates.status, effectiveStartStr);
   }
 
-  res.json(data);
+  const ledger = await getBookingLedger(supabase, tenantId, id);
+  res.json({ ...data, ledger });
 });
 
 export const deleteBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -624,7 +645,7 @@ export const getBookingPayments = asyncHandler(async (req: AuthRequest, res: Res
 
   const { data: booking, error: bookingErr } = await supabase
     .from('bookings')
-    .select('id, security_deposit, total_amount, advance_paid')
+    .select('id')
     .eq('id', bookingId)
     .eq('tenant_id', tenantId)
     .maybeSingle();
@@ -667,9 +688,9 @@ export const addBookingPayment = asyncHandler(async (req: AuthRequest, res: Resp
   if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
     throw new HttpError(400, 'Payment amount must be a positive number.');
   }
-  const amount = Math.round(rawAmount * 100) / 100;
-  const kind = validateEnum(req.body?.kind, PAYMENT_KINDS, 'kind');
-  const method = optionalString(req.body?.method) || 'Cash';
+  const amount = roundMoney(rawAmount);
+  const kind = validateEnum(req.body?.kind, MANUAL_PAYMENT_KINDS, 'kind');
+  const method = optionalString(req.body?.method) || (kind === 'deposit_applied' ? 'Deposit' : 'Cash');
   const note = optionalString(req.body?.note) ?? null;
   const paidAtRaw = optionalString(req.body?.paid_at);
   let paidAt = new Date().toISOString();
@@ -681,78 +702,74 @@ export const addBookingPayment = asyncHandler(async (req: AuthRequest, res: Resp
     paidAt = parsed.toISOString();
   }
 
-  const { data: payment, error } = await supabase
-    .from('payments')
-    .insert({
-      tenant_id: tenantId,
-      booking_id: bookingId,
-      amount,
-      kind,
-      method,
-      note,
-      paid_at: paidAt,
-    })
-    .select()
-    .single();
+  const { data: payment, error } = await supabase.rpc('add_payment_ledger_entry_atomic', {
+    p_tenant_id: tenantId,
+    p_booking_id: bookingId,
+    p_amount: amount,
+    p_kind: kind,
+    p_method: method,
+    p_note: note,
+    p_paid_at: paidAt,
+  });
 
-  if (error) throw error;
-
-  let syncedAdvancePaid: number | undefined;
-  if (kind === 'advance' || kind === 'balance') {
-    syncedAdvancePaid = await syncAdvancePaidFromLedger(supabase, tenantId, bookingId);
+  if (error || !payment) {
+    throw error ? mapLedgerRpcError(error) : new HttpError(500, 'Failed to record payment entry.');
   }
 
-  const { data: allPayments } = await supabase
-    .from('payments')
-    .select('amount, kind')
-    .eq('booking_id', bookingId)
-    .eq('tenant_id', tenantId);
+  const summary = await getBookingLedger(supabase, tenantId, bookingId);
+  let bookingStatus = booking.status;
+
+  if (booking.status === 'Overdue Payment' && summary.amountDue === 0) {
+    const { error: statusErr } = await supabase
+      .from('bookings')
+      .update({ status: 'Ready for Pickup', updated_at: new Date().toISOString() })
+      .eq('id', bookingId)
+      .eq('tenant_id', tenantId);
+    if (!statusErr) {
+      bookingStatus = 'Ready for Pickup';
+    }
+  }
 
   res.status(201).json({
     payment,
-    advancePaid: syncedAdvancePaid,
-    summary: summarizePayments(allPayments || []),
+    summary,
+    bookingStatus,
   });
 });
 
-export const deleteBookingPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
+export const reverseBookingPayment = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const bookingId = requireUuid(req.params.id, 'booking id');
   const paymentId = requireUuid(req.params.paymentId, 'payment id');
+  const reason = optionalString(req.body?.reason) ?? null;
   const supabase = getAdminClient();
 
-  const { data: existing, error: fetchErr } = await supabase
-    .from('payments')
-    .select('id, kind')
-    .eq('id', paymentId)
-    .eq('booking_id', bookingId)
-    .eq('tenant_id', tenantId)
-    .maybeSingle();
+  const { data: reversal, error } = await supabase.rpc('reverse_payment_ledger_entry_atomic', {
+    p_tenant_id: tenantId,
+    p_booking_id: bookingId,
+    p_payment_id: paymentId,
+    p_reason: reason,
+  });
 
-  if (fetchErr) throw fetchErr;
-  if (!existing) throw new HttpError(404, 'Payment entry not found');
-
-  const { error: delErr } = await supabase
-    .from('payments')
-    .delete()
-    .eq('id', paymentId)
-    .eq('tenant_id', tenantId);
-  if (delErr) throw delErr;
-
-  if (existing.kind === 'advance' || existing.kind === 'balance') {
-    await syncAdvancePaidFromLedger(supabase, tenantId, bookingId);
+  if (error || !reversal) {
+    throw error ? mapLedgerRpcError(error) : new HttpError(500, 'Failed to reverse payment entry.');
   }
 
-  const { data: remaining } = await supabase
-    .from('payments')
-    .select('amount, kind')
-    .eq('booking_id', bookingId)
-    .eq('tenant_id', tenantId);
+  // Do NOT auto-change booking status on reversal — surface balanceAfterReversal so UI can warn
+  const summary = await getBookingLedger(supabase, tenantId, bookingId);
 
-  res.json({
-    message: 'Payment entry removed',
-    summary: summarizePayments(remaining || []),
+  res.status(201).json({
+    reversal,
+    summary,
+    balanceAfterReversal: summary.amountDue,
   });
+});
+
+export const deleteBookingPayment = asyncHandler(async (_req: AuthRequest, _res: Response) => {
+  throw new HttpError(
+    405,
+    'Payment ledger rows are immutable and cannot be deleted. Use POST /api/bookings/:id/payments/:paymentId/reverse instead.',
+  );
 });
 
 export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -814,8 +831,10 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     existing.discount_value,
   );
 
-  const previousTotal = Number(existing.total_amount ?? 0);
+  const currentLedger = await getBookingLedger(supabase, tenantId, bookingId);
+  const previousTotal = currentLedger.rentCharged;
   const newTotal = pricing.total_amount;
+  const deltaAmount = roundMoney(newTotal - previousTotal);
   const addedDays = Math.max(
     1,
     Math.round(
@@ -840,30 +859,46 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     updated_at: new Date().toISOString(),
   };
 
-  let updatedBooking: Database['public']['Tables']['bookings']['Row'];
+  const ledgerEntries: Array<{ kind: string; amount: number; method: string; note: string }> = [];
+  if (existing.status !== 'Draft') {
+    if (deltaAmount > 0) {
+      ledgerEntries.push({
+        kind: 'rent_charge',
+        amount: deltaAmount,
+        method: 'System',
+        note: `Booking extended by ${addedDays} day${addedDays === 1 ? '' : 's'}`,
+      });
+    } else if (deltaAmount < 0) {
+      ledgerEntries.push({
+        kind: 'rent_credit',
+        amount: Math.abs(deltaAmount),
+        method: 'System',
+        note: `Booking pricing adjustment on extension`,
+      });
+    }
+  }
+
   const { data: rpcUpdated, error: rpcError } = await supabase.rpc('update_booking_atomic', {
     p_booking_id: bookingId,
     p_tenant_id: tenantId,
     p_updates: updates as unknown as Json,
     p_replace_assets: false,
     p_asset_ids: assetIds,
+    p_ledger_entries: ledgerEntries as unknown as Json,
   });
 
-  if (!rpcError && rpcUpdated) {
-    updatedBooking = rpcUpdated;
-  } else if (isRpcMissingError(rpcError)) {
-    const { data: fallbackRow, error: updErr } = await supabase
-      .from('bookings')
-      .update(updates)
-      .eq('id', bookingId)
-      .eq('tenant_id', tenantId)
-      .select()
-      .single();
-    if (updErr) throw updErr;
-    updatedBooking = fallbackRow;
-  } else {
-    throw rpcError;
+  if (rpcError || !rpcUpdated) {
+    if (isRpcMissingError(rpcError)) {
+      throw new HttpError(
+        500,
+        'Database migration 20261222_ledger_single_source_of_truth.sql must be applied before extending bookings.',
+      );
+    }
+    throw rpcError || new HttpError(500, 'Failed to extend booking.');
   }
+
+  const updatedBooking = rpcUpdated;
+  const ledger = await getBookingLedger(supabase, tenantId, bookingId);
 
   try {
     await supabase.from('notifications').insert({
@@ -879,10 +914,11 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
   }
 
   res.json({
-    booking: updatedBooking,
+    booking: { ...updatedBooking, ledger },
+    ledger,
     previousTotal,
     newTotal,
-    deltaAmount: Math.round((newTotal - previousTotal) * 100) / 100,
+    deltaAmount,
     addedDays,
   });
 });

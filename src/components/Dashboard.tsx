@@ -12,6 +12,7 @@ import { ROUTES } from '@/constants';
 import {
   useAssetsQuery,
   useBookingsQuery,
+  useDashboardMetricsQuery,
   useUnreadNotificationCountQuery,
   useUpdateBookingMutation,
 } from '@/hooks/queries';
@@ -34,6 +35,7 @@ export default function Dashboard() {
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
   const { data: assets = [], isLoading: isLoadingAssets } = useAssetsQuery();
   const { data: bookings = [], isLoading: isLoadingBookings } = useBookingsQuery();
+  const { data: dashboardMetrics } = useDashboardMetricsQuery();
   const updateBookingMutation = useUpdateBookingMutation();
 
   const [showQRScanner, setShowQRScanner] = useState(false);
@@ -41,78 +43,36 @@ export default function Dashboard() {
   const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
   const [completedAgendaItems, setCompletedAgendaItems] = useState<Set<string>>(new Set());
 
-  const revenueData = useMemo(() => {
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const { revenueData, receivablesFormatted, depositsHeldFormatted, openBalancesCount } =
+    useMemo(() => {
+      const currencyCode = user?.currency || 'INR';
+      const locale = currencyCode === 'INR' ? 'en-IN' : 'en-US';
+      const formatMoney = (val: number) =>
+        new Intl.NumberFormat(locale, {
+          style: 'currency',
+          currency: currencyCode,
+          maximumFractionDigits: 0,
+        }).format(val);
 
-    const weekAgo = today - 7 * 24 * 60 * 60 * 1000;
-    const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()).getTime();
-    const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime();
+      const collections = dashboardMetrics?.collections;
+      const toPeriod = (p?: { current: number; growth: string; positive: boolean }) => ({
+        amount: formatMoney(p?.current ?? 0),
+        growth: p?.growth ?? '0%',
+        positive: p?.positive ?? true,
+      });
 
-    const yesterday = today - 24 * 60 * 60 * 1000;
-    const twoWeeksAgo = weekAgo - 7 * 24 * 60 * 60 * 1000;
-    const twoMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 2, now.getDate()).getTime();
-    const twoYearsAgo = new Date(now.getFullYear() - 2, now.getMonth(), now.getDate()).getTime();
-
-    const totals = {
-      today: { curr: 0, prev: 0 },
-      week: { curr: 0, prev: 0 },
-      month: { curr: 0, prev: 0 },
-      year: { curr: 0, prev: 0 },
-    };
-
-    for (const b of bookings) {
-      const createdTime = new Date(b.createdAt || b.rawStartDate || b.startDate).getTime();
-      if (isNaN(createdTime)) continue;
-
-      let realizedRevenue = 0;
-      if (['Completed', 'Active', 'Out for Delivery'].includes(b.status)) {
-        realizedRevenue = b.total;
-      } else if (b.status !== 'Cancelled' && b.status !== 'Draft') {
-        realizedRevenue = b.advancePaid || 0;
-      }
-
-      if (createdTime >= today) totals.today.curr += realizedRevenue;
-      else if (createdTime >= yesterday) totals.today.prev += realizedRevenue;
-
-      if (createdTime >= weekAgo) totals.week.curr += realizedRevenue;
-      else if (createdTime >= twoWeeksAgo) totals.week.prev += realizedRevenue;
-
-      if (createdTime >= monthAgo) totals.month.curr += realizedRevenue;
-      else if (createdTime >= twoMonthsAgo) totals.month.prev += realizedRevenue;
-
-      if (createdTime >= yearAgo) totals.year.curr += realizedRevenue;
-      else if (createdTime >= twoYearsAgo) totals.year.prev += realizedRevenue;
-    }
-
-    const currencyCode = user?.currency || 'INR';
-    const locale = currencyCode === 'INR' ? 'en-IN' : 'en-US';
-    const formatMoney = (val: number) =>
-      new Intl.NumberFormat(locale, {
-        style: 'currency',
-        currency: currencyCode,
-        maximumFractionDigits: 0,
-      }).format(val);
-
-    return {
-      today: {
-        amount: formatMoney(totals.today.curr),
-        ...calculateSafeGrowth(totals.today.curr, totals.today.prev),
-      },
-      week: {
-        amount: formatMoney(totals.week.curr),
-        ...calculateSafeGrowth(totals.week.curr, totals.week.prev),
-      },
-      month: {
-        amount: formatMoney(totals.month.curr),
-        ...calculateSafeGrowth(totals.month.curr, totals.month.prev),
-      },
-      year: {
-        amount: formatMoney(totals.year.curr),
-        ...calculateSafeGrowth(totals.year.curr, totals.year.prev),
-      },
-    };
-  }, [bookings, user?.currency]);
+      return {
+        revenueData: {
+          today: toPeriod(collections?.today),
+          week: toPeriod(collections?.week),
+          month: toPeriod(collections?.month),
+          year: toPeriod(collections?.year),
+        },
+        receivablesFormatted: formatMoney(dashboardMetrics?.receivables ?? 0),
+        depositsHeldFormatted: formatMoney(dashboardMetrics?.depositsHeld ?? 0),
+        openBalancesCount: dashboardMetrics?.openBalancesCount ?? 0,
+      };
+    }, [dashboardMetrics, user?.currency]);
 
   const dynamicAgendaItems = useMemo(
     () => buildTodayAgendaItems(bookings, completedAgendaItems),
@@ -272,6 +232,10 @@ export default function Dashboard() {
           period={revenuePeriod}
           onPeriodChange={setRevenuePeriod}
           data={revenueData}
+          receivablesAmount={receivablesFormatted}
+          openBalancesCount={openBalancesCount}
+          depositsHeldAmount={depositsHeldFormatted}
+          onClickReceivables={() => navigate(ROUTES.BOOKINGS)}
         />
         <UtilizationCard
           rentedPct={rentedPct}

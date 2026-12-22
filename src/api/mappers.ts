@@ -6,6 +6,7 @@ import type {
   CustomerDocument,
   MaintenanceLog,
   NotificationType,
+  PaymentLedgerSummary,
 } from '@/types';
 import type {
   ApiAsset,
@@ -79,7 +80,42 @@ export function mapApiCustomerDocument(d: ApiCustomerDocument): CustomerDocument
     documentUrl: d.document_url,
     signedUrl: d.signed_url ?? null,
     verificationStatus: d.verification_status || 'Pending',
-    createdAt: d.created_at ?? null,
+    createdAt: d.uploaded_at ?? d.created_at ?? null,
+  };
+}
+
+export function getBookingLedger(booking: {
+  total?: number;
+  advancePaid?: number;
+  securityDeposit?: number;
+  status?: string;
+  ledger?: PaymentLedgerSummary;
+}): PaymentLedgerSummary {
+  if (booking.ledger) {
+    return booking.ledger;
+  }
+
+  const isDraftOrCancelled = booking.status === 'Draft' || booking.status === 'Cancelled';
+  const rentCharged = isDraftOrCancelled ? 0 : Math.round((booking.total || 0) * 100) / 100;
+  const paymentsCollected = Math.round((booking.advancePaid || 0) * 100) / 100;
+  const depositHeld = Math.round((booking.securityDeposit || 0) * 100) / 100;
+  const amountDue = Math.max(0, Math.round((rentCharged - paymentsCollected) * 100) / 100);
+  const overpaid = Math.max(0, Math.round((paymentsCollected - rentCharged) * 100) / 100);
+
+  return {
+    rentCharged,
+    lateFees: 0,
+    damageFees: 0,
+    extraFees: 0,
+    totalCharged: rentCharged,
+    paymentsCollected,
+    depositApplied: 0,
+    collected: paymentsCollected,
+    amountDue,
+    overpaid,
+    depositHeld,
+    depositRefunded: 0,
+    depositBalance: depositHeld,
   };
 }
 
@@ -130,6 +166,7 @@ export function mapApiBooking(b: ApiBooking): Booking {
       rate: ba.assets?.daily_rate || 0,
     })),
     cancellationReason: b.cancellation_reason || reason,
+    ledger: b.ledger,
   };
 }
 

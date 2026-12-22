@@ -74,6 +74,7 @@ export interface ApiBooking {
   delivery_type?: DeliveryType;
   insurance_type?: InsuranceType;
   cancellation_reason?: string;
+  ledger?: PaymentLedgerSummary;
 }
 
 export interface ApiCustomer {
@@ -97,6 +98,7 @@ export interface ApiCustomerDocument {
   document_url: string;
   signed_url?: string | null;
   verification_status?: string | null;
+  uploaded_at?: string | null;
   created_at?: string | null;
 }
 
@@ -141,6 +143,8 @@ export interface ApiPaymentEntry {
   tenant_id: string;
   amount: number;
   kind: PaymentLedgerKind;
+  direction?: 1 | -1;
+  reversal_of?: string | null;
   method: string;
   paid_at: string;
   note?: string | null;
@@ -200,10 +204,32 @@ export interface AnalyticsTopAsset {
   earnings: string;
 }
 
+export interface DashboardCollectionPeriod {
+  current: number;
+  previous: number;
+  growth: string;
+  positive: boolean;
+}
+
+export interface DashboardMetricsDto {
+  collections: {
+    today: DashboardCollectionPeriod;
+    week: DashboardCollectionPeriod;
+    month: DashboardCollectionPeriod;
+    year: DashboardCollectionPeriod;
+  };
+  receivables: number;
+  depositsHeld: number;
+  openBalancesCount: number;
+}
+
 export interface AnalyticsReportDto {
   summary?: {
     totalProfit?: string;
     grossRevenue?: string;
+    receivables?: string;
+    depositsHeld?: string;
+    openBalancesCount?: number;
     totalExpenses?: string;
     avgUtil?: string;
     serviceTickets?: string;
@@ -287,7 +313,8 @@ export interface CreateBookingPayload {
   insurance_type: InsuranceType;
 }
 
-export interface UpdateBookingPayload extends Partial<CreateBookingPayload> {
+export interface UpdateBookingPayload
+  extends Partial<Omit<CreateBookingPayload, 'advance_paid' | 'security_deposit'>> {
   cancellation_reason?: string;
 }
 

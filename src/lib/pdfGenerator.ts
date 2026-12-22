@@ -1,4 +1,5 @@
-import type { BillingSettings, Booking } from '@/types';
+import type { BillingSettings, Booking, PaymentLedgerSummary } from '@/types';
+import { getBookingLedger } from '@/api/mappers';
 import { DELIVERY_FEE, INSURANCE_RATES, SUPPORT_CONTACT } from '@/constants';
 import { getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
 
@@ -16,7 +17,9 @@ export async function downloadInvoice(
   businessName = 'Rentive',
   currency = 'INR',
   billing?: BillingSettings,
+  ledgerOverride?: PaymentLedgerSummary,
 ): Promise<void> {
+  const ledger = ledgerOverride ?? booking.ledger ?? getBookingLedger(booking);
   const sym = escapeHtml(getCurrencySymbol(currency));
   const days = getInclusiveRentalDays(
     booking.rawStartDate || booking.startDate,
@@ -185,43 +188,88 @@ export async function downloadInvoice(
               : ''
           }
 
-          <div class="total-row grand-total">
-            <span>Total Invoice</span>
-            <span>${sym}${booking.total.toFixed(2)}</span>
-          </div>
-
           ${
-            booking.advancePaid || booking.securityDeposit
+            ledger.lateFees > 0
               ? `
-            <div style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed #d0c5af;">
-              ${
-                (booking.advancePaid || 0) > 0
-                  ? `
-                <div class="total-row">
-                  <span>Advance Paid Upfront</span>
-                  <span style="color: #006837;">-${sym}${(booking.advancePaid || 0).toFixed(2)}</span>
-                </div>
-              `
-                  : ''
-              }
-              ${
-                (booking.securityDeposit || 0) > 0
-                  ? `
-                <div class="total-row">
-                  <span>Refundable Deposit</span>
-                  <span>${sym}${(booking.securityDeposit || 0).toFixed(2)}</span>
-                </div>
-              `
-                  : ''
-              }
-              <div class="total-row" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #efeeeb;">
-                <span style="font-weight: 700; color: #93000a;">Balance Rent Pending</span>
-                <span style="font-weight: 800; color: #93000a; font-size: 16px;">${sym}${Math.max(0, booking.total - (booking.advancePaid || 0)).toFixed(2)}</span>
-              </div>
+            <div class="total-row" style="color: #93000a;">
+              <span>Late Fees</span>
+              <span style="color: #93000a;">+${sym}${ledger.lateFees.toFixed(2)}</span>
             </div>
           `
               : ''
           }
+          ${
+            ledger.damageFees > 0
+              ? `
+            <div class="total-row" style="color: #93000a;">
+              <span>Damage Fees</span>
+              <span style="color: #93000a;">+${sym}${ledger.damageFees.toFixed(2)}</span>
+            </div>
+          `
+              : ''
+          }
+
+          <div class="total-row grand-total">
+            <span>Total Charges</span>
+            <span>${sym}${ledger.totalCharged.toFixed(2)}</span>
+          </div>
+
+          <div style="margin-top: 24px; padding-top: 16px; border-top: 1px dashed #d0c5af;">
+            ${
+              ledger.paymentsCollected > 0
+                ? `
+              <div class="total-row">
+                <span>Payments Collected</span>
+                <span style="color: #006837;">-${sym}${ledger.paymentsCollected.toFixed(2)}</span>
+              </div>
+            `
+                : ''
+            }
+            ${
+              ledger.depositApplied > 0
+                ? `
+              <div class="total-row">
+                <span>Deposit Applied</span>
+                <span style="color: #3730a3;">-${sym}${ledger.depositApplied.toFixed(2)}</span>
+              </div>
+            `
+                : ''
+            }
+            ${
+              ledger.depositHeld > 0
+                ? `
+              <div class="total-row">
+                <span>Deposit Held</span>
+                <span>${sym}${ledger.depositHeld.toFixed(2)}</span>
+              </div>
+            `
+                : ''
+            }
+            ${
+              ledger.depositRefunded > 0
+                ? `
+              <div class="total-row">
+                <span>Deposit Refunded</span>
+                <span>-${sym}${ledger.depositRefunded.toFixed(2)}</span>
+              </div>
+            `
+                : ''
+            }
+            ${
+              ledger.depositHeld > 0 || ledger.depositBalance > 0
+                ? `
+              <div class="total-row">
+                <span>Deposit Refundable</span>
+                <span>${sym}${ledger.depositBalance.toFixed(2)}</span>
+              </div>
+            `
+                : ''
+            }
+            <div class="total-row" style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #efeeeb;">
+              <span style="font-weight: 700; color: #93000a;">Balance Due</span>
+              <span style="font-weight: 800; color: #93000a; font-size: 16px;">${sym}${ledger.amountDue.toFixed(2)}</span>
+            </div>
+          </div>
         </div>
       </div>
 

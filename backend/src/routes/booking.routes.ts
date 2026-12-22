@@ -9,6 +9,7 @@ import {
   getBookingById,
   getBookingPayments,
   getBookings,
+  reverseBookingPayment,
   updateBooking,
 } from '../controllers/booking.controller';
 
@@ -21,6 +22,7 @@ router.post('/:id/share-token', ensureBookingShareToken);
 router.post('/:id/extend', extendBooking);
 router.get('/:id/payments', getBookingPayments);
 router.post('/:id/payments', addBookingPayment);
+router.post('/:id/payments/:paymentId/reverse', reverseBookingPayment);
 router.delete('/:id/payments/:paymentId', deleteBookingPayment);
 router.put('/:id', updateBooking);
 router.delete('/:id', deleteBooking);

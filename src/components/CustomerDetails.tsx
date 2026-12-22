@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { getBookingLedger } from '@/api/mappers';
 import {
   Button,
   Card,
@@ -129,22 +130,26 @@ export default function CustomerDetails() {
   }, [customer]);
 
   const lifetimeStats = useMemo(() => {
-    let totalSpend = 0;
+    let collected = 0;
+    let totalBilled = 0;
     let activeCount = 0;
-    let pendingBalance = 0;
+    let outstanding = 0;
     for (const b of customerBookings) {
-      if (b.status !== 'Cancelled' && b.status !== 'Draft') {
-        totalSpend += b.total || 0;
-        pendingBalance += Math.max(0, (b.total || 0) - (b.advancePaid || 0));
+      const ledger = getBookingLedger(b);
+      if (b.status !== 'Draft') {
+        collected += ledger.collected;
+        outstanding += ledger.amountDue;
+        totalBilled += ledger.totalCharged;
       }
       if (b.status === 'Active' || b.status === 'Out for Delivery') {
         activeCount += 1;
       }
     }
     return {
-      totalSpend,
+      collected,
+      outstanding,
+      totalBilled,
       activeCount,
-      pendingBalance,
       totalBookings: bookingsTotal || customerBookings.length,
     };
   }, [customerBookings, bookingsTotal]);
@@ -293,18 +298,18 @@ export default function CustomerDetails() {
           </div>
 
           <div className="grid grid-cols-3 gap-3 sm:gap-5">
-            <div>
-              <p className="text-ink-muted text-[10px] font-bold uppercase">Spend</p>
+            <div title={`Total Billed: ${currencySymbol}${Math.round(lifetimeStats.totalBilled).toLocaleString()}`}>
+              <p className="text-ink-muted text-[10px] font-bold uppercase">Collected</p>
               <p className="text-ink text-base font-bold tabular-nums md:text-lg">
                 {currencySymbol}
-                {Math.round(lifetimeStats.totalSpend).toLocaleString()}
+                {Math.round(lifetimeStats.collected).toLocaleString()}
               </p>
             </div>
             <div>
-              <p className="text-ink-muted text-[10px] font-bold uppercase">Pending</p>
+              <p className="text-ink-muted text-[10px] font-bold uppercase">Outstanding</p>
               <p className="text-danger text-base font-bold tabular-nums md:text-lg">
                 {currencySymbol}
-                {Math.round(lifetimeStats.pendingBalance).toLocaleString()}
+                {Math.round(lifetimeStats.outstanding).toLocaleString()}
               </p>
             </div>
             <div>
@@ -352,7 +357,9 @@ export default function CustomerDetails() {
             />
           ) : (
             <>
-              {customerBookings.map((booking) => (
+              {customerBookings.map((booking) => {
+                const ledger = getBookingLedger(booking);
+                return (
                 <div
                   key={booking.id}
                   onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${booking.id}`)}
@@ -368,20 +375,25 @@ export default function CustomerDetails() {
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <div className="text-left sm:text-right">
+                    <div
+                      className="text-left sm:text-right"
+                      title={`Total Billed: ${currencySymbol}${ledger.totalCharged.toLocaleString()}`}
+                    >
                       <p className="text-ink text-sm font-bold tabular-nums">
                         {currencySymbol}
-                        {booking.total.toLocaleString()}
+                        {ledger.collected.toLocaleString()}
                       </p>
                       <p className="text-ink-muted text-[11px] tabular-nums">
-                        Paid: {currencySymbol}
-                        {(booking.advancePaid || 0).toLocaleString()}
+                        {ledger.amountDue > 0
+                          ? `Outstanding: ${currencySymbol}${ledger.amountDue.toLocaleString()}`
+                          : 'Settled'}
                       </p>
                     </div>
                     <ExternalLink className="text-ink-faint h-4 w-4 shrink-0" />
                   </div>
                 </div>
-              ))}
+                );
+              })}
               <LoadMoreFooter
                 loadedCount={customerBookings.length}
                 total={bookingsTotal}

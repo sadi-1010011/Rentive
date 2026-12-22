@@ -6,8 +6,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { mapApiCustomer } from '@/api/mappers';
+import { bookingsApi } from '@/api';
+import { getBookingLedger, mapApiCustomer } from '@/api/mappers';
 import { BookingDetailsModal, CancelBookingDialog } from '@/components/shared';
 import {
   Button,
@@ -20,6 +22,7 @@ import {
 import { DEFAULT_PAGE_SIZE, SECURITY_DEPOSIT } from '@/constants';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import {
+  queryKeys,
   useAssetsQuery,
   useBookingsQuery,
   useCreateBookingMutation,
@@ -50,11 +53,12 @@ import type {
   InsuranceType,
   PaymentMethod,
 } from '@/types';
-import type {
-  ApiCustomer,
-  CreateBookingPayload,
-  CreateCustomerPayload,
-  UpdateBookingPayload,
+import {
+  getErrorMessage,
+  type ApiCustomer,
+  type CreateBookingPayload,
+  type CreateCustomerPayload,
+  type UpdateBookingPayload,
 } from '@/types/api';
 import { BookingOperationalStrip } from './bookings/BookingOperationalStrip';
 import { BookingsList } from './bookings/BookingsList';
@@ -71,6 +75,7 @@ type BookingsTab = 'Upcoming' | 'Active' | 'Completed' | 'Drafts';
 
 export default function Bookings() {
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const { user, setMobileDockHidden } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
 
@@ -324,7 +329,7 @@ export default function Bookings() {
       else if (isBookingUpcoming(b.status, b.rawStartDate)) upcoming++;
 
       if (b.status !== 'Cancelled' && b.status !== 'Draft') {
-        const due = Math.max(0, b.total - (b.advancePaid || 0));
+        const due = getBookingLedger(b).amountDue;
         if (due > 0) pendingBalance += due;
       }
 
@@ -452,8 +457,25 @@ export default function Bookings() {
     });
 
     if (editingDraftId) {
+      const draftUpdates: UpdateBookingPayload = {
+        customer_id: selectedCustomer.id,
+        asset_ids: selectedAssets.map((a) => a.id),
+        start_date: safeStart,
+        end_date: safeEnd,
+        status: finalStatus,
+        total_amount: pricing.total,
+        delivery_type: deliveryType,
+        insurance_type: insuranceType,
+        subtotal: pricing.subtotal,
+        discount: pricing.discountAmount,
+        discount_type: discountType,
+        discount_value: parseFloat(discountValue) || 0,
+        payment_method: payload.payment_method,
+        notes: finalNotes,
+      };
+
       updateBookingMutation.mutate(
-        { id: editingDraftId, updates: payload },
+        { id: editingDraftId, updates: draftUpdates },
         {
           onSuccess: (res) => {
             const savedId = res.data?.id || editingDraftId;
@@ -523,30 +545,32 @@ export default function Bookings() {
     setShowWizard(true);
   };
 
-  const handleRecordPayment = (booking: Booking, amount: number) => {
+  const handleRecordPayment = async (booking: Booking, amount: number) => {
     if (isNaN(amount) || amount <= 0) {
       toast.error('Enter a valid payment amount.');
       return;
     }
-    const newAdvance = (booking.advancePaid || 0) + amount;
-    const remaining = Math.max(0, booking.total - newAdvance);
-    const updates: UpdateBookingPayload = { advance_paid: newAdvance };
-    if (booking.status === 'Overdue Payment' && remaining === 0) {
-      updates.status = 'Ready for Pickup';
+    try {
+      const res = await bookingsApi.addPayment(booking.id, {
+        amount,
+        kind: 'balance',
+        method: booking.paymentMethod || 'Cash',
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(booking.id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.analyticsAll }),
+      ]);
+      const remaining = res.summary.amountDue;
+      toast.success(
+        remaining === 0
+          ? 'Full balance recorded.'
+          : `Payment recorded. Remaining balance: ${currencySymbol}${remaining.toFixed(2)}`,
+      );
+      setViewingBooking(null);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, 'Failed to record payment.'));
     }
-    updateBookingMutation.mutate(
-      { id: booking.id, updates },
-      {
-        onSuccess: () => {
-          toast.success(
-            remaining === 0
-              ? 'Full balance recorded.'
-              : `Payment recorded. Remaining balance: ${currencySymbol}${remaining.toFixed(2)}`,
-          );
-          setViewingBooking(null);
-        },
-      },
-    );
   };
 
   const handleHandover = (e: React.MouseEvent, booking: Booking) => {
@@ -893,12 +917,22 @@ export default function Bookings() {
           onConfirmDraft={handleConfirmDraft}
           onHandover={handleHandover}
           onMarkReturned={handleMarkReturned}
-          onDownloadInvoice={(booking) => {
+          onDownloadInvoice={async (booking) => {
+            let freshLedger = booking.ledger;
+            if (!freshLedger) {
+              try {
+                const res = await bookingsApi.listPayments(booking.id);
+                freshLedger = res.summary;
+              } catch {
+                // Fallback handled inside downloadInvoice
+              }
+            }
             void downloadInvoice(
               booking,
               user?.businessName || 'Rentive',
               user?.currency || 'INR',
               user?.billing,
+              freshLedger,
             );
           }}
         />

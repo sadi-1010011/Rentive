@@ -213,7 +213,7 @@ export const getCustomerDocuments = asyncHandler(async (req: AuthRequest, res: R
     .select('*')
     .eq('customer_id', customerId)
     .eq('tenant_id', tenantId)
-    .order('created_at', { ascending: false });
+    .order('uploaded_at', { ascending: false });
 
   if (error) throw error;
 

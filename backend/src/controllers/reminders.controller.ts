@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { attachLedgersToBookings } from '../services/booking.service';
 import { escapeEmailHtml, sendEmail } from '../services/email.service';
 import { getAdminClient } from '../services/supabase';
 import { asyncHandler, HttpError } from '../utils/httpError';
@@ -38,11 +39,13 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
 
     const { data: bookings } = await supabase
       .from('bookings')
-      .select('id, status, start_date, end_date, total_amount, advance_paid, customers(name)')
+      .select('id, status, start_date, end_date, customers(name)')
       .eq('tenant_id', profile.id)
       .in('status', ['Upcoming', 'Ready for Pickup', 'Active', 'Out for Delivery', 'Overdue Payment']);
 
-    const dueHandovers = (bookings || []).filter((b) => {
+    const bookingsWithLedger = await attachLedgersToBookings(supabase, profile.id, bookings || []);
+
+    const dueHandovers = bookingsWithLedger.filter((b) => {
       const sd = new Date(b.start_date);
       return (
         ['Upcoming', 'Ready for Pickup'].includes(b.status) &&
@@ -51,17 +54,27 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
       );
     });
 
-    const dueReturns = (bookings || []).filter((b) => {
+    const dueReturns = bookingsWithLedger.filter((b) => {
       const ed = new Date(b.end_date);
       return ['Active', 'Out for Delivery'].includes(b.status) && ed <= endOfToday;
     });
 
-    if (dueHandovers.length > 0 || dueReturns.length > 0) {
+    const outstandingBalance =
+      Math.round(
+        bookingsWithLedger.reduce((sum, b) => sum + b.ledger.amountDue, 0) * 100,
+      ) / 100;
+    const openBalanceCount = bookingsWithLedger.filter((b) => b.ledger.amountDue > 0).length;
+
+    if (dueHandovers.length > 0 || dueReturns.length > 0 || openBalanceCount > 0) {
+      const balanceNote =
+        openBalanceCount > 0
+          ? ` ${openBalanceCount} booking(s) have ${outstandingBalance.toFixed(2)} due.`
+          : '';
       await supabase.from('notifications').insert({
         tenant_id: profile.id,
         title: "Today's Rental Agenda",
-        message: `${dueHandovers.length} handover(s) and ${dueReturns.length} return(s) scheduled today.`,
-        type: dueReturns.length > 0 ? 'warning' : 'info',
+        message: `${dueHandovers.length} handover(s) and ${dueReturns.length} return(s) scheduled today.${balanceNote}`,
+        type: dueReturns.length > 0 || openBalanceCount > 0 ? 'warning' : 'info',
         link: '/calendar',
         is_read: false,
       });
@@ -80,6 +93,7 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
               <ul>
                 <li><strong>Pickups / Handovers today:</strong> ${dueHandovers.length}</li>
                 <li><strong>Returns due / overdue:</strong> ${dueReturns.length}</li>
+                <li><strong>Outstanding balance due:</strong> ${escapeEmailHtml(profile.currency || 'INR')} ${outstandingBalance.toFixed(2)} (${openBalanceCount} booking(s))</li>
               </ul>
               <p><a href="https://rentive-phi.vercel.app/calendar">Open Calendar →</a></p>
             `,

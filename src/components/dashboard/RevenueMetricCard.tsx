@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { TrendingUp } from 'lucide-react';
+import { ArrowRight, TrendingUp } from 'lucide-react';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '@/lib/motion';
 
 export type RevenuePeriod = 'today' | 'week' | 'month' | 'year';
@@ -15,9 +15,21 @@ interface RevenueMetricCardProps {
   period: RevenuePeriod;
   onPeriodChange: (period: RevenuePeriod) => void;
   data: Record<RevenuePeriod, { amount: string; growth: string; positive: boolean }>;
+  receivablesAmount: string;
+  openBalancesCount: number;
+  depositsHeldAmount: string;
+  onClickReceivables?: () => void;
 }
 
-export function RevenueMetricCard({ period, onPeriodChange, data }: RevenueMetricCardProps) {
+export function RevenueMetricCard({
+  period,
+  onPeriodChange,
+  data,
+  receivablesAmount,
+  openBalancesCount,
+  depositsHeldAmount,
+  onClickReceivables,
+}: RevenueMetricCardProps) {
   const active = data[period];
 
   return (
@@ -56,7 +68,7 @@ export function RevenueMetricCard({ period, onPeriodChange, data }: RevenueMetri
 
       <div className="z-10 mt-6 flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-medium tracking-wide text-gray-400">Total Revenue</p>
+          <p className="text-sm font-medium tracking-wide text-gray-400">Collected Revenue</p>
         </div>
 
         <div className="flex items-center justify-between gap-3 md:flex-wrap lg:flex-nowrap">
@@ -79,6 +91,25 @@ export function RevenueMetricCard({ period, onPeriodChange, data }: RevenueMetri
             <TrendingUp className={`h-3.5 w-3.5 ${!active.positive && 'rotate-180'}`} />
             {active.growth}
           </div>
+        </div>
+
+        <div className="mt-2 space-y-1.5 border-t border-white/10 pt-3">
+          <button
+            type="button"
+            onClick={onClickReceivables}
+            className="flex w-full cursor-pointer items-center justify-between rounded-lg text-left text-xs transition-colors hover:text-amber-300"
+          >
+            <span className="text-gray-400">
+              Receivables{openBalancesCount > 0 ? ` (${openBalancesCount} open)` : ''}
+            </span>
+            <span className="inline-flex items-center gap-1 font-bold text-amber-300 tabular-nums">
+              {receivablesAmount}
+              <ArrowRight className="h-3 w-3" />
+            </span>
+          </button>
+          <p className="text-[11px] text-gray-400 tabular-nums">
+            Deposits held (refundable): {depositsHeldAmount}
+          </p>
         </div>
       </div>
     </div>

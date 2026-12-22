@@ -91,6 +91,7 @@ export interface Booking {
   discountValue?: number | null;
   rentedAssets?: { name: string; id?: string; rate: number }[];
   cancellationReason?: string;
+  ledger?: PaymentLedgerSummary;
 }
 
 export interface MaintenanceLog {
@@ -144,10 +145,13 @@ export interface BillingSettings {
 }
 
 export type PaymentLedgerKind =
+  | 'rent_charge'
+  | 'rent_credit'
   | 'advance'
   | 'balance'
   | 'deposit_hold'
   | 'deposit_refund'
+  | 'deposit_applied'
   | 'damage_fee'
   | 'late_fee';
 
@@ -156,19 +160,29 @@ export interface PaymentLedgerEntry {
   bookingId: string;
   amount: number;
   kind: PaymentLedgerKind;
+  direction?: 1 | -1;
+  reversalOf?: string | null;
   method: string;
   paidAt: string;
   note?: string | null;
 }
 
 export interface PaymentLedgerSummary {
-  rentPaid: number;
+  rentCharged: number;
+  lateFees: number;
+  damageFees: number;
+  extraFees: number;
+  totalCharged: number;
+  paymentsCollected: number;
+  depositApplied: number;
+  collected: number;
+  amountDue: number;
+  overpaid: number;
   depositHeld: number;
   depositRefunded: number;
   depositBalance: number;
-  damageFees: number;
-  lateFees: number;
-  extraFees: number;
+  /** @deprecated Kept optional until BookingPaymentsLedger migration in Phase 3 Part 2 */
+  rentPaid?: number;
 }
 
 export interface Payment {

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronRight, Mail, MessageCircle, Phone, Plus, Users } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { getBookingLedger } from '@/api/mappers';
 import {
   Button,
   EmptyState,
@@ -112,15 +113,35 @@ export default function Customers() {
   const [idDocUrl, setIdDocUrl] = useState('');
 
   const statsByCustomer = useMemo(() => {
-    const map: Record<string, { count: number; totalSpend: number; active: number }> = {};
+    const map: Record<
+      string,
+      {
+        count: number;
+        collected: number;
+        outstanding: number;
+        totalBilled: number;
+        active: number;
+      }
+    > = {};
     for (const b of bookings) {
       if (!b.customerId) continue;
       if (!map[b.customerId]) {
-        map[b.customerId] = { count: 0, totalSpend: 0, active: 0 };
+        map[b.customerId] = {
+          count: 0,
+          collected: 0,
+          outstanding: 0,
+          totalBilled: 0,
+          active: 0,
+        };
+      }
+      const ledger = getBookingLedger(b);
+      if (b.status !== 'Draft') {
+        map[b.customerId].collected += ledger.collected;
+        map[b.customerId].outstanding += ledger.amountDue;
+        map[b.customerId].totalBilled += ledger.totalCharged;
       }
       if (b.status !== 'Cancelled' && b.status !== 'Draft') {
         map[b.customerId].count += 1;
-        map[b.customerId].totalSpend += b.total || 0;
       }
       if (b.status === 'Active' || b.status === 'Out for Delivery') {
         map[b.customerId].active += 1;
@@ -283,7 +304,13 @@ export default function Customers() {
         <>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {customers.map((customer, index) => {
-              const stats = statsByCustomer[customer.id] || { count: 0, totalSpend: 0, active: 0 };
+              const stats = statsByCustomer[customer.id] || {
+                count: 0,
+                collected: 0,
+                outstanding: 0,
+                totalBilled: 0,
+                active: 0,
+              };
               const tierStyle = CUSTOMER_TIER_STYLES[customer.tier] || CUSTOMER_TIER_STYLES.Standard;
               const kycStyle =
                 KYC_STATUS_STYLES[customer.kycStatus || 'Pending'] || KYC_STATUS_STYLES.Pending;
@@ -344,12 +371,23 @@ export default function Customers() {
                   </div>
 
                   <div className="border-edge mt-4 flex items-center justify-between border-t pt-3">
-                    <div className="text-xs">
-                      <span className="text-ink-muted block text-[10px] uppercase">Lifetime</span>
-                      <span className="text-ink font-bold tabular-nums">
-                        {currencySymbol}
-                        {Math.round(stats.totalSpend).toLocaleString()} · {stats.count}
-                      </span>
+                    <div
+                      className="text-xs"
+                      title={`Total Billed: ${currencySymbol}${Math.round(stats.totalBilled).toLocaleString()} · ${stats.count} booking${stats.count === 1 ? '' : 's'}`}
+                    >
+                      <span className="text-ink-muted block text-[10px] uppercase">Collected</span>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-ink font-bold tabular-nums">
+                          {currencySymbol}
+                          {Math.round(stats.collected).toLocaleString()}
+                        </span>
+                        {stats.outstanding > 0 && (
+                          <span className="text-danger text-[10.5px] font-semibold tabular-nums">
+                            Due {currencySymbol}
+                            {Math.round(stats.outstanding).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                       {phoneDigits && (

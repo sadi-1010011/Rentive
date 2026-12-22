@@ -1,20 +1,16 @@
 import type { TypedSupabaseClient } from './supabase';
 import type { Database } from '../types/database.types';
 import { reconcileAssetStatuses } from './assetStatus.service';
+import { isRevenueCollectionKind, summarizePayments } from './booking.service';
 
 type BookingRow = Database['public']['Tables']['bookings']['Row'];
+type PaymentRow = Pick<
+  Database['public']['Tables']['payments']['Row'],
+  'booking_id' | 'amount' | 'kind' | 'direction' | 'method' | 'paid_at'
+>;
 type AssetWithCategoryRow = Database['public']['Tables']['assets']['Row'] & {
   categories: { name: string } | Array<{ name: string }> | null;
 };
-
-interface BookingAssetWithBooking {
-  asset_id: string;
-  booking_id: string;
-  bookings:
-    | { total_amount: number; advance_paid: number | null; status: string }
-    | Array<{ total_amount: number; advance_paid: number | null; status: string }>
-    | null;
-}
 
 const CURRENCY_MAP: Record<string, string> = {
   INR: '₹',
@@ -68,18 +64,39 @@ function parseCalendarDate(value: string | null): Date {
   return new Date(value);
 }
 
-export function getRealizedRevenue(booking: {
-  status: string;
-  total_amount?: number | null;
-  advance_paid?: number | null;
-}): number {
-  if (['Completed', 'Active', 'Out for Delivery'].includes(booking.status)) {
-    return booking.total_amount || 0;
+function toPaise(amount: number | string): number {
+  const num = Number(amount || 0);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num * 100);
+}
+
+function signedCollectionPaise(row: Pick<PaymentRow, 'amount' | 'kind' | 'direction'>): number {
+  if (!isRevenueCollectionKind(row.kind)) return 0;
+  const dir = row.direction === -1 ? -1 : 1;
+  return toPaise(row.amount) * dir;
+}
+
+/**
+ * Pure helper summing collected revenue (advance, balance, deposit_applied),
+ * signed by `direction`, for entries whose `paid_at` falls in `[windowStartMs, windowEndMs)`.
+ * Excludes deposit_hold, deposit_refund, rent_charge, rent_credit, late_fee, and damage_fee.
+ */
+export function sumCollectedRevenueInWindow(
+  payments: ReadonlyArray<Pick<PaymentRow, 'amount' | 'kind' | 'direction' | 'paid_at'>>,
+  windowStartMs: number,
+  windowEndMs: number = Number.POSITIVE_INFINITY,
+): number {
+  let totalPaise = 0;
+  for (const row of payments) {
+    const paise = signedCollectionPaise(row);
+    if (paise === 0) continue;
+    const paidMs = new Date(row.paid_at).getTime();
+    if (isNaN(paidMs)) continue;
+    if (paidMs >= windowStartMs && paidMs < windowEndMs) {
+      totalPaise += paise;
+    }
   }
-  if (booking.status !== 'Cancelled' && booking.status !== 'Draft') {
-    return booking.advance_paid || 0;
-  }
-  return 0;
+  return totalPaise / 100;
 }
 
 function formatTrendPair(curr: number, prev: number): { value: string; positive: boolean } {
@@ -92,6 +109,121 @@ function formatTrendPair(curr: number, prev: number): { value: string; positive:
   return {
     value: `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`,
     positive: pct >= 0,
+  };
+}
+
+function computeTenantLedgerBalances(bookings: BookingRow[], payments: PaymentRow[]) {
+  const byBooking = new Map<string, PaymentRow[]>();
+  for (const row of payments) {
+    const list = byBooking.get(row.booking_id);
+    if (list) list.push(row);
+    else byBooking.set(row.booking_id, [row]);
+  }
+
+  let receivablesPaise = 0;
+  let depositsHeldPaise = 0;
+  let openBalancesCount = 0;
+
+  for (const b of bookings) {
+    if (b.status === 'Draft') continue;
+    const summary = summarizePayments(byBooking.get(b.id) || []);
+    const duePaise = Math.round(summary.amountDue * 100);
+    const depositPaise = Math.round(summary.depositBalance * 100);
+    if (duePaise > 0) {
+      receivablesPaise += duePaise;
+      openBalancesCount += 1;
+    }
+    depositsHeldPaise += depositPaise;
+  }
+
+  return {
+    receivables: receivablesPaise / 100,
+    depositsHeld: depositsHeldPaise / 100,
+    openBalancesCount,
+  };
+}
+
+export async function generateDashboardMetrics(
+  supabase: TypedSupabaseClient,
+  tenantId: string,
+) {
+  const [bookingsRes, paymentsRes] = await Promise.all([
+    supabase.from('bookings').select('*').eq('tenant_id', tenantId),
+    supabase
+      .from('payments')
+      .select('booking_id, amount, kind, direction, method, paid_at')
+      .eq('tenant_id', tenantId),
+  ]);
+
+  if (bookingsRes.error) throw bookingsRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
+
+  const bookings = bookingsRes.data || [];
+  const payments = (paymentsRes.data || []) as PaymentRow[];
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const yesterday = today - 24 * 60 * 60 * 1000;
+  const weekAgo = today - 7 * 24 * 60 * 60 * 1000;
+  const twoWeeksAgo = weekAgo - 7 * 24 * 60 * 60 * 1000;
+  const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()).getTime();
+  const twoMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 2, now.getDate()).getTime();
+  const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime();
+  const twoYearsAgo = new Date(now.getFullYear() - 2, now.getMonth(), now.getDate()).getTime();
+
+  const buckets = {
+    today: { curr: 0, prev: 0 },
+    week: { curr: 0, prev: 0 },
+    month: { curr: 0, prev: 0 },
+    year: { curr: 0, prev: 0 },
+  };
+
+  for (const row of payments) {
+    const paise = signedCollectionPaise(row);
+    if (paise === 0) continue;
+    const paidMs = new Date(row.paid_at).getTime();
+    if (isNaN(paidMs)) continue;
+
+    if (paidMs >= today) buckets.today.curr += paise;
+    else if (paidMs >= yesterday) buckets.today.prev += paise;
+
+    if (paidMs >= weekAgo) buckets.week.curr += paise;
+    else if (paidMs >= twoWeeksAgo) buckets.week.prev += paise;
+
+    if (paidMs >= monthAgo) buckets.month.curr += paise;
+    else if (paidMs >= twoMonthsAgo) buckets.month.prev += paise;
+
+    if (paidMs >= yearAgo) buckets.year.curr += paise;
+    else if (paidMs >= twoYearsAgo) buckets.year.prev += paise;
+  }
+
+  const buildPeriod = (b: { curr: number; prev: number }) => {
+    const current = b.curr / 100;
+    const previous = b.prev / 100;
+    const trend = formatTrendPair(current, previous);
+    return {
+      current,
+      previous,
+      growth: trend.value,
+      positive: trend.positive,
+    };
+  };
+
+  const { receivables, depositsHeld, openBalancesCount } = computeTenantLedgerBalances(
+    bookings,
+    payments,
+  );
+
+  return {
+    collections: {
+      today: buildPeriod(buckets.today),
+      week: buildPeriod(buckets.week),
+      month: buildPeriod(buckets.month),
+      year: buildPeriod(buckets.year),
+    },
+    receivables,
+    depositsHeld,
+    openBalancesCount,
   };
 }
 
@@ -108,15 +240,21 @@ export async function generateAnalyticsReport(
 
   const currencySymbol = CURRENCY_MAP[profile?.currency || 'INR'] || '₹';
 
-  const [bookingsRes, assetsRes] = await Promise.all([
+  const [bookingsRes, assetsRes, paymentsRes] = await Promise.all([
     supabase.from('bookings').select('*').eq('tenant_id', tenantId),
     supabase.from('assets').select('*, categories(name)').eq('tenant_id', tenantId),
+    supabase
+      .from('payments')
+      .select('booking_id, amount, kind, direction, method, paid_at')
+      .eq('tenant_id', tenantId),
   ]);
 
   if (bookingsRes.error) throw bookingsRes.error;
   if (assetsRes.error) throw assetsRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
 
   const bookings: BookingRow[] = bookingsRes.data || [];
+  const payments: PaymentRow[] = (paymentsRes.data || []) as PaymentRow[];
   const rawAssets = (assetsRes.data || []) as AssetWithCategoryRow[];
   const reconciledAssets = await reconcileAssetStatuses(supabase, tenantId, rawAssets);
 
@@ -142,34 +280,49 @@ export async function generateAnalyticsReport(
   const scopedBookings = bookings.filter((b) =>
     b.created_at ? new Date(b.created_at) >= timeframeStart : false,
   );
+  const scopedPayments = payments.filter((p) => {
+    const d = new Date(p.paid_at);
+    return !isNaN(d.getTime()) && d >= timeframeStart;
+  });
 
-  // Revenue by last 6 months keyed by YYYY-MM
-  const revenueByMonth: Record<string, { label: string; value: number }> = {};
+  // Revenue (collections only, signed by direction) by last 6 months keyed by YYYY-MM using paid_at
+  const revenueByMonth: Record<string, { label: string; paise: number }> = {};
   for (let i = 5; i >= 0; i--) {
     const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    revenueByMonth[key] = { label: MONTH_NAMES[d.getMonth()], value: 0 };
+    revenueByMonth[key] = { label: MONTH_NAMES[d.getMonth()], paise: 0 };
   }
 
-  for (const b of bookings) {
-    const d = parseCalendarDate(b.start_date || b.created_at);
+  const currentYear = nowDate.getFullYear();
+  let ytdRevenuePaise = 0;
+
+  for (const p of payments) {
+    const paise = signedCollectionPaise(p);
+    if (paise === 0) continue;
+    const d = new Date(p.paid_at);
     if (isNaN(d.getTime())) continue;
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     if (revenueByMonth[key] !== undefined) {
-      revenueByMonth[key].value += getRealizedRevenue(b);
+      revenueByMonth[key].paise += paise;
+    }
+    if (d.getFullYear() === currentYear) {
+      ytdRevenuePaise += paise;
     }
   }
 
   const revenueData = Object.values(revenueByMonth).map((entry) => ({
     month: entry.label,
-    value: entry.value,
+    value: entry.paise / 100,
   }));
 
-  const momRevenueData = Object.values(revenueByMonth).map((entry) => ({
-    month: entry.label,
-    revenue: entry.value,
-    label: `${Math.round(entry.value / 1000)}K`,
-  }));
+  const momRevenueData = Object.values(revenueByMonth).map((entry) => {
+    const revenue = entry.paise / 100;
+    return {
+      month: entry.label,
+      revenue,
+      label: `${Math.round(revenue / 1000)}K`,
+    };
+  });
 
   // Category Utilization
   const categoryStats: Record<string, { total: number; rented: number }> = {};
@@ -191,16 +344,26 @@ export async function generateAnalyticsReport(
     }))
     .sort((a, b) => b.percentage - a.percentage);
 
-  // Top Yielding Assets (prorated across multi-asset bookings)
-  const bookingIds = scopedBookings.map((b) => b.id);
-  let bookingAssets: BookingAssetWithBooking[] = [];
-  if (bookingIds.length > 0) {
+  // Top Yielding Assets (prorate collected ledger revenue within timeframe across booking_assets)
+  const collectedByBookingPaise = new Map<string, number>();
+  for (const p of scopedPayments) {
+    const paise = signedCollectionPaise(p);
+    if (paise === 0) continue;
+    collectedByBookingPaise.set(
+      p.booking_id,
+      (collectedByBookingPaise.get(p.booking_id) || 0) + paise,
+    );
+  }
+
+  const activeBookingIds = Array.from(collectedByBookingPaise.keys());
+  let bookingAssets: Array<{ asset_id: string; booking_id: string }> = [];
+  if (activeBookingIds.length > 0) {
     const res = await supabase
       .from('booking_assets')
-      .select('asset_id, booking_id, bookings(total_amount, advance_paid, status)')
-      .in('booking_id', bookingIds);
+      .select('asset_id, booking_id')
+      .in('booking_id', activeBookingIds);
     if (res.error) throw res.error;
-    bookingAssets = (res.data || []) as BookingAssetWithBooking[];
+    bookingAssets = res.data || [];
   }
 
   const bookingAssetCounts: Record<string, number> = {};
@@ -208,13 +371,12 @@ export async function generateAnalyticsReport(
     bookingAssetCounts[ba.booking_id] = (bookingAssetCounts[ba.booking_id] || 0) + 1;
   }
 
-  const assetEarnings: Record<string, number> = {};
+  const assetEarningsPaise: Record<string, number> = {};
   for (const ba of bookingAssets) {
-    const b = unwrapSingle(ba.bookings);
-    if (!b) continue;
-    const realizedRevenue = getRealizedRevenue(b);
+    const collectedPaise = collectedByBookingPaise.get(ba.booking_id) || 0;
     const shareCount = bookingAssetCounts[ba.booking_id] || 1;
-    assetEarnings[ba.asset_id] = (assetEarnings[ba.asset_id] || 0) + realizedRevenue / shareCount;
+    assetEarningsPaise[ba.asset_id] =
+      (assetEarningsPaise[ba.asset_id] || 0) + collectedPaise / shareCount;
   }
 
   const topYieldingAssetsData = reconciledAssets
@@ -224,7 +386,7 @@ export async function generateAnalyticsReport(
       image: a.image_url || '/default-asset.svg',
       utilization: a.status === 'Rented' ? '100%' : '0%',
       insurance: `Verified (${currencySymbol}${a.replacement_value || 0})`,
-      earningsNumeric: Math.round(assetEarnings[a.id] || 0),
+      earningsNumeric: Math.round((assetEarningsPaise[a.id] || 0) / 100),
     }))
     .sort((a, b) => b.earningsNumeric - a.earningsNumeric)
     .slice(0, 3)
@@ -233,39 +395,55 @@ export async function generateAnalyticsReport(
       earnings: `${currencySymbol}${earningsNumeric.toLocaleString('en-IN')}`,
     }));
 
-  // Payment Methods Breakdown
-  const paymentMethodsStats: Record<string, number> = {};
-  let totalRealizedForMethods = 0;
+  // Payment Methods Breakdown strictly from collected ledger rows (deposit settlements show as 'Deposit')
+  const paymentMethodsPaise: Record<string, number> = {};
+  let totalCollectedMethodsPaise = 0;
 
-  for (const b of scopedBookings) {
-    const realizedRevenue = getRealizedRevenue(b);
-    if (realizedRevenue > 0) {
-      const method = b.payment_method || 'Other';
-      paymentMethodsStats[method] = (paymentMethodsStats[method] || 0) + realizedRevenue;
-      totalRealizedForMethods += realizedRevenue;
-    }
+  for (const p of scopedPayments) {
+    const paise = signedCollectionPaise(p);
+    if (paise === 0) continue;
+    const method =
+      p.kind === 'deposit_applied' ? 'Deposit' : p.method?.trim() || 'Other';
+    paymentMethodsPaise[method] = (paymentMethodsPaise[method] || 0) + paise;
   }
 
-  const paymentMethodsData = Object.keys(paymentMethodsStats)
+  for (const paise of Object.values(paymentMethodsPaise)) {
+    if (paise > 0) totalCollectedMethodsPaise += paise;
+  }
+
+  const paymentMethodsData = Object.keys(paymentMethodsPaise)
     .map((method, idx) => {
-      const amount = paymentMethodsStats[method];
+      const paise = paymentMethodsPaise[method];
+      const amount = paise / 100;
       const percentage =
-        totalRealizedForMethods > 0 ? Math.round((amount / totalRealizedForMethods) * 100) : 0;
+        totalCollectedMethodsPaise > 0 && paise > 0
+          ? Math.round((paise / totalCollectedMethodsPaise) * 100)
+          : 0;
       return {
         method,
         percentage,
-        amount: `${currencySymbol}${amount.toLocaleString('en-IN')}`,
+        amount: `${amount < 0 ? '-' : ''}${currencySymbol}${Math.abs(amount).toLocaleString('en-IN')}`,
         color: PAYMENT_COLORS[idx % PAYMENT_COLORS.length],
       };
     })
     .sort((a, b) => b.percentage - a.percentage);
 
-  // Summary Stats
-  const grossRevenue = scopedBookings.reduce((acc, b) => acc + getRealizedRevenue(b), 0);
+  // Summary Stats (collections-only gross revenue, expenses, net profit, receivables, deposit liability)
+  const grossRevenuePaise = scopedPayments.reduce(
+    (acc, p) => acc + signedCollectionPaise(p),
+    0,
+  );
+  const grossRevenue = grossRevenuePaise / 100;
   const totalExpenses = maintenanceLogs
     .filter((log) => log.status === 'Completed' && parseCalendarDate(log.date) >= timeframeStart)
     .reduce((sum, log) => sum + (log.cost || 0), 0);
-  const totalProfit = grossRevenue - totalExpenses;
+  const totalProfit = Math.round((grossRevenue - totalExpenses) * 100) / 100;
+  const ytdRevenue = ytdRevenuePaise / 100;
+
+  const { receivables, depositsHeld, openBalancesCount } = computeTenantLedgerBalances(
+    bookings,
+    payments,
+  );
 
   let rentedAssetsCount = 0;
   let serviceTickets = 0;
@@ -287,16 +465,7 @@ export async function generateAnalyticsReport(
   }
   const avgRentalTerm = totalBookings > 0 ? totalRentalDays / totalBookings : 0;
 
-  const currentYear = nowDate.getFullYear();
-  let ytdRevenue = 0;
-  for (const b of bookings) {
-    const d = parseCalendarDate(b.start_date || b.created_at);
-    if (!isNaN(d.getTime()) && d.getFullYear() === currentYear) {
-      ytdRevenue += getRealizedRevenue(b);
-    }
-  }
-
-  const revenueValues = Object.values(revenueByMonth).map((e) => e.value);
+  const revenueValues = Object.values(revenueByMonth).map((e) => e.paise / 100);
   let totalGrowthPct = 0;
   let growthMonths = 0;
   for (let i = 1; i < revenueValues.length; i++) {
@@ -389,6 +558,9 @@ export async function generateAnalyticsReport(
     summary: {
       totalProfit: `${totalProfit < 0 ? '-' : ''}${currencySymbol}${Math.abs(totalProfit).toLocaleString('en-IN')}`,
       grossRevenue: `${currencySymbol}${grossRevenue.toLocaleString('en-IN')}`,
+      receivables: `${currencySymbol}${receivables.toLocaleString('en-IN')}`,
+      depositsHeld: `${currencySymbol}${depositsHeld.toLocaleString('en-IN')}`,
+      openBalancesCount,
       totalExpenses: `${currencySymbol}${totalExpenses.toLocaleString('en-IN')}`,
       avgUtil: `${avgUtil.toFixed(1)}%`,
       serviceTickets: `${serviceTickets} Active`,

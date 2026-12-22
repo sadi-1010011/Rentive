@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   CalendarDays,
   Check,
   Download,
@@ -12,8 +14,10 @@ import {
   Truck,
 } from 'lucide-react';
 import { bookingsApi } from '@/api';
+import { getBookingLedger } from '@/api/mappers';
 import { Button, Modal, StatusBadge } from '@/components/ui';
 import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
+import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
 import { getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
 import type { Booking } from '@/types';
@@ -39,7 +43,7 @@ export function BookingDetailsModal({
   currencySymbol,
   onClose,
   isUpdating = false,
-  onRecordPayment,
+  onRecordPayment: _onRecordPayment,
   onRequestCancel,
   onEditDraft,
   onConfirmDraft,
@@ -47,17 +51,27 @@ export function BookingDetailsModal({
   onMarkReturned,
   onDownloadInvoice,
 }: BookingDetailsModalProps) {
-  const [showRecordPayment, setShowRecordPayment] = useState(false);
-  const [paymentAmountInput, setPaymentAmountInput] = useState('');
+  void _onRecordPayment;
   const [sharingLink, setSharingLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [reversalBalanceWarning, setReversalBalanceWarning] = useState<number | null>(null);
+
+  // Shares the exact same React Query cache entry as BookingPaymentsLedger (single request)
+  const paymentsQuery = useQuery({
+    queryKey: queryKeys.bookingPayments(booking?.id),
+    queryFn: () => bookingsApi.listPayments(booking!.id),
+    enabled: Boolean(booking?.id),
+  });
+
+  const ledgerSummary = booking
+    ? (paymentsQuery.data?.summary ?? getBookingLedger(booking))
+    : null;
 
   const handleClose = () => {
-    setShowRecordPayment(false);
-    setPaymentAmountInput('');
     setCopiedLink(false);
     setShareUrl(null);
+    setReversalBalanceWarning(null);
     onClose();
   };
 
@@ -78,16 +92,6 @@ export function BookingDetailsModal({
       toast.error('Could not generate invoice link. Please try again.');
     } finally {
       setSharingLink(false);
-    }
-  };
-
-  const handleSavePayment = () => {
-    if (!booking || !onRecordPayment) return;
-    const amount = parseFloat(paymentAmountInput);
-    onRecordPayment(booking, amount);
-    if (!isNaN(amount) && amount > 0) {
-      setShowRecordPayment(false);
-      setPaymentAmountInput('');
     }
   };
 
@@ -185,7 +189,12 @@ export function BookingDetailsModal({
             variant="secondary"
             className="border-brand text-brand hover:bg-brand-tint dark:bg-surface-muted w-full bg-[#fffcf5] sm:w-auto"
             icon={<Download className="h-4 w-4" />}
-            onClick={() => onDownloadInvoice(booking)}
+            onClick={() =>
+              onDownloadInvoice({
+                ...booking,
+                ledger: ledgerSummary ?? booking.ledger,
+              })
+            }
           >
             Invoice
           </Button>
@@ -372,7 +381,20 @@ export function BookingDetailsModal({
             </div>
           </div>
 
-          {/* Financials */}
+          {/* Financials (derived strictly from live BookingPaymentsLedger query) */}
+          {reversalBalanceWarning !== null && reversalBalanceWarning > 0 && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                Balance due {currencySymbol}
+                {reversalBalanceWarning.toFixed(2)} after reversal — review before handover.
+              </span>
+            </div>
+          )}
+
           <div className="bg-surface dark:bg-surface-muted border-edge mt-2 rounded-xl border p-5 shadow-sm">
             <h4 className="text-brand border-edge mb-3 border-b pb-2 text-xs font-bold tracking-widest uppercase">
               Payment Summary
@@ -415,94 +437,97 @@ export function BookingDetailsModal({
                 </div>
               )}
 
-              <div className="text-ink border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold">
-                <span>Total Rent</span>
-                <span className="text-brand text-lg">
-                  {currencySymbol}
-                  {booking.total.toFixed(2)}
-                </span>
-              </div>
+              {ledgerSummary && (
+                <>
+                  {ledgerSummary.lateFees > 0 && (
+                    <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                      <span>Late Fees</span>
+                      <span className="text-danger font-semibold tabular-nums">
+                        +{currencySymbol}
+                        {ledgerSummary.lateFees.toFixed(2)}
+                      </span>
+                    </div>
+                  )}
+                  {ledgerSummary.damageFees > 0 && (
+                    <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                      <span>Damage Fees</span>
+                      <span className="text-danger font-semibold tabular-nums">
+                        +{currencySymbol}
+                        {ledgerSummary.damageFees.toFixed(2)}
+                      </span>
+                    </div>
+                  )}
 
-              {(booking.advancePaid !== undefined || booking.securityDeposit !== undefined) && (
-                <div className="border-edge mt-2 space-y-2 border-t pt-2">
-                  {(booking.advancePaid || 0) > 0 && (
-                    <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
-                      <span>Advance Paid Upfront</span>
-                      <span>
-                        -{currencySymbol}
-                        {booking.advancePaid?.toFixed(2)}
-                      </span>
-                    </div>
-                  )}
-                  {(booking.securityDeposit || 0) > 0 && (
-                    <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
-                      <span>Refundable Security Deposit</span>
-                      <span>
-                        {currencySymbol}
-                        {booking.securityDeposit?.toFixed(2)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold text-[#93000a] dark:text-red-400">
-                    <span>Balance Rent Pending</span>
-                    <span>
+                  <div className="text-ink border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold">
+                    <span>Total Charged</span>
+                    <span className="text-brand text-lg tabular-nums">
                       {currencySymbol}
-                      {Math.max(0, booking.total - (booking.advancePaid || 0)).toFixed(2)}
+                      {ledgerSummary.totalCharged.toFixed(2)}
                     </span>
                   </div>
-                  {onRecordPayment &&
-                    booking.status !== 'Cancelled' &&
-                    booking.total - (booking.advancePaid || 0) > 0 && (
-                      <div className="pt-2">
-                        {!showRecordPayment ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const pending = Math.max(
-                                0,
-                                booking.total - (booking.advancePaid || 0),
-                              );
-                              setPaymentAmountInput(pending.toFixed(2));
-                              setShowRecordPayment(true);
-                            }}
-                            className="border-brand text-brand hover:bg-brand-tint w-full cursor-pointer rounded-lg border py-2 text-xs font-bold transition-colors"
-                          >
-                            Record Payment
-                          </button>
-                        ) : (
-                          <div className="bg-surface-muted border-edge flex items-center gap-2 rounded-xl border p-2">
-                            <input
-                              type="number"
-                              min="1"
-                              step="any"
-                              aria-label="Payment amount"
-                              value={paymentAmountInput}
-                              onChange={(e) => setPaymentAmountInput(e.target.value)}
-                              placeholder="Amount"
-                              className="border-edge-strong bg-surface text-ink h-8 w-full rounded-lg border px-2.5 text-xs outline-none"
-                            />
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={handleSavePayment}
-                              disabled={isUpdating}
-                              className="h-8 min-h-0 shrink-0 px-3 text-xs"
-                            >
-                              Save
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setShowRecordPayment(false)}
-                              className="h-8 min-h-0 shrink-0 px-2 text-xs"
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        )}
+
+                  <div className="border-edge mt-2 space-y-2 border-t pt-2">
+                    {ledgerSummary.paymentsCollected > 0 && (
+                      <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                        <span>Payments Collected</span>
+                        <span className="text-success font-semibold tabular-nums">
+                          -{currencySymbol}
+                          {ledgerSummary.paymentsCollected.toFixed(2)}
+                        </span>
                       </div>
                     )}
-                </div>
+                    {ledgerSummary.depositApplied > 0 && (
+                      <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                        <span>Deposit Applied</span>
+                        <span className="text-indigo-700 dark:text-indigo-300 font-semibold tabular-nums">
+                          -{currencySymbol}
+                          {ledgerSummary.depositApplied.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs font-semibold">
+                      <span>Total Collected</span>
+                      <span className="text-success tabular-nums">
+                        {currencySymbol}
+                        {ledgerSummary.collected.toFixed(2)}
+                      </span>
+                    </div>
+                    {ledgerSummary.depositHeld > 0 && (
+                      <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                        <span>Deposit Held</span>
+                        <span className="tabular-nums">
+                          {currencySymbol}
+                          {ledgerSummary.depositHeld.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    {ledgerSummary.depositRefunded > 0 && (
+                      <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                        <span>Deposit Refunded</span>
+                        <span className="tabular-nums">
+                          -{currencySymbol}
+                          {ledgerSummary.depositRefunded.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    {(ledgerSummary.depositHeld > 0 || ledgerSummary.depositBalance > 0) && (
+                      <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
+                        <span>Deposit Refundable</span>
+                        <span className="text-brand font-semibold tabular-nums">
+                          {currencySymbol}
+                          {ledgerSummary.depositBalance.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold text-[#93000a] dark:text-red-400">
+                      <span>Balance Due</span>
+                      <span className="tabular-nums">
+                        {currencySymbol}
+                        {ledgerSummary.amountDue.toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           </div>
@@ -511,9 +536,14 @@ export function BookingDetailsModal({
           <BookingPaymentsLedger
             bookingId={booking.id}
             currencySymbol={currencySymbol}
-            defaultPendingAmount={Math.max(0, booking.total - (booking.advancePaid || 0))}
-            defaultDepositAmount={booking.securityDeposit || 0}
+            defaultPendingAmount={ledgerSummary?.amountDue ?? 0}
+            defaultDepositAmount={
+              ledgerSummary && ledgerSummary.depositHeld > 0
+                ? ledgerSummary.depositBalance
+                : booking.securityDeposit || 0
+            }
             isClosed={booking.status === 'Cancelled'}
+            onReversalWarning={setReversalBalanceWarning}
           />
         </div>
       )}

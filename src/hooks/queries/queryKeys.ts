@@ -14,4 +14,5 @@ export const queryKeys = {
   unreadNotificationCount: ['notifications', 'unreadCount'] as const,
   analytics: (timeframe: '7d' | '30d' | 'ytd') => ['analytics', timeframe] as const,
   analyticsAll: ['analytics'] as const,
+  dashboardMetrics: ['analytics', 'dashboard'] as const,
 } as const;

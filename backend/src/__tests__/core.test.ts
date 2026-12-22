@@ -12,7 +12,13 @@ import {
   verifyRazorpayWebhookSignature,
 } from '../services/razorpay.service';
 import { escapeEmailHtml } from '../services/email.service';
-import { summarizePayments } from '../services/booking.service';
+import { sumCollectedRevenueInWindow } from '../services/analytics.service';
+import {
+  isRevenueCollectionKind,
+  summarizePayments,
+  validateLedgerEntry,
+  validateLedgerReversal,
+} from '../services/booking.service';
 
 describe('pagination utils', () => {
   it('returns null when neither page nor limit is supplied', () => {
@@ -113,7 +119,41 @@ describe('email service', () => {
 });
 
 describe('payment ledger summary', () => {
-  it('sums rent paid, deposits, refunds, and extra fees accurately', () => {
+  it('computes the required settlement scenario to the exact rupee', () => {
+    const baseEntries = [
+      { id: 'p1', amount: 2950, kind: 'rent_charge', direction: 1, reversal_of: null },
+      { id: 'p2', amount: 5000, kind: 'deposit_hold', direction: 1, reversal_of: null },
+      { id: 'p3', amount: 1000, kind: 'balance', direction: 1, reversal_of: null },
+      { id: 'p4', amount: 500, kind: 'late_fee', direction: 1, reversal_of: null },
+      { id: 'p5', amount: 750, kind: 'damage_fee', direction: 1, reversal_of: null },
+    ];
+
+    const before = summarizePayments(baseEntries);
+    assert.equal(before.rentCharged, 2950);
+    assert.equal(before.lateFees, 500);
+    assert.equal(before.damageFees, 750);
+    assert.equal(before.extraFees, 1250);
+    assert.equal(before.totalCharged, 4200);
+    assert.equal(before.paymentsCollected, 1000);
+    assert.equal(before.depositApplied, 0);
+    assert.equal(before.collected, 1000);
+    assert.equal(before.amountDue, 3200);
+    assert.equal(before.overpaid, 0);
+    assert.equal(before.depositHeld, 5000);
+    assert.equal(before.depositRefunded, 0);
+    assert.equal(before.depositBalance, 5000);
+
+    const after = summarizePayments([
+      ...baseEntries,
+      { id: 'p6', amount: 3200, kind: 'deposit_applied', direction: 1, reversal_of: null },
+    ]);
+    assert.equal(after.totalCharged, 4200);
+    assert.equal(after.collected, 4200);
+    assert.equal(after.amountDue, 0);
+    assert.equal(after.depositBalance, 1800);
+  });
+
+  it('sums rent paid, deposits, refunds, and extra fees accurately without deducting damage fees from deposit', () => {
     const summary = summarizePayments([
       { amount: 1000, kind: 'advance' },
       { amount: 1500.5, kind: 'balance' },
@@ -124,22 +164,147 @@ describe('payment ledger summary', () => {
       { amount: -50, kind: 'advance' },
     ]);
 
-    assert.deepEqual(summary, {
-      rentPaid: 2500.5,
-      depositHeld: 500,
-      depositRefunded: 200,
-      depositBalance: 150,
-      damageFees: 150,
-      lateFees: 100,
-      extraFees: 250,
-    });
+    assert.equal(summary.paymentsCollected, 2500.5);
+    assert.equal(summary.collected, 2500.5);
+    assert.equal(summary.depositHeld, 500);
+    assert.equal(summary.depositRefunded, 200);
+    assert.equal(summary.depositBalance, 300);
+    assert.equal(summary.damageFees, 150);
+    assert.equal(summary.lateFees, 100);
+    assert.equal(summary.extraFees, 250);
   });
 
-  it('clamps depositBalance to zero when deductions exceed deposit held', () => {
+  it('clamps depositBalance to zero when refunded and applied exceed deposit held', () => {
     const summary = summarizePayments([
       { amount: 300, kind: 'deposit_hold' },
-      { amount: 500, kind: 'damage_fee' },
+      { amount: 500, kind: 'deposit_applied' },
     ]);
     assert.equal(summary.depositBalance, 0);
+  });
+
+  it('uses integer paise arithmetic so 0.1 + 0.2 equals exactly 0.3', () => {
+    const summary = summarizePayments([
+      { amount: 0.1, kind: 'balance' },
+      { amount: 0.2, kind: 'balance' },
+      { amount: 0.1, kind: 'late_fee' },
+      { amount: 0.2, kind: 'damage_fee' },
+    ]);
+    assert.equal(summary.paymentsCollected, 0.3);
+    assert.equal(summary.collected, 0.3);
+    assert.equal(summary.extraFees, 0.3);
+    assert.equal(summary.totalCharged, 0.3);
+    assert.equal(summary.amountDue, 0);
+  });
+
+  it('supports rent_credit and deposit_refund without distorting collected revenue', () => {
+    const summary = summarizePayments([
+      { amount: 3000, kind: 'rent_charge' },
+      { amount: 1000, kind: 'rent_credit' },
+      { amount: 1000, kind: 'advance' },
+      { amount: 2000, kind: 'deposit_hold' },
+      { amount: 500, kind: 'deposit_refund' },
+    ]);
+    assert.equal(summary.rentCharged, 2000);
+    assert.equal(summary.collected, 1000);
+    assert.equal(summary.amountDue, 1000);
+    assert.equal(summary.depositBalance, 1500);
+    assert.equal(isRevenueCollectionKind('advance'), true);
+    assert.equal(isRevenueCollectionKind('balance'), true);
+    assert.equal(isRevenueCollectionKind('deposit_applied'), true);
+    assert.equal(isRevenueCollectionKind('deposit_hold'), false);
+    assert.equal(isRevenueCollectionKind('deposit_refund'), false);
+    assert.equal(isRevenueCollectionKind('rent_charge'), false);
+    assert.equal(isRevenueCollectionKind('late_fee'), false);
+    assert.equal(isRevenueCollectionKind('damage_fee'), false);
+  });
+
+  it('handles append-only reversals for balance and deposit_applied entries', () => {
+    const afterBalanceReversal = summarizePayments([
+      { id: 'r1', amount: 2000, kind: 'rent_charge', direction: 1, reversal_of: null },
+      { id: 'b1', amount: 1000, kind: 'balance', direction: 1, reversal_of: null },
+      { id: 'b1-rev', amount: 1000, kind: 'balance', direction: -1, reversal_of: 'b1' },
+    ]);
+    assert.equal(afterBalanceReversal.collected, 0);
+    assert.equal(afterBalanceReversal.amountDue, 2000);
+
+    const afterDepositAppliedReversal = summarizePayments([
+      { id: 'r1', amount: 3200, kind: 'rent_charge', direction: 1, reversal_of: null },
+      { id: 'd1', amount: 5000, kind: 'deposit_hold', direction: 1, reversal_of: null },
+      { id: 'a1', amount: 3200, kind: 'deposit_applied', direction: 1, reversal_of: null },
+      { id: 'a1-rev', amount: 3200, kind: 'deposit_applied', direction: -1, reversal_of: 'a1' },
+    ]);
+    assert.equal(afterDepositAppliedReversal.collected, 0);
+    assert.equal(afterDepositAppliedReversal.amountDue, 3200);
+    assert.equal(afterDepositAppliedReversal.depositBalance, 5000);
+  });
+
+  it('validates deposit application, refund, and reversal guards', () => {
+    const entries = [
+      { id: 'r1', amount: 2000, kind: 'rent_charge', direction: 1, reversal_of: null },
+      { id: 'd1', amount: 1500, kind: 'deposit_hold', direction: 1, reversal_of: null },
+      { id: 'a1', amount: 1000, kind: 'deposit_applied', direction: 1, reversal_of: null },
+      { id: 'a1-rev', amount: 1000, kind: 'deposit_applied', direction: -1, reversal_of: 'a1' },
+    ];
+    const summary = summarizePayments(entries);
+    // depositBalance is 1500, amountDue is 2000
+    assert.throws(
+      () => validateLedgerEntry(summary, 'deposit_applied', 1600),
+      /exceeds refundable deposit balance/i,
+    );
+    assert.throws(
+      () => validateLedgerEntry(summary, 'deposit_refund', 1600),
+      /exceeds refundable deposit balance/i,
+    );
+
+    const partialEntries = [
+      { id: 'r1', amount: 500, kind: 'rent_charge', direction: 1, reversal_of: null },
+      { id: 'd1', amount: 1500, kind: 'deposit_hold', direction: 1, reversal_of: null },
+    ];
+    assert.throws(
+      () => validateLedgerEntry(summarizePayments(partialEntries), 'deposit_applied', 600),
+      /exceeds current balance due/i,
+    );
+
+    // Double reversal rejected
+    assert.throws(() => validateLedgerReversal(entries, entries[2]), /already been reversed/i);
+    // Reversing a reversal rejected
+    assert.throws(() => validateLedgerReversal(entries, entries[3]), /Cannot reverse a reversal/i);
+    // Reversing a system rent_charge rejected
+    assert.throws(() => validateLedgerReversal(entries, entries[0]), /System charge entries/i);
+
+    // Reversing deposit_hold when depositBalance < original.amount rejected
+    const spentHoldEntries = [
+      { id: 'r1', amount: 1000, kind: 'rent_charge', direction: 1, reversal_of: null },
+      { id: 'd1', amount: 1500, kind: 'deposit_hold', direction: 1, reversal_of: null },
+      { id: 'a1', amount: 1000, kind: 'deposit_applied', direction: 1, reversal_of: null },
+    ];
+    assert.throws(
+      () => validateLedgerReversal(spentHoldEntries, spentHoldEntries[1]),
+      /Cannot reverse deposit hold/i,
+    );
+  });
+
+  it('aggregates collected revenue strictly by paid_at, signed by direction, excluding non-revenue kinds', () => {
+    const windowStart = new Date('2026-12-01T00:00:00Z').getTime();
+    const windowEnd = new Date('2026-12-31T23:59:59Z').getTime();
+
+    const rows = [
+      // Inside window — counted
+      { amount: 1000, kind: 'advance', direction: 1, paid_at: '2026-12-05T10:00:00Z' },
+      { amount: 500, kind: 'balance', direction: 1, paid_at: '2026-12-10T10:00:00Z' },
+      { amount: 3200, kind: 'deposit_applied', direction: 1, paid_at: '2026-12-15T10:00:00Z' },
+      // Reversal inside window — reduces collected revenue on reversal paid_at
+      { amount: 500, kind: 'balance', direction: -1, paid_at: '2026-12-18T10:00:00Z' },
+      // Inside window — excluded (non-collection kinds)
+      { amount: 5000, kind: 'deposit_hold', direction: 1, paid_at: '2026-12-05T10:00:00Z' },
+      { amount: 1800, kind: 'deposit_refund', direction: 1, paid_at: '2026-12-20T10:00:00Z' },
+      { amount: 2950, kind: 'rent_charge', direction: 1, paid_at: '2026-12-05T10:00:00Z' },
+      { amount: 500, kind: 'late_fee', direction: 1, paid_at: '2026-12-12T10:00:00Z' },
+      { amount: 750, kind: 'damage_fee', direction: 1, paid_at: '2026-12-12T10:00:00Z' },
+      // Outside window — excluded
+      { amount: 9000, kind: 'advance', direction: 1, paid_at: '2026-11-20T10:00:00Z' },
+    ];
+
+    assert.equal(sumCollectedRevenueInWindow(rows, windowStart, windowEnd), 4200);
   });
 });

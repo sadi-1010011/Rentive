@@ -336,30 +336,30 @@ export type Database = {
       };
       customer_documents: {
         Row: {
-          created_at: string | null;
           customer_id: string;
           document_type: string;
           document_url: string;
           id: string;
           tenant_id: string;
+          uploaded_at: string | null;
           verification_status: string | null;
         };
         Insert: {
-          created_at?: string | null;
           customer_id: string;
           document_type: string;
           document_url: string;
           id?: string;
           tenant_id: string;
+          uploaded_at?: string | null;
           verification_status?: string | null;
         };
         Update: {
-          created_at?: string | null;
           customer_id?: string;
           document_type?: string;
           document_url?: string;
           id?: string;
           tenant_id?: string;
+          uploaded_at?: string | null;
           verification_status?: string | null;
         };
         Relationships: [
@@ -510,33 +510,39 @@ export type Database = {
           amount: number;
           booking_id: string;
           created_at: string;
+          direction: number;
           id: string;
           kind: string;
           method: string;
           note: string | null;
           paid_at: string;
+          reversal_of: string | null;
           tenant_id: string;
         };
         Insert: {
           amount: number;
           booking_id: string;
           created_at?: string;
+          direction?: number;
           id?: string;
           kind: string;
           method?: string;
           note?: string | null;
           paid_at?: string;
+          reversal_of?: string | null;
           tenant_id: string;
         };
         Update: {
           amount?: number;
           booking_id?: string;
           created_at?: string;
+          direction?: number;
           id?: string;
           kind?: string;
           method?: string;
           note?: string | null;
           paid_at?: string;
+          reversal_of?: string | null;
           tenant_id?: string;
         };
         Relationships: [
@@ -545,6 +551,13 @@ export type Database = {
             columns: ['booking_id'];
             isOneToOne: false;
             referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'payments_reversal_of_fkey';
+            columns: ['reversal_of'];
+            isOneToOne: true;
+            referencedRelation: 'payments';
             referencedColumns: ['id'];
           },
           {
@@ -639,20 +652,70 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      booking_ledger_summary: {
+        Row: {
+          amount_due: number;
+          booking_id: string;
+          collected: number;
+          damage_fees: number;
+          deposit_applied: number;
+          deposit_balance: number;
+          deposit_held: number;
+          deposit_refunded: number;
+          extra_fees: number;
+          late_fees: number;
+          overpaid: number;
+          payments_collected: number;
+          rent_charged: number;
+          tenant_id: string;
+          total_charged: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'bookings_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Functions: {
+      add_payment_ledger_entry_atomic: {
+        Args: {
+          p_amount: number;
+          p_booking_id: string;
+          p_kind: string;
+          p_method?: string;
+          p_note?: string | null;
+          p_paid_at?: string;
+          p_tenant_id: string;
+        };
+        Returns: Database['public']['Tables']['payments']['Row'];
+      };
       create_booking_atomic: {
         Args: {
           p_asset_ids: string[];
           p_booking: Json;
+          p_initial_ledger?: Json;
         };
         Returns: Database['public']['Tables']['bookings']['Row'];
+      };
+      reverse_payment_ledger_entry_atomic: {
+        Args: {
+          p_booking_id: string;
+          p_payment_id: string;
+          p_reason?: string | null;
+          p_tenant_id: string;
+        };
+        Returns: Database['public']['Tables']['payments']['Row'];
       };
       update_booking_atomic: {
         Args: {
           p_asset_ids: string[];
           p_booking_id: string;
+          p_ledger_entries?: Json;
           p_replace_assets: boolean;
           p_tenant_id: string;
           p_updates: Json;

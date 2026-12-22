@@ -52,7 +52,7 @@ export default function PublicInvoicePage() {
     );
   }
 
-  const { invoiceNumber, booking, business } = payload;
+  const { invoiceNumber, booking, business, ledger: rawLedger } = payload;
   const sym = getCurrencySymbol(business.currency);
   const days = getInclusiveRentalDays(booking.start_date, booking.end_date);
   const assets = booking.booking_assets || [];
@@ -63,9 +63,21 @@ export default function PublicInvoicePage() {
         ? business.insuranceBasicRate
         : 0;
   const insuranceCost = insuranceRate * days * (assets.length || 1);
-  const total = Number(booking.total_amount ?? 0);
-  const advancePaid = Number(booking.advance_paid ?? 0);
-  const balanceDue = Math.max(0, total - advancePaid);
+  const ledger = rawLedger ?? {
+    rentCharged: 0,
+    lateFees: 0,
+    damageFees: 0,
+    extraFees: 0,
+    totalCharged: 0,
+    paymentsCollected: 0,
+    depositApplied: 0,
+    collected: 0,
+    amountDue: 0,
+    overpaid: 0,
+    depositHeld: 0,
+    depositRefunded: 0,
+    depositBalance: 0,
+  };
   const phoneDigits = (business.phone || '').replace(/\D/g, '');
 
   return (
@@ -259,28 +271,73 @@ export default function PublicInvoicePage() {
                 </span>
               </div>
             )}
-            <div className="border-edge-strong flex justify-between border-t pt-2.5 text-base font-bold">
-              <span className="text-ink">Total</span>
-              <span className="text-brand dark:text-brand-accent tabular-nums">
-                {sym}
-                {total.toFixed(2)}
-              </span>
-            </div>
-            {advancePaid > 0 && (
-              <div className="flex justify-between pt-1 text-emerald-700 dark:text-emerald-400">
-                <span>Advance Paid</span>
+            {ledger.lateFees > 0 && (
+              <div className="flex justify-between text-red-600 dark:text-red-400">
+                <span>Late Fees</span>
                 <span className="tabular-nums font-semibold">
-                  -{sym}
-                  {advancePaid.toFixed(2)}
+                  +{sym}
+                  {ledger.lateFees.toFixed(2)}
                 </span>
               </div>
             )}
-            {Number(booking.security_deposit ?? 0) > 0 && (
+            {ledger.damageFees > 0 && (
+              <div className="flex justify-between text-red-600 dark:text-red-400">
+                <span>Damage Fees</span>
+                <span className="tabular-nums font-semibold">
+                  +{sym}
+                  {ledger.damageFees.toFixed(2)}
+                </span>
+              </div>
+            )}
+            <div className="border-edge-strong flex justify-between border-t pt-2.5 text-base font-bold">
+              <span className="text-ink">Total Charges</span>
+              <span className="text-brand dark:text-brand-accent tabular-nums">
+                {sym}
+                {ledger.totalCharged.toFixed(2)}
+              </span>
+            </div>
+            {ledger.paymentsCollected > 0 && (
+              <div className="flex justify-between pt-1 text-emerald-700 dark:text-emerald-400">
+                <span>Payments Collected</span>
+                <span className="tabular-nums font-semibold">
+                  -{sym}
+                  {ledger.paymentsCollected.toFixed(2)}
+                </span>
+              </div>
+            )}
+            {ledger.depositApplied > 0 && (
+              <div className="flex justify-between text-indigo-700 dark:text-indigo-300">
+                <span>Deposit Applied</span>
+                <span className="tabular-nums font-semibold">
+                  -{sym}
+                  {ledger.depositApplied.toFixed(2)}
+                </span>
+              </div>
+            )}
+            {ledger.depositHeld > 0 && (
               <div className="flex justify-between">
-                <span className="text-ink-secondary">Refundable Deposit</span>
+                <span className="text-ink-secondary">Deposit Held</span>
                 <span className="text-ink tabular-nums font-semibold">
                   {sym}
-                  {Number(booking.security_deposit).toFixed(2)}
+                  {ledger.depositHeld.toFixed(2)}
+                </span>
+              </div>
+            )}
+            {ledger.depositRefunded > 0 && (
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Deposit Refunded</span>
+                <span className="text-ink tabular-nums font-semibold">
+                  -{sym}
+                  {ledger.depositRefunded.toFixed(2)}
+                </span>
+              </div>
+            )}
+            {(ledger.depositHeld > 0 || ledger.depositBalance > 0) && (
+              <div className="flex justify-between">
+                <span className="text-ink-secondary">Deposit Refundable</span>
+                <span className="text-ink tabular-nums font-semibold">
+                  {sym}
+                  {ledger.depositBalance.toFixed(2)}
                 </span>
               </div>
             )}
@@ -288,7 +345,7 @@ export default function PublicInvoicePage() {
               <span>Balance Due</span>
               <span className="tabular-nums">
                 {sym}
-                {balanceDue.toFixed(2)}
+                {ledger.amountDue.toFixed(2)}
               </span>
             </div>
           </div>
