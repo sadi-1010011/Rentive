@@ -95,29 +95,35 @@ export default function Profile({ onLogout }: ProfileProps) {
     setIsSaving(true);
     setErrorMessage('');
 
+    const cleanedName = values.name.trim();
+    const cleanedEmail = values.email.trim();
+    const cleanedPhone = values.phone?.trim() || '';
+    const cleanedCompany = values.company?.trim() || '';
+    const cleanedAvatar = values.avatarUrl?.trim() || '';
+
     try {
       await profileApi.updateProfile({
-        name: values.name,
-        email: values.email,
-        phone: values.phone || '',
-        company: values.company || '',
+        name: cleanedName,
+        email: cleanedEmail,
+        phone: cleanedPhone,
+        company: cleanedCompany,
         currency: values.currency,
         timezone: values.timezone,
-        avatarUrl: values.avatarUrl || '',
+        avatarUrl: cleanedAvatar,
         notifications,
       });
 
       await supabase.auth.refreshSession();
 
       updateUser({
-        name: values.name,
-        email: values.email,
-        phone: values.phone || '',
-        businessName: values.company || '',
+        name: cleanedName,
+        email: cleanedEmail,
+        phone: cleanedPhone,
+        businessName: cleanedCompany,
         currency: values.currency,
         timezone: values.timezone,
         notifications,
-        avatar: values.avatarUrl?.trim() || '',
+        avatar: cleanedAvatar,
       });
 
       toast.success('Profile preferences saved successfully!');

@@ -131,117 +131,128 @@ export function BookingDetailsModal({
       ? getBookingAssetIssue(booking)
       : null;
 
+  const isEarlyHandover = booking ? isBookingFuture(booking.rawStartDate) : false;
+
   const footer = booking ? (
     hasBookingActions ? (
-      <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-        {onRequestCancel &&
-          ['Draft', 'Upcoming', 'Ready for Pickup', 'Overdue Payment'].includes(booking.status) && (
-            <button
-              type="button"
-              onClick={onRequestCancel}
-              className="order-last w-full cursor-pointer rounded-lg px-4 py-2.5 text-center text-xs font-bold text-red-600 transition-colors hover:bg-red-50 sm:order-first sm:w-auto dark:hover:bg-red-950/40"
+      <div className="w-full space-y-2">
+        {assetIssue &&
+          ['Ready for Pickup', 'Upcoming', 'Active', 'Out for Delivery'].includes(
+            booking.status,
+          ) && (
+            <p
+              id="booking-details-action-reason"
+              className="text-xs font-medium text-amber-800 dark:text-amber-300"
             >
-              Cancel Booking
-            </button>
+              Action disabled: {assetIssue.message}
+            </p>
+          )}
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          {onRequestCancel &&
+            ['Draft', 'Upcoming', 'Ready for Pickup', 'Overdue Payment'].includes(
+              booking.status,
+            ) && (
+              <button
+                type="button"
+                onClick={onRequestCancel}
+                className="order-last w-full cursor-pointer rounded-lg px-4 py-2.5 text-center text-xs font-bold text-red-600 transition-colors hover:bg-red-50 sm:order-first sm:w-auto dark:hover:bg-red-950/40"
+              >
+                Cancel Booking
+              </button>
+            )}
+
+          <div className="hidden sm:block sm:flex-1" />
+
+          {booking.status === 'Draft' && (
+            <>
+              {onEditDraft && (
+                <Button
+                  variant="secondary"
+                  className="w-full sm:w-auto"
+                  onClick={(e) => onEditDraft(e, booking)}
+                >
+                  Edit Draft
+                </Button>
+              )}
+              {onConfirmDraft && (
+                <Button
+                  variant="primary"
+                  className="w-full sm:w-auto"
+                  disabled={isUpdating}
+                  onClick={(e) => onConfirmDraft(e, booking)}
+                >
+                  Confirm
+                </Button>
+              )}
+            </>
           )}
 
-        <div className="hidden sm:block sm:flex-1" />
-
-        {booking.status === 'Draft' && (
-          <>
-            {onEditDraft && (
-              <Button
-                variant="secondary"
-                className="w-full sm:w-auto"
-                onClick={(e) => onEditDraft(e, booking)}
-              >
-                Edit Draft
-              </Button>
-            )}
-            {onConfirmDraft && (
+          {(booking.status === 'Ready for Pickup' || booking.status === 'Upcoming') &&
+            onHandover && (
               <Button
                 variant="primary"
                 className="w-full sm:w-auto"
-                disabled={isUpdating}
-                onClick={(e) => onConfirmDraft(e, booking)}
+                disabled={isUpdating || Boolean(assetIssue)}
+                aria-describedby={assetIssue ? 'booking-details-action-reason' : undefined}
+                onClick={(e) => onHandover(e, booking)}
               >
-                Confirm
+                {isEarlyHandover ? 'Hand Over Early' : 'Handover'}
               </Button>
             )}
-          </>
-        )}
 
-        {(booking.status === 'Ready for Pickup' || booking.status === 'Upcoming') && onHandover && (
-          <Button
-            variant="primary"
-            className="w-full sm:w-auto"
-            disabled={isUpdating || isBookingFuture(booking.rawStartDate) || Boolean(assetIssue)}
-            title={
-              assetIssue
-                ? assetIssue.message
-                : isBookingFuture(booking.rawStartDate)
-                  ? `Scheduled for ${booking.startDate}`
-                  : 'Hand over item to customer'
-            }
-            onClick={(e) => onHandover(e, booking)}
-          >
-            Handover
-          </Button>
-        )}
+          {(booking.status === 'Active' || booking.status === 'Out for Delivery') &&
+            onMarkReturned && (
+              <Button
+                variant="primary"
+                className="bg-success w-full border-transparent text-white hover:bg-[#1a4a20] sm:w-auto"
+                disabled={isUpdating || Boolean(assetIssue)}
+                aria-describedby={assetIssue ? 'booking-details-action-reason' : undefined}
+                onClick={(e) => onMarkReturned(e, booking)}
+              >
+                Mark Returned
+              </Button>
+            )}
 
-        {(booking.status === 'Active' || booking.status === 'Out for Delivery') &&
-          !isBookingFuture(booking.rawStartDate) &&
-          onMarkReturned && (
+          {onDownloadInvoice && (
             <Button
-              variant="primary"
-              className="bg-success w-full border-transparent text-white hover:bg-[#1a4a20] sm:w-auto"
-              disabled={isUpdating || Boolean(assetIssue)}
-              title={assetIssue ? assetIssue.message : 'Mark item returned'}
-              onClick={(e) => onMarkReturned(e, booking)}
+              variant="secondary"
+              className="border-brand text-brand hover:bg-brand-tint dark:bg-surface-muted w-full bg-[#fffcf5] sm:w-auto"
+              icon={<Download className="h-4 w-4" />}
+              onClick={() =>
+                onDownloadInvoice({
+                  ...booking,
+                  ledger: ledgerSummary ?? booking.ledger,
+                })
+              }
             >
-              Mark Returned
+              Invoice
             </Button>
           )}
 
-        {onDownloadInvoice && (
           <Button
             variant="secondary"
-            className="border-brand text-brand hover:bg-brand-tint dark:bg-surface-muted w-full bg-[#fffcf5] sm:w-auto"
-            icon={<Download className="h-4 w-4" />}
-            onClick={() =>
-              onDownloadInvoice({
-                ...booking,
-                ledger: ledgerSummary ?? booking.ledger,
-              })
+            className="w-full sm:w-auto"
+            disabled={sharingLink}
+            icon={
+              sharingLink ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : copiedLink ? (
+                <Check className="text-success h-4 w-4" />
+              ) : (
+                <Link2 className="h-4 w-4" />
+              )
             }
+            onClick={() => {
+              void handleCopyInvoiceLink();
+            }}
           >
-            Invoice
+            {copiedLink ? 'Copied' : 'Share Link'}
           </Button>
-        )}
 
-        <Button
-          variant="secondary"
-          className="w-full sm:w-auto"
-          disabled={sharingLink}
-          icon={
-            sharingLink ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : copiedLink ? (
-              <Check className="text-success h-4 w-4" />
-            ) : (
-              <Link2 className="h-4 w-4" />
-            )
-          }
-          onClick={() => {
-            void handleCopyInvoiceLink();
-          }}
-        >
-          {copiedLink ? 'Copied' : 'Share Link'}
-        </Button>
-
-        <Button variant="secondary" className="hidden sm:inline-flex" onClick={handleClose}>
-          Close
-        </Button>
+          <Button variant="secondary" className="hidden sm:inline-flex" onClick={handleClose}>
+            Close
+          </Button>
+        </div>
       </div>
     ) : (
       <Button variant="secondary" onClick={handleClose}>
@@ -373,6 +384,44 @@ export function BookingDetailsModal({
                   <CalendarDays className="text-brand h-4 w-4" /> {booking.endDate}
                 </div>
               </div>
+              {(booking.actualHandoverAt || booking.actualReturnAt) && (
+                <>
+                  {booking.actualHandoverAt && (
+                    <div className="border-brand/15 border-t pt-2.5">
+                      <p className="text-ink-muted mb-0.5 block text-[10px] font-bold tracking-widest uppercase">
+                        Actual Handover
+                      </p>
+                      <p className="text-ink text-xs font-semibold tabular-nums">
+                        {new Date(booking.actualHandoverAt).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
+                      </p>
+                    </div>
+                  )}
+                  {booking.actualReturnAt && (
+                    <div className="border-brand/15 border-t pt-2.5">
+                      <p className="text-ink-muted mb-0.5 block text-[10px] font-bold tracking-widest uppercase">
+                        Actual Return
+                      </p>
+                      <p className="text-ink text-xs font-semibold tabular-nums">
+                        {new Date(booking.actualReturnAt).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })}
+                      </p>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
             {!['Completed', 'Cancelled'].includes(booking.status) && (

@@ -56,6 +56,15 @@ export const INSURANCE_RATES: Record<'Premium' | 'Basic' | 'None', number> = {
   None: 0,
 };
 
+// ─── Booking Schedule & Late Fee Policy Defaults ────────────────────────────────
+
+export const DEFAULT_HANDOVER_HOUR = 10;
+export const DEFAULT_HANDOVER_MINUTE = 0;
+export const DEFAULT_RETURN_HOUR = 12; // 12:00 PM local canonical return time
+export const DEFAULT_RETURN_MINUTE = 0;
+export const LATE_FEE_GRACE_MINUTES = 60;
+export const LATE_FEE_MODE = 'hourly_prorated' as const;
+
 // ─── Profile & Onboarding Option Lists ──────────────────────────────────────────
 
 export const CURRENCY_OPTIONS = [

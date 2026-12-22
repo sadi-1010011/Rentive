@@ -54,8 +54,6 @@ export function DateRangePickerModal({
   const month = currentMonthView.getMonth();
   const firstDayOffset = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const now = new Date();
-  const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -105,8 +103,7 @@ export function DateRangePickerModal({
                   type="button"
                   aria-label="Previous month"
                   onClick={() => onMonthChange(new Date(year, month - 1, 1))}
-                  disabled={isCurrentMonth}
-                  className="text-ink hover:bg-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:shadow-none"
+                  className="text-ink hover:bg-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-all hover:shadow-sm"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -120,19 +117,35 @@ export function DateRangePickerModal({
                 </button>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                const todayDate = new Date();
-                onMonthChange(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
-                const dateStr = formatDate(todayDate);
-                onChangeRange(dateStr, dateStr);
-                setIsSelectingEndDate(true);
-              }}
-              className="border-edge-strong text-ink bg-surface hover:bg-surface-muted shrink-0 cursor-pointer rounded-full border px-3.5 py-2 text-xs font-bold transition-colors"
-            >
-              Today
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const yday = new Date();
+                  yday.setDate(yday.getDate() - 1);
+                  onMonthChange(new Date(yday.getFullYear(), yday.getMonth(), 1));
+                  const dateStr = formatDate(yday);
+                  onChangeRange(dateStr, formatDate(new Date()));
+                  setIsSelectingEndDate(false);
+                }}
+                className="border-edge-strong text-ink-secondary bg-surface hover:bg-surface-muted shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-bold transition-colors"
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const todayDate = new Date();
+                  onMonthChange(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
+                  const dateStr = formatDate(todayDate);
+                  onChangeRange(dateStr, dateStr);
+                  setIsSelectingEndDate(true);
+                }}
+                className="border-edge-strong text-ink bg-surface hover:bg-surface-muted shrink-0 cursor-pointer rounded-full border px-3.5 py-2 text-xs font-bold transition-colors"
+              >
+                Today
+              </button>
+            </div>
           </div>
 
           <div className="text-ink-subtle mb-2 grid grid-cols-7 text-center text-xs font-bold">
@@ -163,7 +176,6 @@ export function DateRangePickerModal({
                 <button
                   key={day}
                   type="button"
-                  disabled={isPast}
                   onClick={() => {
                     const dateStr = formatDate(cellDate);
                     if (!isSelectingEndDate || cellDate < startD) {
@@ -174,20 +186,18 @@ export function DateRangePickerModal({
                       setIsSelectingEndDate(false);
                     }
                   }}
-                  className={`relative flex h-11 items-center justify-center sm:h-12 ${
-                    isPast ? 'cursor-not-allowed' : 'cursor-pointer'
-                  } ${isSelectedRange ? 'bg-brand-tint' : ''} ${
-                    isStart ? 'rounded-l-full' : ''
-                  } ${isEnd ? 'rounded-r-full' : ''}`}
+                  className={`relative flex h-11 cursor-pointer items-center justify-center sm:h-12 ${
+                    isSelectedRange ? 'bg-brand-tint' : ''
+                  } ${isStart ? 'rounded-l-full' : ''} ${isEnd ? 'rounded-r-full' : ''}`}
                 >
                   <span
                     className={`flex h-9 w-9 items-center justify-center rounded-full transition-all sm:h-10 sm:w-10 ${
                       isStart || isEnd
                         ? 'bg-brand text-brand-contrast font-bold shadow-md'
-                        : isPast
-                          ? 'bg-surface-muted/60 text-ink-faint line-through'
-                          : isSelectedRange
-                            ? 'text-brand font-bold'
+                        : isSelectedRange
+                          ? 'text-brand font-bold'
+                          : isPast
+                            ? 'text-ink-muted hover:bg-surface-muted'
                             : 'text-ink hover:bg-surface-muted'
                     }`}
                   >

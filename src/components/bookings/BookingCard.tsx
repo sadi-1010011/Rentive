@@ -3,9 +3,9 @@ import { motion } from 'motion/react';
 import { AlertTriangle, CalendarDays, MessageCircle, Phone, Store, Truck } from 'lucide-react';
 import { getBookingLedger } from '@/api/mappers';
 import { Button, StatusBadge } from '@/components/ui';
-import { getBookingAssetIssue } from '@/lib/domain';
+import { getBookingAssetIssue, isBookingOverdueReturn } from '@/lib/domain';
 import { EASE_OUT_EXPO } from '@/lib/motion';
-import { getInclusiveRentalDays, getInitials, isBookingFuture, toLocalDateKey } from '@/lib/utils';
+import { getInclusiveRentalDays, getInitials, isBookingFuture } from '@/lib/utils';
 import type { Booking } from '@/types';
 
 interface BookingCardProps {
@@ -41,10 +41,8 @@ export function BookingCard({
     booking.status === 'Draft' || booking.status === 'Cancelled'
       ? booking.total
       : ledger.totalCharged;
-  const endKey = toLocalDateKey(booking.rawEndDate || booking.endDate);
-  const isOverdueReturn = Boolean(
-    endKey && endKey < toLocalDateKey() && ['Active', 'Out for Delivery'].includes(booking.status),
-  );
+  const isOverdueReturn = isBookingOverdueReturn(booking);
+  const isEarlyHandover = isBookingFuture(booking.rawStartDate);
   const assetIssue =
     booking.status === 'Completed' || booking.status === 'Cancelled'
       ? null
@@ -139,87 +137,95 @@ export function BookingCard({
         </div>
       </button>
 
-      <div className="border-edge bg-surface-muted/60 flex items-center justify-between gap-2 border-t px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-ink text-sm font-extrabold tabular-nums">
-            {currencySymbol}
-            {totalCharged.toLocaleString('en-IN')}
-          </span>
-          {(activeTab === 'Upcoming' || activeTab === 'Active') && booking.customerPhone && (
-            <div className="flex items-center gap-1">
-              <a
-                href={`tel:${booking.customerPhone.replace(/[^\d+]/g, '')}`}
-                className="border-edge bg-surface text-ink-secondary hover:text-brand hover:border-brand/40 flex h-8 w-8 items-center justify-center rounded-xl border transition-colors"
-                title={`Call ${booking.customerName}`}
-                aria-label={`Call ${booking.customerName}`}
-              >
-                <Phone className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-8 w-8 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
-                title={`WhatsApp ${booking.customerName}`}
-                aria-label={`WhatsApp ${booking.customerName}`}
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-              </a>
-            </div>
-          )}
-        </div>
+      <div className="border-edge bg-surface-muted/60 space-y-1.5 border-t px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-ink text-sm font-extrabold tabular-nums">
+              {currencySymbol}
+              {totalCharged.toLocaleString('en-IN')}
+            </span>
+            {(activeTab === 'Upcoming' || activeTab === 'Active') && booking.customerPhone && (
+              <div className="flex items-center gap-1">
+                <a
+                  href={`tel:${booking.customerPhone.replace(/[^\d+]/g, '')}`}
+                  className="border-edge bg-surface text-ink-secondary hover:text-brand hover:border-brand/40 flex h-8 w-8 items-center justify-center rounded-xl border transition-colors"
+                  title={`Call ${booking.customerName}`}
+                  aria-label={`Call ${booking.customerName}`}
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                </a>
+                <a
+                  href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
+                  title={`WhatsApp ${booking.customerName}`}
+                  aria-label={`WhatsApp ${booking.customerName}`}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            )}
+          </div>
 
-        <div className="flex items-center gap-1.5">
-          {booking.status === 'Draft' && (
-            <>
-              <Button size="sm" variant="secondary" onClick={(e) => onEditDraft(e, booking)}>
-                Edit Draft
-              </Button>
+          <div className="flex items-center gap-1.5">
+            {booking.status === 'Draft' && (
+              <>
+                <Button size="sm" variant="secondary" onClick={(e) => onEditDraft(e, booking)}>
+                  Edit Draft
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={(e) => onConfirmDraft(e, booking)}
+                  disabled={isUpdating}
+                >
+                  Confirm
+                </Button>
+              </>
+            )}
+            {(booking.status === 'Ready for Pickup' || booking.status === 'Upcoming') && (
               <Button
                 size="sm"
                 variant="primary"
-                onClick={(e) => onConfirmDraft(e, booking)}
-                disabled={isUpdating}
+                onClick={(e) => onHandover(e, booking)}
+                disabled={isUpdating || Boolean(assetIssue)}
+                aria-describedby={assetIssue ? `booking-action-reason-${booking.id}` : undefined}
               >
-                Confirm
+                {isEarlyHandover ? 'Hand Over Early' : 'Handover'}
               </Button>
-            </>
-          )}
-          {(booking.status === 'Ready for Pickup' || booking.status === 'Upcoming') && (
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={(e) => onHandover(e, booking)}
-              disabled={isUpdating || isBookingFuture(booking.rawStartDate) || Boolean(assetIssue)}
-              title={
-                assetIssue
-                  ? assetIssue.message
-                  : isBookingFuture(booking.rawStartDate)
-                    ? `Scheduled for ${booking.startDate}`
-                    : 'Hand over item to customer'
-              }
-            >
-              Handover
-            </Button>
-          )}
-          {(booking.status === 'Active' || booking.status === 'Out for Delivery') &&
-            !isBookingFuture(booking.rawStartDate) && (
+            )}
+            {(booking.status === 'Active' || booking.status === 'Out for Delivery') && (
               <Button
                 size="sm"
                 variant="primary"
                 onClick={(e) => onMarkReturned(e, booking)}
                 disabled={isUpdating || Boolean(assetIssue)}
-                title={assetIssue ? assetIssue.message : 'Mark item returned'}
+                aria-describedby={assetIssue ? `booking-action-reason-${booking.id}` : undefined}
               >
                 Mark Returned
               </Button>
             )}
-          <div className="hidden sm:block">
-            <Button size="sm" variant="secondary" onClick={() => onSelect(booking)}>
-              Details
-            </Button>
+            <div className="hidden sm:block">
+              <Button size="sm" variant="secondary" onClick={() => onSelect(booking)}>
+                Details
+              </Button>
+            </div>
           </div>
         </div>
+        {assetIssue &&
+          ['Ready for Pickup', 'Upcoming', 'Active', 'Out for Delivery'].includes(
+            booking.status,
+          ) && (
+            <p
+              id={`booking-action-reason-${booking.id}`}
+              className="text-right text-[11px] font-medium text-amber-800 dark:text-amber-300"
+            >
+              {assetIssue.kind === 'missing'
+                ? 'Action disabled: linked asset was deleted.'
+                : `Action disabled: "${assetIssue.assetName}" is archived.`}
+            </p>
+          )}
       </div>
     </motion.div>
   );

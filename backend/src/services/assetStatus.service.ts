@@ -7,8 +7,13 @@ type AssetRow = Database['public']['Tables']['assets']['Row'];
 interface ActiveBookingJoinRow {
   asset_id: string;
   bookings:
-    | { status: string; start_date: string; tenant_id: string }
-    | Array<{ status: string; start_date: string; tenant_id: string }>
+    | { status: string; start_date: string; actual_handover_at: string | null; tenant_id: string }
+    | Array<{
+        status: string;
+        start_date: string;
+        actual_handover_at: string | null;
+        tenant_id: string;
+      }>
     | null;
 }
 
@@ -18,7 +23,8 @@ function getJoinedBooking<T>(relation: T | T[] | null): T | null {
 }
 
 /**
- * Returns the set of asset IDs currently tied to an active booking whose start date is on or before today.
+ * Returns the set of asset IDs currently tied to an active booking whose start date is on or before today
+ * OR that has already been handed over early (actual_handover_at is set).
  */
 export async function getActiveRentedAssetIds(
   supabase: TypedSupabaseClient,
@@ -27,7 +33,7 @@ export async function getActiveRentedAssetIds(
 ): Promise<Set<string>> {
   let query = supabase
     .from('booking_assets')
-    .select('asset_id, bookings!inner(status, start_date, tenant_id)')
+    .select('asset_id, bookings!inner(status, start_date, actual_handover_at, tenant_id)')
     .in('bookings.status', ['Active', 'Out for Delivery'])
     .eq('bookings.tenant_id', tenantId);
 
@@ -47,7 +53,7 @@ export async function getActiveRentedAssetIds(
   for (const row of (data || []) as ActiveBookingJoinRow[]) {
     const booking = getJoinedBooking(row.bookings);
     if (!booking) continue;
-    if (new Date(booking.start_date) <= todayEnd) {
+    if (booking.actual_handover_at || new Date(booking.start_date) <= todayEnd) {
       activeIds.add(row.asset_id);
     }
   }

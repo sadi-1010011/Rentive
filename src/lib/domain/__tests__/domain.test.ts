@@ -5,8 +5,10 @@ import {
   buildTodayAgendaItems,
   calculateBookingPricing,
   calculateDiscountAmount,
+  calculateLateFee,
   getBookingAssetIssue,
   getConflictingAssetIds,
+  isBookingOverdueReturn,
   reconcileEffectiveAssets,
 } from '@/lib/domain';
 import { DELIVERY_FEE, INSURANCE_RATES } from '@/constants';
@@ -200,6 +202,24 @@ describe('assetReconciliation', () => {
     expect(reconciled.find((a) => a.id === 'a3')?.status).toBe('Available');
   });
 
+  it('marks assets Rented when a future-start booking was handed over early (actualHandoverAt set)', () => {
+    const refToday = new Date(2026, 11, 18, 12, 0, 0);
+    const assets = [makeAsset({ id: 'a1', status: 'Available' })];
+    const bookings = [
+      makeBooking({
+        id: 'b-early',
+        status: 'Active',
+        assetId: 'a1',
+        rawStartDate: '2026-12-25',
+        actualHandoverAt: '2026-12-18T06:00:00.000Z',
+        rentedAssets: [{ id: 'a1', name: 'A1', rate: 1000 }],
+      }),
+    ];
+
+    const reconciled = reconcileEffectiveAssets(assets, bookings, refToday);
+    expect(reconciled[0]?.status).toBe('Rented');
+  });
+
   it('preserves Archived status even when an active booking references the asset', () => {
     const refToday = new Date(2026, 11, 18, 12, 0, 0);
     const assets = [makeAsset({ id: 'a1', status: 'Archived' })];
@@ -264,11 +284,66 @@ describe('getBookingAssetIssue', () => {
       isDisabled: true,
       actionText: 'Asset Deleted',
     });
+    expect(todayItems[0]?.disabledReason).toMatch(/deleted or is missing/i);
     expect(todayItems[1]).toMatchObject({
       id: 'end-archived',
       isDisabled: true,
       actionText: 'Asset Archived',
     });
+    expect(todayItems[1]?.disabledReason).toMatch(/archived/i);
+  });
+});
+
+describe('lateFee (12:00 PM local, 60m grace, hourly proration rounded to nearest rupee)', () => {
+  it('charges nothing when returned on time or within 60-minute grace period', () => {
+    const endDate = new Date(2026, 11, 20, 12, 0, 0);
+    const onTime = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 11, 45, 0),
+      dailyRateSum: 2400,
+    });
+    expect(onTime.isLate).toBe(false);
+    expect(onTime.calculatedFee).toBe(0);
+
+    const withinGrace = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 13, 0, 0), // exactly 60m after 12:00 PM
+      dailyRateSum: 2400,
+    });
+    expect(withinGrace.isLate).toBe(false);
+    expect(withinGrace.calculatedFee).toBe(0);
+  });
+
+  it('prorates hourly using ceil(billable hours) and rounds to nearest whole rupee', () => {
+    const endDate = new Date(2026, 11, 20, 12, 0, 0);
+
+    // 1h 15m late -> 15m billable -> 1 billable hour * (2400 / 24) = 100
+    const oneHour = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 13, 15, 0),
+      dailyRateSum: 2400,
+    });
+    expect(oneHour.isLate).toBe(true);
+    expect(oneHour.billableOverdueHours).toBe(1);
+    expect(oneHour.calculatedFee).toBe(100);
+
+    // 2h 30m late -> 1h 30m billable -> 2 billable hours * (2500 / 24 = 104.1667) = 208.33 -> 208
+    const twoHours = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 14, 30, 0),
+      dailyRateSum: 2500,
+    });
+    expect(twoHours.isLate).toBe(true);
+    expect(twoHours.billableOverdueHours).toBe(2);
+    expect(twoHours.calculatedFee).toBe(208);
+
+    // Same-day overdue check respects canonical 12:00 PM + 60m grace
+    const activeBooking = makeBooking({
+      status: 'Active',
+      rawEndDate: '2026-12-20T12:00:00.000Z',
+    });
+    expect(isBookingOverdueReturn(activeBooking, new Date(2026, 11, 20, 12, 45, 0))).toBe(false);
+    expect(isBookingOverdueReturn(activeBooking, new Date(2026, 11, 20, 13, 5, 0))).toBe(true);
   });
 });
 
@@ -301,11 +376,35 @@ describe('agenda builders', () => {
     expect(todayItems[1]).toMatchObject({
       id: 'end-b2',
       type: 'RETURN',
+      time: '12:00 PM',
       isCompleted: false,
     });
 
-    const calendarItems = buildCalendarAgendaItems(bookings, refToday);
-    expect(calendarItems).toHaveLength(4);
+    const calendarItems = buildCalendarAgendaItems(
+      [
+        ...bookings,
+        makeBooking({
+          id: 'b-future',
+          status: 'Ready for Pickup',
+          rawStartDate: '2026-12-25',
+          rawEndDate: '2026-12-27',
+        }),
+      ],
+      refToday,
+    );
+    expect(calendarItems).toHaveLength(6);
+    const futureHandover = calendarItems.find((i) => i.id === 'start-b-future');
+    expect(futureHandover).toMatchObject({
+      isDisabled: false,
+      isEarlyHandover: true,
+      actionText: 'Hand Over Early',
+    });
+    const futureReturn = calendarItems.find((i) => i.id === 'end-b-future');
+    expect(futureReturn).toMatchObject({
+      time: '12:00 PM',
+      isDisabled: true,
+      disabledReason: 'Hand over item before marking returned.',
+    });
   });
 });
 

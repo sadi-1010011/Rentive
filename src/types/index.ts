@@ -73,6 +73,8 @@ export interface Booking {
   endDate: string;
   rawStartDate?: string;
   rawEndDate?: string;
+  actualHandoverAt?: string | null;
+  actualReturnAt?: string | null;
   createdAt?: string;
   status: BookingStatus;
   details: string;

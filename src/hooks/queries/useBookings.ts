@@ -15,6 +15,7 @@ import {
   getErrorMessage,
   type ApiBooking,
   type CreateBookingPayload,
+  type ReturnBookingPayload,
   type UpdateBookingPayload,
 } from '@/types/api';
 import { queryKeys } from './queryKeys';
@@ -147,6 +148,30 @@ export function useUpdateBookingMutation(options?: { showErrorToast?: boolean })
       if (options?.showErrorToast !== false) {
         toast.error(getErrorMessage(err, 'Failed to update booking.'));
       }
+    },
+  });
+}
+
+export function useReturnBookingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { id: string; payload: ReturnBookingPayload }) =>
+      bookingsApi.returnBooking(vars.id, vars.payload),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(vars.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
+      queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.analyticsAll,
+        refetchType: 'all',
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboardMetrics,
+        refetchType: 'all',
+      });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, 'Failed to return booking.'));
     },
   });
 }

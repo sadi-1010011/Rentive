@@ -39,19 +39,27 @@ export function CancelBookingDialog({
           placeholder="E.g., Customer changed their mind..."
         />
 
-        <div className="flex gap-3">
-          <Button variant="secondary" className="flex-1" onClick={onClose} disabled={isPending}>
-            Go Back
-          </Button>
-          <Button
-            variant="danger"
-            className="flex-1"
-            onClick={onConfirm}
-            disabled={!cancelReason.trim() || isPending}
-            loading={isPending}
-          >
-            {isPending ? 'Cancelling...' : 'Confirm'}
-          </Button>
+        <div className="space-y-2">
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={onClose} disabled={isPending}>
+              Go Back
+            </Button>
+            <Button
+              variant="danger"
+              className="flex-1"
+              onClick={onConfirm}
+              disabled={!cancelReason.trim() || isPending}
+              aria-describedby={!cancelReason.trim() ? 'cancel-reason-hint' : undefined}
+              loading={isPending}
+            >
+              {isPending ? 'Cancelling...' : 'Confirm'}
+            </Button>
+          </div>
+          {!cancelReason.trim() && (
+            <p id="cancel-reason-hint" className="text-ink-muted text-center text-[11px]">
+              Enter a cancellation reason to confirm.
+            </p>
+          )}
         </div>
       </div>
     </Modal>

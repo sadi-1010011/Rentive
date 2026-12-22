@@ -21,6 +21,7 @@ import {
   validateLedgerReversal,
 } from '../services/booking.service';
 import { evaluateAssetDeletionBlockers } from '../services/assetStatus.service';
+import { calculateLateFee } from '../services/lateFee.service';
 
 describe('pagination utils', () => {
   it('returns null when neither page nor limit is supplied', () => {
@@ -464,5 +465,38 @@ describe('handover and return asset guard', () => {
       ).allowed,
       true,
     );
+  });
+});
+
+describe('late fee calculation (backend parity)', () => {
+  it('returns 0 within 60-minute grace period after 12:00 PM local scheduled return', () => {
+    const endDate = new Date(2026, 11, 20, 12, 0, 0);
+    const onTime = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 12, 0, 0),
+      dailyRateSum: 2400,
+    });
+    assert.equal(onTime.isLate, false);
+    assert.equal(onTime.calculatedFee, 0);
+
+    const withinGrace = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 13, 0, 0),
+      dailyRateSum: 2400,
+    });
+    assert.equal(withinGrace.isLate, false);
+    assert.equal(withinGrace.calculatedFee, 0);
+  });
+
+  it('prorates hourly using ceil(billable hours) and rounds to nearest whole rupee', () => {
+    const endDate = new Date(2026, 11, 20, 12, 0, 0);
+    const late = calculateLateFee({
+      scheduledEndDate: endDate,
+      actualReturnAt: new Date(2026, 11, 20, 14, 30, 0),
+      dailyRateSum: 2500,
+    });
+    assert.equal(late.isLate, true);
+    assert.equal(late.billableOverdueHours, 2);
+    assert.equal(late.calculatedFee, 208);
   });
 });

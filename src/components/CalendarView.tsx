@@ -9,21 +9,35 @@ import {
   Plus,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { HandoverConfirmDialog, ReturnBookingModal } from '@/components/shared';
 import { EmptyState, PageHeader, StatusBadge } from '@/components/ui';
 import { getAssetDetailsRoute, ROUTES } from '@/constants';
-import { useBookingsQuery, useUpdateBookingMutation } from '@/hooks/queries';
+import {
+  useBookingsQuery,
+  useReturnBookingMutation,
+  useUpdateBookingMutation,
+} from '@/hooks/queries';
+import { toast } from '@/hooks/useToast';
 import { buildCalendarAgendaItems, type AgendaItem } from '@/lib/domain';
-import { parseLocalDate, toLocalDateKey } from '@/lib/utils';
+import { getCurrencySymbol, parseLocalDate, toLocalDateKey } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
+import type { Booking } from '@/types';
+import type { ReturnBookingPayload } from '@/types/api';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 export default function CalendarView() {
   const navigate = useNavigate();
+  const { user } = useAppStore();
+  const currencySymbol = getCurrencySymbol(user?.currency);
   const { data: bookings = [] } = useBookingsQuery();
   const updateBookingMutation = useUpdateBookingMutation();
+  const returnBookingMutation = useReturnBookingMutation();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(() => toLocalDateKey());
+  const [earlyHandoverBooking, setEarlyHandoverBooking] = useState<Booking | null>(null);
+  const [returningBooking, setReturningBooking] = useState<Booking | null>(null);
 
   const agendaItems = useMemo(() => buildCalendarAgendaItems(bookings), [bookings]);
 
@@ -85,12 +99,63 @@ export default function CalendarView() {
 
   const handleAgendaAction = (item: AgendaItem) => {
     if (item.isDisabled) return;
+    const matched = bookings.find((b) => b.id === item.bookingId);
     if (item.actionType === 'start') {
+      if (item.isEarlyHandover && matched) {
+        setEarlyHandoverBooking(matched);
+        return;
+      }
       const nextStatus = item.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
-      updateBookingMutation.mutate({ id: item.bookingId, updates: { status: nextStatus } });
-    } else if (item.actionType === 'end') {
-      updateBookingMutation.mutate({ id: item.bookingId, updates: { status: 'Completed' } });
+      updateBookingMutation.mutate({
+        id: item.bookingId,
+        updates: { status: nextStatus, actual_handover_at: new Date().toISOString() },
+      });
+    } else if (item.actionType === 'end' && matched) {
+      setReturningBooking(matched);
     }
+  };
+
+  const handleConfirmEarlyHandover = (actualHandoverAtIso: string) => {
+    if (!earlyHandoverBooking) return;
+    const nextStatus =
+      earlyHandoverBooking.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
+    updateBookingMutation.mutate(
+      {
+        id: earlyHandoverBooking.id,
+        updates: {
+          status: nextStatus,
+          actual_handover_at: actualHandoverAtIso,
+          confirm_early_handover: true,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success(`Early handover recorded — booking marked ${nextStatus}.`);
+          setEarlyHandoverBooking(null);
+        },
+      },
+    );
+  };
+
+  const handleConfirmReturn = (payload: ReturnBookingPayload) => {
+    if (!returningBooking) return;
+    returnBookingMutation.mutate(
+      { id: returningBooking.id, payload },
+      {
+        onSuccess: (res) => {
+          if (res.lateFeeApplied > 0) {
+            toast.success(
+              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added.`,
+            );
+          } else if (res.lateFeeWaived) {
+            toast.success('Marked returned · late fee waived.');
+          } else {
+            toast.success('Item marked returned and inventory released.');
+          }
+          setReturningBooking(null);
+        },
+      },
+    );
   };
 
   return (
@@ -231,38 +296,53 @@ export default function CalendarView() {
                   <h4 className="text-ink mb-1 text-sm font-bold">{item.assetName}</h4>
                   <p className="text-ink-secondary mb-3 text-xs">Renter: {item.renter}</p>
 
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleAgendaAction(item)}
-                      disabled={item.isDisabled || updateBookingMutation.isPending}
-                      className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
-                        item.isDisabled
-                          ? 'bg-surface-subtle text-ink-subtle cursor-default'
-                          : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] hover:bg-[#222222]'
-                      }`}
-                    >
-                      {item.isCompleted ? item.actionCompletedText : item.actionText}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${item.bookingId}`)}
-                      className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
-                      title="View Booking"
-                      aria-label="View Booking"
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                    </button>
-                    {item.assetId && (
+                  <div className="space-y-1.5">
+                    <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => navigate(getAssetDetailsRoute(item.assetId!))}
-                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
-                        title="View Asset"
-                        aria-label="View Asset"
+                        onClick={() => handleAgendaAction(item)}
+                        disabled={item.isDisabled || updateBookingMutation.isPending}
+                        aria-describedby={
+                          !item.isCompleted && item.isDisabled && item.disabledReason
+                            ? `cal-reason-${item.id}`
+                            : undefined
+                        }
+                        className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
+                          item.isDisabled
+                            ? 'bg-surface-subtle text-ink-subtle cursor-not-allowed'
+                            : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] hover:bg-[#222222]'
+                        }`}
                       >
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        {item.isCompleted ? item.actionCompletedText : item.actionText}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${item.bookingId}`)}
+                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
+                        title="View Booking"
+                        aria-label="View Booking"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                      </button>
+                      {item.assetId && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(getAssetDetailsRoute(item.assetId!))}
+                          className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
+                          title="View Asset"
+                          aria-label="View Asset"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {!item.isCompleted && item.isDisabled && item.disabledReason && (
+                      <p
+                        id={`cal-reason-${item.id}`}
+                        className="text-[11px] font-medium text-amber-800 dark:text-amber-300"
+                      >
+                        {item.disabledReason}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -271,6 +351,21 @@ export default function CalendarView() {
           </div>
         </div>
       </div>
+
+      <HandoverConfirmDialog
+        booking={earlyHandoverBooking}
+        onClose={() => setEarlyHandoverBooking(null)}
+        onConfirm={handleConfirmEarlyHandover}
+        isPending={updateBookingMutation.isPending}
+      />
+
+      <ReturnBookingModal
+        booking={returningBooking}
+        currencySymbol={currencySymbol}
+        onClose={() => setReturningBooking(null)}
+        onConfirm={handleConfirmReturn}
+        isPending={returnBookingMutation.isPending}
+      />
     </div>
   );
 }

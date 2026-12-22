@@ -29,6 +29,8 @@ import type {
   PaginatedCustomersResponse,
   PaginatedResponse,
   PaymentLedgerResponse,
+  ReturnBookingPayload,
+  ReturnBookingResponse,
   UpdateAssetPayload,
   UpdateBookingPayload,
   UpdateCategoryPayload,
@@ -185,6 +187,10 @@ export const bookingsApi = {
     const { data } = await api.post<ExtendBookingResponse>(`/bookings/${bookingId}/extend`, {
       new_end_date: newEndDate,
     });
+    return data;
+  },
+  returnBooking: async (bookingId: string, payload: ReturnBookingPayload) => {
+    const { data } = await api.post<ReturnBookingResponse>(`/bookings/${bookingId}/return`, payload);
     return data;
   },
 };

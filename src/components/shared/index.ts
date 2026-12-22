@@ -3,6 +3,8 @@ export { BookingDetailsModal } from './BookingDetailsModal';
 export { BrandLoader } from './BrandLoader';
 export { CancelBookingDialog } from './CancelBookingDialog';
 export { ErrorBoundary } from './ErrorBoundary';
+export { HandoverConfirmDialog } from './HandoverConfirmDialog';
 export { PwaStatusBanner } from './PwaStatusBanner';
+export { ReturnBookingModal } from './ReturnBookingModal';
 export { RouteProgressBar } from './RouteProgressBar';
 export { SeoHead } from './SeoHead';

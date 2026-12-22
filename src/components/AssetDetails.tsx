@@ -325,30 +325,44 @@ export default function AssetDetails() {
         </div>
       </div>
 
-      <footer className="border-edge-strong/60 bg-surface/85 fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-2.5 rounded-2xl border p-2.5 shadow-xl backdrop-blur-xl md:inset-x-auto md:right-8 md:bottom-6 md:w-96 md:gap-3 md:p-3.5">
-        <Button
-          variant="primary"
-          size="md"
-          disabled={effectiveStatus === 'Maintenance' || effectiveStatus === 'Archived'}
-          onClick={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true&prefillAssetId=${asset.id}`)}
-          icon={<CalendarIcon className="h-4.5 w-4.5" />}
-          className="flex-1"
-        >
-          {effectiveStatus === 'Maintenance'
-            ? 'Maintenance'
-            : effectiveStatus === 'Archived'
-              ? 'Archived'
-              : 'Book Now'}
-        </Button>
-        <Button
-          variant="secondary"
-          size="md"
-          onClick={() => setShowAvailabilityModal(true)}
-          icon={<CalendarDays className="h-4.5 w-4.5" />}
-          className="flex-1"
-        >
-          Availability
-        </Button>
+      <footer className="border-edge-strong/60 bg-surface/85 fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md flex-col gap-1.5 rounded-2xl border p-2.5 shadow-xl backdrop-blur-xl md:inset-x-auto md:right-8 md:bottom-6 md:w-96 md:p-3.5">
+        <div className="flex items-center gap-2.5 md:gap-3">
+          <Button
+            variant="primary"
+            size="md"
+            disabled={effectiveStatus === 'Maintenance' || effectiveStatus === 'Archived'}
+            aria-describedby={
+              effectiveStatus === 'Maintenance' || effectiveStatus === 'Archived'
+                ? 'asset-book-disabled-reason'
+                : undefined
+            }
+            onClick={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true&prefillAssetId=${asset.id}`)}
+            icon={<CalendarIcon className="h-4.5 w-4.5" />}
+            className="flex-1"
+          >
+            {effectiveStatus === 'Maintenance'
+              ? 'Maintenance'
+              : effectiveStatus === 'Archived'
+                ? 'Archived'
+                : 'Book Now'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setShowAvailabilityModal(true)}
+            icon={<CalendarDays className="h-4.5 w-4.5" />}
+            className="flex-1"
+          >
+            Availability
+          </Button>
+        </div>
+        {(effectiveStatus === 'Maintenance' || effectiveStatus === 'Archived') && (
+          <p id="asset-book-disabled-reason" className="text-ink-muted text-center text-[11px]">
+            {effectiveStatus === 'Maintenance'
+              ? 'Complete maintenance before creating a new booking.'
+              : 'Restore this archived asset before creating a new booking.'}
+          </p>
+        )}
       </footer>
 
       <ScheduleMaintenanceModal

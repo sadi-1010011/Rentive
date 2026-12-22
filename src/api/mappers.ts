@@ -144,6 +144,8 @@ export function mapApiBooking(b: ApiBooking): Booking {
     assetId: firstAsset?.id || bookedItems[0]?.asset_id || b.asset_id,
     rawStartDate: b.start_date,
     rawEndDate: b.end_date,
+    actualHandoverAt: b.actual_handover_at ?? null,
+    actualReturnAt: b.actual_return_at ?? null,
     createdAt: b.created_at || b.start_date,
     startDate: formatDate(b.start_date),
     endDate: formatDate(b.end_date),

@@ -58,6 +58,8 @@ export interface ApiBooking {
   asset_id?: string;
   start_date: string;
   end_date: string;
+  actual_handover_at?: string | null;
+  actual_return_at?: string | null;
   created_at?: string;
   status: BookingStatus;
   notes?: string;
@@ -312,11 +314,30 @@ export interface CreateBookingPayload {
   discount_value: number | null;
   delivery_type: DeliveryType;
   insurance_type: InsuranceType;
+  actual_handover_at?: string | null;
 }
 
 export interface UpdateBookingPayload
   extends Partial<Omit<CreateBookingPayload, 'advance_paid' | 'security_deposit'>> {
   cancellation_reason?: string;
+  actual_return_at?: string | null;
+  confirm_early_handover?: boolean;
+}
+
+export interface ReturnBookingPayload {
+  actual_return_at: string;
+  late_fee_amount?: number;
+  late_fee_note?: string;
+  late_fee_waived?: boolean;
+  waive_reason?: string;
+  calculated_late_fee?: number;
+}
+
+export interface ReturnBookingResponse {
+  booking: ApiBooking;
+  ledger: PaymentLedgerSummary;
+  lateFeeApplied: number;
+  lateFeeWaived: boolean;
 }
 
 export interface CreateMaintenancePayload {

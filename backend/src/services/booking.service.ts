@@ -328,6 +328,7 @@ export async function syncAssetsForBookingStatus(
   bookingId: string,
   status: string,
   startDateStr: string,
+  actualHandoverAt?: string | null,
 ): Promise<void> {
   const { data: linkedAssets, error: linkErr } = await supabase
     .from('booking_assets')
@@ -343,7 +344,10 @@ export async function syncAssetsForBookingStatus(
   const todayEnd = getEndOfToday();
   const nowIso = new Date().toISOString();
 
-  if ((status === 'Active' || status === 'Out for Delivery') && effectiveStart <= todayEnd) {
+  if (
+    (status === 'Active' || status === 'Out for Delivery') &&
+    (Boolean(actualHandoverAt) || effectiveStart <= todayEnd)
+  ) {
     const { error } = await supabase
       .from('assets')
       .update({ status: 'Rented', updated_at: nowIso })

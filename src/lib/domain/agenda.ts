@@ -18,6 +18,8 @@ export interface AgendaItem {
   actionCompletedText: string;
   isCompleted: boolean;
   isDisabled: boolean;
+  isEarlyHandover: boolean;
+  disabledReason: string | null;
   badgeLabel: string;
 }
 
@@ -60,6 +62,8 @@ export function buildTodayAgendaItems(
         actionCompletedText: 'Handover Completed',
         isCompleted,
         isDisabled: isCompleted || Boolean(assetIssue),
+        isEarlyHandover: false,
+        disabledReason: assetIssue ? assetIssue.message : null,
         badgeLabel: isCompleted ? 'Handed Over' : b.status,
       });
     }
@@ -68,14 +72,22 @@ export function buildTodayAgendaItems(
       const id = `end-${b.id}`;
       const isCompleted =
         optimisticallyCompletedIds.has(id) || ['Completed', 'Cancelled'].includes(b.status);
+      const canReturn = ['Active', 'Out for Delivery'].includes(b.status);
       const assetIssue = isCompleted ? null : getBookingAssetIssue(b);
+      const disabledReason = isCompleted
+        ? null
+        : assetIssue
+          ? assetIssue.message
+          : !canReturn
+            ? 'Hand over item before marking returned.'
+            : null;
 
       items.push({
         id,
         bookingId: b.id,
         actionType: 'end',
         deliveryType: b.deliveryType,
-        time: '04:00 PM',
+        time: '12:00 PM',
         date: todayKey,
         type: 'RETURN',
         assetId: b.assetId,
@@ -86,10 +98,14 @@ export function buildTodayAgendaItems(
           ? assetIssue.kind === 'missing'
             ? 'Asset Deleted'
             : 'Asset Archived'
-          : 'Inspect Return',
+          : canReturn
+            ? 'Inspect Return'
+            : 'Awaiting Handover',
         actionCompletedText: 'Return Inspected',
         isCompleted,
-        isDisabled: isCompleted || Boolean(assetIssue),
+        isDisabled: isCompleted || !canReturn || Boolean(assetIssue),
+        isEarlyHandover: false,
+        disabledReason,
         badgeLabel: isCompleted ? b.status : 'In Transit',
       });
     }
@@ -141,11 +157,13 @@ export function buildCalendarAgendaItems(
             ? 'Asset Deleted'
             : 'Asset Archived'
           : isFutureStart
-            ? 'Scheduled'
+            ? 'Hand Over Early'
             : 'Complete Handover',
         actionCompletedText: b.status === 'Completed' ? 'Handover Completed' : 'Handed Over',
         isCompleted: isHandedOver,
-        isDisabled: isHandedOver || isFutureStart || Boolean(assetIssue),
+        isDisabled: isHandedOver || Boolean(assetIssue),
+        isEarlyHandover: !isHandedOver && isFutureStart,
+        disabledReason: assetIssue ? assetIssue.message : null,
         badgeLabel,
       });
     }
@@ -154,13 +172,20 @@ export function buildCalendarAgendaItems(
       const isReturned = ['Completed', 'Cancelled'].includes(b.status);
       const canReturn = ['Active', 'Out for Delivery'].includes(b.status);
       const assetIssue = isReturned ? null : getBookingAssetIssue(b);
+      const disabledReason = isReturned
+        ? null
+        : assetIssue
+          ? assetIssue.message
+          : !canReturn
+            ? 'Hand over item before marking returned.'
+            : null;
 
       items.push({
         id: `end-${b.id}`,
         bookingId: b.id,
         actionType: 'end',
         deliveryType: b.deliveryType,
-        time: '04:00 PM',
+        time: '12:00 PM',
         date: endKey,
         type: 'RETURN',
         assetId: b.assetId || b.rentedAssets?.[0]?.id,
@@ -177,6 +202,8 @@ export function buildCalendarAgendaItems(
         actionCompletedText: b.status === 'Cancelled' ? 'Cancelled' : 'Return Completed',
         isCompleted: isReturned,
         isDisabled: isReturned || !canReturn || Boolean(assetIssue),
+        isEarlyHandover: false,
+        disabledReason,
         badgeLabel: b.status,
       });
     }

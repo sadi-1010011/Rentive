@@ -151,7 +151,7 @@ export function CustomerStep({
               Selected
             </p>
             <p className="text-ink truncate text-xs font-bold">
-              {selectedCustomer ? selectedCustomer.name : 'None yet'}
+              {selectedCustomer ? selectedCustomer.name : 'Select a customer to continue'}
             </p>
           </>
         }

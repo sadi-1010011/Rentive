@@ -6,20 +6,23 @@
 import { useMemo, useState } from 'react';
 import { Bell, Plus, Search, Store } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { BookingDetailsModal } from '@/components/shared';
+import { BookingDetailsModal, ReturnBookingModal } from '@/components/shared';
 import { Button, PageHeader, SkeletonCard, SkeletonMetric } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import {
   useAssetsQuery,
   useBookingsQuery,
   useDashboardMetricsQuery,
+  useReturnBookingMutation,
   useUnreadNotificationCountQuery,
   useUpdateBookingMutation,
 } from '@/hooks/queries';
+import { toast } from '@/hooks/useToast';
 import { buildTodayAgendaItems, reconcileEffectiveAssets, type AgendaItem } from '@/lib/domain';
 import { calculateSafeGrowth, getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
+import type { ReturnBookingPayload } from '@/types/api';
 import { InventoryStatusCard } from './dashboard/InventoryStatusCard';
 import { QRScannerModal } from './dashboard/QRScannerModal';
 import { QuickActionsGrid } from './dashboard/QuickActionsGrid';
@@ -37,10 +40,12 @@ export default function Dashboard() {
   const { data: bookings = [], isLoading: isLoadingBookings } = useBookingsQuery();
   const { data: dashboardMetrics } = useDashboardMetricsQuery();
   const updateBookingMutation = useUpdateBookingMutation();
+  const returnBookingMutation = useReturnBookingMutation();
 
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('week');
   const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
+  const [returningBooking, setReturningBooking] = useState<Booking | null>(null);
   const activeViewingBooking = useMemo(
     () =>
       viewingBooking
@@ -126,12 +131,15 @@ export default function Dashboard() {
   }, [bookings, rentedCount]);
 
   const handleAgendaAction = (item: AgendaItem) => {
-    const nextStatus =
-      item.actionType === 'start'
-        ? item.deliveryType === 'Delivery'
-          ? 'Out for Delivery'
-          : 'Active'
-        : 'Completed';
+    if (item.isDisabled) return;
+
+    if (item.actionType === 'end') {
+      const matched = bookings.find((b) => b.id === item.bookingId);
+      if (matched) setReturningBooking(matched);
+      return;
+    }
+
+    const nextStatus = item.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
 
     setCompletedAgendaItems((prev) => {
       const next = new Set(prev);
@@ -140,7 +148,10 @@ export default function Dashboard() {
     });
 
     updateBookingMutation.mutate(
-      { id: item.bookingId, updates: { status: nextStatus } },
+      {
+        id: item.bookingId,
+        updates: { status: nextStatus, actual_handover_at: new Date().toISOString() },
+      },
       {
         onError: () => {
           setCompletedAgendaItems((prev) => {
@@ -148,6 +159,33 @@ export default function Dashboard() {
             next.delete(item.id);
             return next;
           });
+        },
+      },
+    );
+  };
+
+  const handleConfirmReturn = (payload: ReturnBookingPayload) => {
+    if (!returningBooking) return;
+    const agendaId = `end-${returningBooking.id}`;
+    returnBookingMutation.mutate(
+      { id: returningBooking.id, payload },
+      {
+        onSuccess: (res) => {
+          setCompletedAgendaItems((prev) => {
+            const next = new Set(prev);
+            next.add(agendaId);
+            return next;
+          });
+          if (res.lateFeeApplied > 0) {
+            toast.success(
+              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added.`,
+            );
+          } else if (res.lateFeeWaived) {
+            toast.success('Marked returned · late fee waived.');
+          } else {
+            toast.success('Item marked returned and inventory released.');
+          }
+          setReturningBooking(null);
         },
       },
     );
@@ -278,6 +316,14 @@ export default function Dashboard() {
         booking={activeViewingBooking}
         currencySymbol={currencySymbol}
         onClose={() => setViewingBooking(null)}
+      />
+
+      <ReturnBookingModal
+        booking={returningBooking}
+        currencySymbol={currencySymbol}
+        onClose={() => setReturningBooking(null)}
+        onConfirm={handleConfirmReturn}
+        isPending={returnBookingMutation.isPending}
       />
     </div>
   );

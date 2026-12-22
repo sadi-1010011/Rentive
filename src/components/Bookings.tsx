@@ -10,7 +10,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { bookingsApi } from '@/api';
 import { getBookingLedger, mapApiCustomer } from '@/api/mappers';
-import { BookingDetailsModal, CancelBookingDialog } from '@/components/shared';
+import {
+  BookingDetailsModal,
+  CancelBookingDialog,
+  HandoverConfirmDialog,
+  ReturnBookingModal,
+} from '@/components/shared';
 import {
   Button,
   LoadMoreFooter,
@@ -28,10 +33,17 @@ import {
   useCreateBookingMutation,
   useCreateCustomerMutation,
   useCustomersQuery,
+  useReturnBookingMutation,
   useUpdateBookingMutation,
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
-import { calculateBookingPricing, getBookingAssetIssue, getConflictingAssetIds } from '@/lib/domain';
+import {
+  calculateBookingPricing,
+  formatDateTimeLocalInput,
+  getBookingAssetIssue,
+  getConflictingAssetIds,
+  toLocalDateWithTime,
+} from '@/lib/domain';
 import { downloadInvoice } from '@/lib/pdfGenerator';
 import {
   formatDate,
@@ -58,6 +70,7 @@ import {
   type ApiCustomer,
   type CreateBookingPayload,
   type CreateCustomerPayload,
+  type ReturnBookingPayload,
   type UpdateBookingPayload,
 } from '@/types/api';
 import { BookingOperationalStrip } from './bookings/BookingOperationalStrip';
@@ -86,6 +99,7 @@ export default function Bookings() {
   const createCustomerMutation = useCreateCustomerMutation();
   const createBookingMutation = useCreateBookingMutation();
   const updateBookingMutation = useUpdateBookingMutation();
+  const returnBookingMutation = useReturnBookingMutation();
 
   const prefillAssetId = searchParams.get('prefillAssetId') || searchParams.get('assetId');
   const deepLinkBookingId = searchParams.get('bookingId');
@@ -155,10 +169,14 @@ export default function Bookings() {
   const [discountType, setDiscountType] = useState<DiscountType>('Rupees');
   const [discountValue, setDiscountValue] = useState('');
   const [specialInstructions, setSpecialInstructions] = useState('');
+  const [alreadyHandedOver, setAlreadyHandedOver] = useState(false);
+  const [actualHandoverAt, setActualHandoverAt] = useState('');
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
 
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [earlyHandoverBooking, setEarlyHandoverBooking] = useState<Booking | null>(null);
+  const [returningBooking, setReturningBooking] = useState<Booking | null>(null);
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [lastCreatedBookingIds, setLastCreatedBookingIds] = useState<string[]>([]);
   const [lastCreatedBooking, setLastCreatedBooking] = useState<Booking | null>(null);
@@ -230,7 +248,8 @@ export default function Bookings() {
       if (match.status === 'Draft') setActiveTab('Drafts');
       else if (match.status === 'Completed' || match.status === 'Cancelled')
         setActiveTab('Completed');
-      else if (isBookingCurrentlyActive(match.status, match.rawStartDate)) setActiveTab('Active');
+      else if (isBookingCurrentlyActive(match.status, match.rawStartDate, undefined, match.actualHandoverAt))
+        setActiveTab('Active');
       else setActiveTab('Upcoming');
       setViewingBooking(match);
     }
@@ -297,6 +316,23 @@ export default function Bookings() {
     ],
   );
 
+  const isBackdatedStart = useMemo(() => {
+    const startKey = toLocalDateKey(startDate);
+    const todayKey = toLocalDateKey();
+    return Boolean(startKey && todayKey && startKey < todayKey);
+  }, [startDate]);
+
+  // Auto-check "Already handed over" whenever startDate moves into the past (backdated walk-in)
+  useEffect(() => {
+    if (isBackdatedStart) {
+      setAlreadyHandedOver(true);
+      setActualHandoverAt((prev) => prev || formatDateTimeLocalInput(toLocalDateWithTime(startDate)));
+    } else {
+      setAlreadyHandedOver(false);
+      setActualHandoverAt('');
+    }
+  }, [isBackdatedStart, startDate]);
+
   const advanceNum = parseFloat(advanceCollected) || 0;
   const depositNum = parseFloat(depositCollected) || 0;
   const payingNow = advanceNum + depositNum;
@@ -313,8 +349,10 @@ export default function Bookings() {
         b.rentedAssets?.some((asset) => asset.name.toLowerCase().includes(query));
 
       if (!matchesSearch) return false;
-      if (activeTab === 'Upcoming') return isBookingUpcoming(b.status, b.rawStartDate);
-      if (activeTab === 'Active') return isBookingCurrentlyActive(b.status, b.rawStartDate);
+      if (activeTab === 'Upcoming')
+        return isBookingUpcoming(b.status, b.rawStartDate, undefined, b.actualHandoverAt);
+      if (activeTab === 'Active')
+        return isBookingCurrentlyActive(b.status, b.rawStartDate, undefined, b.actualHandoverAt);
       if (activeTab === 'Drafts') return b.status === 'Draft';
       return b.status === 'Completed' || b.status === 'Cancelled';
     });
@@ -335,8 +373,10 @@ export default function Bookings() {
     for (const b of bookings) {
       if (b.status === 'Draft') drafts++;
       else if (b.status === 'Completed' || b.status === 'Cancelled') completed++;
-      else if (isBookingCurrentlyActive(b.status, b.rawStartDate)) active++;
-      else if (isBookingUpcoming(b.status, b.rawStartDate)) upcoming++;
+      else if (isBookingCurrentlyActive(b.status, b.rawStartDate, undefined, b.actualHandoverAt))
+        active++;
+      else if (isBookingUpcoming(b.status, b.rawStartDate, undefined, b.actualHandoverAt))
+        upcoming++;
 
       if (b.status !== 'Cancelled' && b.status !== 'Draft') {
         const due = getBookingLedger(b).amountDue;
@@ -395,6 +435,8 @@ export default function Bookings() {
     setDepositCollected(String(SECURITY_DEPOSIT));
     setDiscountValue('');
     setSpecialInstructions('');
+    setAlreadyHandedOver(false);
+    setActualHandoverAt('');
     setInsuranceType('None');
   };
 
@@ -414,10 +456,27 @@ export default function Bookings() {
 
     const safeStart = toSafeDateISO(startDate);
     const safeEnd = toSafeDateISO(endDate);
-    const finalStatus = isDraft ? 'Draft' : 'Ready for Pickup';
+    const shouldHandoverNow = !isDraft && isBackdatedStart && alreadyHandedOver;
+    const finalStatus = isDraft
+      ? 'Draft'
+      : shouldHandoverNow
+        ? deliveryType === 'Delivery'
+          ? 'Out for Delivery'
+          : 'Active'
+        : 'Ready for Pickup';
+    const resolvedHandoverIso = shouldHandoverNow
+      ? (() => {
+          const parsed = actualHandoverAt ? new Date(actualHandoverAt) : new Date();
+          return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+        })()
+      : null;
     const finalNotes =
       specialInstructions ||
-      (isDraft ? 'Draft saved.' : 'Booking confirmed. Awaiting pickup or delivery.');
+      (isDraft
+        ? 'Draft saved.'
+        : shouldHandoverNow
+          ? 'Backdated walk-in booking recorded as handed over.'
+          : 'Booking confirmed. Awaiting pickup or delivery.');
 
     const payload: CreateBookingPayload = {
       customer_id: selectedCustomer.id,
@@ -436,6 +495,7 @@ export default function Bookings() {
       security_deposit: depositNum,
       payment_method: advanceNum > 0 || depositNum > 0 ? paymentMethod : null,
       notes: finalNotes,
+      ...(resolvedHandoverIso ? { actual_handover_at: resolvedHandoverIso } : {}),
     };
 
     const buildSnapshot = (bookingId: string): Booking => ({
@@ -449,6 +509,7 @@ export default function Bookings() {
       assetName: selectedAssets[0]?.name || 'Multiple Items',
       rawStartDate: safeStart,
       rawEndDate: safeEnd,
+      actualHandoverAt: resolvedHandoverIso,
       startDate: formatDate(safeStart),
       endDate: formatDate(safeEnd),
       status: finalStatus,
@@ -485,6 +546,7 @@ export default function Bookings() {
         discount_value: parseFloat(discountValue) || 0,
         payment_method: payload.payment_method,
         notes: finalNotes,
+        ...(resolvedHandoverIso ? { actual_handover_at: resolvedHandoverIso } : {}),
       };
 
       updateBookingMutation.mutate(
@@ -601,15 +663,41 @@ export default function Bookings() {
       return;
     }
     if (isBookingFuture(booking.rawStartDate)) {
-      toast.error(`Cannot hand over before scheduled start date (${booking.startDate}).`);
+      setEarlyHandoverBooking(booking);
       return;
     }
     const nextStatus = booking.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
     updateBookingMutation.mutate(
-      { id: booking.id, updates: { status: nextStatus } },
+      {
+        id: booking.id,
+        updates: { status: nextStatus, actual_handover_at: new Date().toISOString() },
+      },
       {
         onSuccess: () => {
           toast.success(`Booking marked ${nextStatus}.`);
+          setViewingBooking(null);
+        },
+      },
+    );
+  };
+
+  const handleConfirmEarlyHandover = (actualHandoverAtIso: string) => {
+    if (!earlyHandoverBooking) return;
+    const nextStatus =
+      earlyHandoverBooking.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
+    updateBookingMutation.mutate(
+      {
+        id: earlyHandoverBooking.id,
+        updates: {
+          status: nextStatus,
+          actual_handover_at: actualHandoverAtIso,
+          confirm_early_handover: true,
+        },
+      },
+      {
+        onSuccess: () => {
+          toast.success(`Early handover recorded — booking marked ${nextStatus}.`);
+          setEarlyHandoverBooking(null);
           setViewingBooking(null);
         },
       },
@@ -623,15 +711,25 @@ export default function Bookings() {
       toast.error(issue.message);
       return;
     }
-    if (isBookingFuture(booking.rawStartDate)) {
-      toast.error(`Cannot mark a future booking returned before ${booking.startDate}.`);
-      return;
-    }
-    updateBookingMutation.mutate(
-      { id: booking.id, updates: { status: 'Completed' } },
+    setReturningBooking(booking);
+  };
+
+  const handleConfirmReturn = (payload: ReturnBookingPayload) => {
+    if (!returningBooking) return;
+    returnBookingMutation.mutate(
+      { id: returningBooking.id, payload },
       {
-        onSuccess: () => {
-          toast.success('Item marked returned and inventory released.');
+        onSuccess: (res) => {
+          if (res.lateFeeApplied > 0) {
+            toast.success(
+              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added.`,
+            );
+          } else if (res.lateFeeWaived) {
+            toast.success('Marked returned · late fee waived.');
+          } else {
+            toast.success('Item marked returned and inventory released.');
+          }
+          setReturningBooking(null);
           setViewingBooking(null);
         },
       },
@@ -849,6 +947,11 @@ export default function Bookings() {
                 currencySymbol={currencySymbol}
                 currencyCode={user?.currency || 'INR'}
                 showMobilePortal={showMobilePortal}
+                isBackdated={isBackdatedStart}
+                alreadyHandedOver={alreadyHandedOver}
+                actualHandoverAt={actualHandoverAt}
+                onAlreadyHandedOverChange={setAlreadyHandedOver}
+                onActualHandoverAtChange={setActualHandoverAt}
                 onOpenCalendarPicker={() => setShowCalendarPicker(true)}
                 onDeliveryTypeChange={setDeliveryType}
                 onAdvanceChange={setAdvanceCollected}
@@ -886,6 +989,11 @@ export default function Bookings() {
                 isEditingDraft={Boolean(editingDraftId)}
                 isSubmitting={createBookingMutation.isPending || updateBookingMutation.isPending}
                 showMobilePortal={showMobilePortal}
+                actualHandoverAt={
+                  isBackdatedStart && alreadyHandedOver && actualHandoverAt
+                    ? new Date(actualHandoverAt).toISOString()
+                    : null
+                }
                 onEditStep={setWizardStep}
                 onConfirmBooking={handleConfirmBooking}
               />
@@ -975,6 +1083,21 @@ export default function Bookings() {
           onCancelReasonChange={setCancelReason}
           onConfirm={handleCancelBooking}
           isPending={updateBookingMutation.isPending}
+        />
+
+        <HandoverConfirmDialog
+          booking={earlyHandoverBooking}
+          onClose={() => setEarlyHandoverBooking(null)}
+          onConfirm={handleConfirmEarlyHandover}
+          isPending={updateBookingMutation.isPending}
+        />
+
+        <ReturnBookingModal
+          booking={returningBooking}
+          currencySymbol={currencySymbol}
+          onClose={() => setReturningBooking(null)}
+          onConfirm={handleConfirmReturn}
+          isPending={returnBookingMutation.isPending}
         />
       </div>
 

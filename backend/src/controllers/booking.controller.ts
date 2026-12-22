@@ -78,6 +78,19 @@ function isRpcMissingError(error: { code?: string; message?: string } | null): b
   );
 }
 
+function parseOptionalTimestamp(value: unknown, fieldName: string): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') {
+    throw new HttpError(400, `Invalid ${fieldName} timestamp.`);
+  }
+  const parsed = new Date(value);
+  if (isNaN(parsed.getTime())) {
+    throw new HttpError(400, `Invalid ${fieldName} timestamp.`);
+  }
+  return parsed.toISOString();
+}
+
 export const getBookings = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const supabase = getAdminClient();
@@ -192,6 +205,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     payment_method,
     discount_type,
     discount_value,
+    actual_handover_at,
   } = req.body;
 
   const validatedCustomerId = requireUuid(customer_id, 'customer_id');
@@ -239,6 +253,21 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
   const initialAdvance = optionalNonNegativeNumber(advance_paid, 'advance_paid') ?? 0;
   const initialDeposit = optionalNonNegativeNumber(security_deposit, 'security_deposit') ?? 0;
   const resolvedPaymentMethod = optionalString(payment_method) ?? null;
+  const validatedHandoverAt = parseOptionalTimestamp(actual_handover_at, 'actual_handover_at');
+  const resolvedHandoverAt =
+    initialStatus === 'Active' || initialStatus === 'Out for Delivery'
+      ? (validatedHandoverAt ?? new Date().toISOString())
+      : (validatedHandoverAt ?? null);
+
+  if (initialStatus === 'Active' || initialStatus === 'Out for Delivery') {
+    await verifyBookingAssetsForTransition(
+      supabase,
+      tenantId,
+      'new-booking',
+      initialStatus,
+      targetAssetIds,
+    );
+  }
 
   const newBooking: BookingInsert = {
     tenant_id: tenantId,
@@ -260,6 +289,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     payment_method: resolvedPaymentMethod,
     discount_type: resolvedDiscountType,
     discount_value: resolvedDiscountValue,
+    actual_handover_at: resolvedHandoverAt,
   };
 
   const initialLedger: Array<{
@@ -348,6 +378,9 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     discount_type,
     discount_value,
     cancellation_reason,
+    actual_handover_at,
+    actual_return_at,
+    confirm_early_handover,
   } = req.body;
 
   // Reject direct mutations to legacy total fields when explicitly sent in the body
@@ -368,7 +401,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   const { data: existingBooking, error: existingErr } = await supabase
     .from('bookings')
     .select(
-      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount',
+      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount, actual_handover_at, actual_return_at',
     )
     .eq('id', id)
     .eq('tenant_id', tenantId)
@@ -414,17 +447,24 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     effectiveEndStr,
   );
 
+  const validatedHandoverAt = parseOptionalTimestamp(actual_handover_at, 'actual_handover_at');
+  const validatedReturnAt = parseOptionalTimestamp(actual_return_at, 'actual_return_at');
+  if (validatedHandoverAt !== undefined) updates.actual_handover_at = validatedHandoverAt;
+  if (validatedReturnAt !== undefined) updates.actual_return_at = validatedReturnAt;
+
   if (updates.status && updates.status !== existingBooking.status) {
     const todayEnd = getEndOfToday();
+    const isHandoverTarget = updates.status === 'Active' || updates.status === 'Out for Delivery';
 
-    if (
-      (updates.status === 'Active' || updates.status === 'Completed') &&
-      effectiveStart > todayEnd
-    ) {
+    if (isHandoverTarget && effectiveStart > todayEnd && confirm_early_handover !== true) {
       throw new HttpError(
-        400,
-        `Cannot mark a future booking as ${updates.status} before its scheduled start date.`,
+        409,
+        'This booking is scheduled to start in the future. Confirm early handover to proceed.',
       );
+    }
+
+    if (isHandoverTarget && updates.actual_handover_at === undefined) {
+      updates.actual_handover_at = existingBooking.actual_handover_at ?? new Date().toISOString();
     }
 
     if (
@@ -435,6 +475,10 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
         400,
         'Booking must be handed over (Active or Out for Delivery) before it can be marked Completed.',
       );
+    }
+
+    if (updates.status === 'Completed' && updates.actual_return_at === undefined) {
+      updates.actual_return_at = existingBooking.actual_return_at ?? new Date().toISOString();
     }
 
     if (['Active', 'Out for Delivery', 'Completed'].includes(updates.status)) {
@@ -586,7 +630,14 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   const data = rpcUpdated;
 
   if (updates.status) {
-    await syncAssetsForBookingStatus(supabase, tenantId, id, updates.status, effectiveStartStr);
+    await syncAssetsForBookingStatus(
+      supabase,
+      tenantId,
+      id,
+      updates.status,
+      effectiveStartStr,
+      updates.actual_handover_at ?? existingBooking.actual_handover_at,
+    );
   }
 
   const ledger = await getBookingLedger(supabase, tenantId, id);
@@ -933,5 +984,107 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     newTotal,
     deltaAmount,
     addedDays,
+  });
+});
+
+export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const bookingId = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('bookings')
+    .select('id, status, start_date, end_date, notes, actual_handover_at')
+    .eq('id', bookingId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Booking not found');
+  if (!['Active', 'Out for Delivery'].includes(existing.status)) {
+    throw new HttpError(
+      400,
+      'Booking must be handed over (Active or Out for Delivery) before it can be marked Completed.',
+    );
+  }
+
+  await verifyBookingAssetsForTransition(supabase, tenantId, bookingId, 'Completed');
+
+  const validatedReturnAt = parseOptionalTimestamp(req.body?.actual_return_at, 'actual_return_at');
+  const resolvedReturnAt = validatedReturnAt ?? new Date().toISOString();
+
+  const lateFeeWaived = Boolean(req.body?.late_fee_waived);
+  const rawLateFee = optionalNonNegativeNumber(req.body?.late_fee_amount, 'late_fee_amount') ?? 0;
+  const lateFeeApplied = lateFeeWaived ? 0 : roundMoney(rawLateFee);
+  const calculatedLateFee =
+    optionalNonNegativeNumber(req.body?.calculated_late_fee, 'calculated_late_fee') ?? 0;
+  const lateFeeNote = optionalString(req.body?.late_fee_note);
+  const waiveReason = optionalString(req.body?.waive_reason);
+
+  const updates: BookingUpdate = {
+    status: 'Completed',
+    actual_return_at: resolvedReturnAt,
+    updated_at: new Date().toISOString(),
+  };
+
+  const ledgerEntries: Array<{
+    kind: string;
+    amount: number;
+    method: string;
+    note: string;
+    paid_at?: string;
+  }> = [];
+
+  if (lateFeeApplied > 0) {
+    ledgerEntries.push({
+      kind: 'late_fee',
+      amount: lateFeeApplied,
+      method: 'System',
+      paid_at: resolvedReturnAt,
+      note: lateFeeNote || 'Late return fee recorded on return',
+    });
+  } else if (lateFeeWaived) {
+    const calcLabel = calculatedLateFee > 0 ? ` (calculated ₹${Math.round(calculatedLateFee)})` : '';
+    const auditLine = waiveReason
+      ? `Late fee waived${calcLabel}: ${waiveReason}`
+      : `Late fee waived${calcLabel}`;
+    updates.notes = existing.notes ? `${existing.notes}\n${auditLine}` : auditLine;
+  }
+
+  const { data: rpcUpdated, error: rpcError } = await supabase.rpc('update_booking_atomic', {
+    p_booking_id: bookingId,
+    p_tenant_id: tenantId,
+    p_updates: updates as unknown as Json,
+    p_replace_assets: false,
+    p_asset_ids: [],
+    p_ledger_entries: ledgerEntries as unknown as Json,
+  });
+
+  if (rpcError || !rpcUpdated) {
+    if (isRpcMissingError(rpcError)) {
+      throw new HttpError(
+        500,
+        'Database migration 20261224_handover_return_timestamps.sql must be applied before returning bookings.',
+      );
+    }
+    throw rpcError || new HttpError(500, 'Failed to return booking.');
+  }
+
+  await syncAssetsForBookingStatus(
+    supabase,
+    tenantId,
+    bookingId,
+    'Completed',
+    existing.start_date,
+    existing.actual_handover_at,
+  );
+
+  const ledger = await getBookingLedger(supabase, tenantId, bookingId);
+
+  res.json({
+    booking: { ...rpcUpdated, ledger },
+    ledger,
+    lateFeeApplied,
+    lateFeeWaived,
   });
 });

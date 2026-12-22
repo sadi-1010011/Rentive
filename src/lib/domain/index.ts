@@ -3,3 +3,4 @@ export * from './bookingAvailability';
 export * from './assetReconciliation';
 export * from './agenda';
 export * from './analyticsExport';
+export * from './lateFee';

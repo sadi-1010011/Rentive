@@ -122,6 +122,8 @@ export type Database = {
           discount_type: string | null;
           discount_value: number | null;
           share_token: string | null;
+          actual_handover_at: string | null;
+          actual_return_at: string | null;
           updated_at: string | null;
         };
         Insert: {
@@ -147,6 +149,8 @@ export type Database = {
           discount_type?: string | null;
           discount_value?: number | null;
           share_token?: string | null;
+          actual_handover_at?: string | null;
+          actual_return_at?: string | null;
           updated_at?: string | null;
         };
         Update: {
@@ -172,6 +176,8 @@ export type Database = {
           discount_type?: string | null;
           discount_value?: number | null;
           share_token?: string | null;
+          actual_handover_at?: string | null;
+          actual_return_at?: string | null;
           updated_at?: string | null;
         };
         Relationships: [

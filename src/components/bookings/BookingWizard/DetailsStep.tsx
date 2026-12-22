@@ -1,4 +1,4 @@
-import { ArrowRight, Calendar as CalendarIcon, Store, Truck } from 'lucide-react';
+import { ArrowRight, Calendar as CalendarIcon, Clock, Store, Truck } from 'lucide-react';
 import { Button, Input, Textarea } from '@/components/ui';
 import { DELIVERY_FEE, SECURITY_DEPOSIT } from '@/constants';
 import { getCurrencyLocale } from '@/lib/utils';
@@ -21,6 +21,11 @@ interface DetailsStepProps {
   currencySymbol: string;
   currencyCode?: string;
   showMobilePortal: boolean;
+  isBackdated?: boolean;
+  alreadyHandedOver?: boolean;
+  actualHandoverAt?: string;
+  onAlreadyHandedOverChange?: (val: boolean) => void;
+  onActualHandoverAtChange?: (val: string) => void;
   onOpenCalendarPicker: () => void;
   onDeliveryTypeChange: (type: DeliveryType) => void;
   onAdvanceChange: (val: string) => void;
@@ -54,6 +59,11 @@ export function DetailsStep({
   currencySymbol,
   currencyCode = 'INR',
   showMobilePortal,
+  isBackdated = false,
+  alreadyHandedOver = false,
+  actualHandoverAt = '',
+  onAlreadyHandedOverChange,
+  onActualHandoverAtChange,
   onOpenCalendarPicker,
   onDeliveryTypeChange,
   onAdvanceChange,
@@ -103,6 +113,54 @@ export function DetailsStep({
           <span className="text-brand text-xs font-bold">Change</span>
         </div>
       </button>
+
+      {isBackdated && (
+        <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-ink flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+                <Clock className="text-brand h-3.5 w-3.5" />
+                Backdated Walk-in Booking
+              </h2>
+              <p className="text-ink-secondary mt-0.5 text-xs">
+                Start date ({startDate}) is in the past. Record the actual handover time if the
+                customer already took the item.
+              </p>
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={alreadyHandedOver}
+              onChange={(e) => onAlreadyHandedOverChange?.(e.target.checked)}
+              className="accent-brand h-4 w-4 rounded"
+            />
+            <span className="text-ink">
+              Already handed over (mark{' '}
+              {deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active'})
+            </span>
+          </label>
+
+          {alreadyHandedOver && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="backdated-actual-handover"
+                className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase"
+              >
+                Actual Handover Date &amp; Time
+              </label>
+              <input
+                id="backdated-actual-handover"
+                type="datetime-local"
+                value={actualHandoverAt}
+                onChange={(e) => onActualHandoverAtChange?.(e.target.value)}
+                className="bg-surface border-edge-strong text-ink focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none sm:max-w-xs"
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="space-y-2.5">
         <h2 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">

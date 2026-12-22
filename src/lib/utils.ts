@@ -145,30 +145,34 @@ export function isBookingFuture(rawStartDate?: string, referenceDate: Date = new
 }
 
 /**
- * True when a booking should appear in the Active tab (handed over and started on or before today).
+ * True when a booking should appear in the Active tab (handed over early or started on or before today).
  */
 export function isBookingCurrentlyActive(
   status: string,
   rawStartDate?: string,
   referenceDate: Date = new Date(),
+  actualHandoverAt?: string | null,
 ): boolean {
   if (status !== 'Active' && status !== 'Out for Delivery') return false;
+  if (actualHandoverAt) return true;
   return !isBookingFuture(rawStartDate, referenceDate);
 }
 
 /**
- * True when a booking should appear in the Upcoming tab (awaiting handover or scheduled in the future).
+ * True when a booking should appear in the Upcoming tab (awaiting handover or future-scheduled without handover).
  */
 export function isBookingUpcoming(
   status: string,
   rawStartDate?: string,
   referenceDate: Date = new Date(),
+  actualHandoverAt?: string | null,
 ): boolean {
   if (status === 'Ready for Pickup' || status === 'Overdue Payment' || status === 'Upcoming') {
     return true;
   }
   if (
     (status === 'Active' || status === 'Out for Delivery') &&
+    !actualHandoverAt &&
     isBookingFuture(rawStartDate, referenceDate)
   ) {
     return true;

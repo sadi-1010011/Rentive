@@ -12,7 +12,16 @@ export function reconcileEffectiveAssets(
   const activeRentedAssetIds = new Set<string>();
 
   for (const booking of bookings) {
-    if (!isBookingCurrentlyActive(booking.status, booking.rawStartDate, referenceDate)) continue;
+    if (
+      !isBookingCurrentlyActive(
+        booking.status,
+        booking.rawStartDate,
+        referenceDate,
+        booking.actualHandoverAt,
+      )
+    ) {
+      continue;
+    }
     if (booking.assetId) activeRentedAssetIds.add(booking.assetId);
     booking.rentedAssets?.forEach((ra) => {
       if (ra.id) activeRentedAssetIds.add(ra.id);

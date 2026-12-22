@@ -68,29 +68,44 @@ export function TodayAgendaList({
                     </p>
                   </div>
 
-                  <div className="mt-1 flex w-full items-center gap-2 lg:mt-0 lg:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => onViewDetails(item)}
-                      className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle hover:border-edge-strong text-ink group shrink-0 cursor-pointer rounded-lg border p-2 transition-all"
-                      title="View Details"
-                      aria-label={`View details for ${item.assetName}`}
-                    >
-                      <ExternalLink className="text-ink-muted group-hover:text-ink h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={item.isCompleted || isUpdating}
-                      onClick={() => onTriggerAction(item)}
-                      className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all lg:flex-none ${
-                        item.isCompleted
-                          ? 'bg-surface-subtle text-ink-subtle cursor-default'
-                          : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'
-                      }`}
-                    >
-                      {item.isCompleted ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
-                      {item.isCompleted ? item.actionCompletedText : item.actionText}
-                    </button>
+                  <div className="mt-1 flex w-full flex-col gap-1 lg:mt-0 lg:w-auto lg:items-end">
+                    <div className="flex w-full items-center gap-2 lg:w-auto">
+                      <button
+                        type="button"
+                        onClick={() => onViewDetails(item)}
+                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle hover:border-edge-strong text-ink group shrink-0 cursor-pointer rounded-lg border p-2 transition-all"
+                        title="View Details"
+                        aria-label={`View details for ${item.assetName}`}
+                      >
+                        <ExternalLink className="text-ink-muted group-hover:text-ink h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={item.isDisabled || isUpdating}
+                        aria-describedby={
+                          item.isDisabled && item.disabledReason
+                            ? `agenda-reason-${item.id}`
+                            : undefined
+                        }
+                        onClick={() => onTriggerAction(item)}
+                        className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all lg:flex-none ${
+                          item.isDisabled
+                            ? 'bg-surface-subtle text-ink-subtle cursor-not-allowed'
+                            : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'
+                        }`}
+                      >
+                        {item.isCompleted ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+                        {item.isCompleted ? item.actionCompletedText : item.actionText}
+                      </button>
+                    </div>
+                    {!item.isCompleted && item.isDisabled && item.disabledReason && (
+                      <p
+                        id={`agenda-reason-${item.id}`}
+                        className="text-[11px] font-medium text-amber-800 dark:text-amber-300"
+                      >
+                        {item.disabledReason}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

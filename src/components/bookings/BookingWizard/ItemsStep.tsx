@@ -318,9 +318,9 @@ export function ItemsStep({
         desktopSummary={
           <>
             <p className="text-ink-muted text-xs font-semibold tabular-nums">
-              {selectedAssets.length} Item{selectedAssets.length !== 1 ? 's' : ''} &middot;{' '}
-              {currencySymbol}
-              {selectedDailyTotal.toLocaleString('en-IN')}/day
+              {selectedAssets.length === 0
+                ? 'Select at least 1 item to continue'
+                : `${selectedAssets.length} Item${selectedAssets.length !== 1 ? 's' : ''} · ${currencySymbol}${selectedDailyTotal.toLocaleString('en-IN')}/day`}
             </p>
             <p className="text-ink text-lg font-bold tabular-nums">
               {currencySymbol}
@@ -343,8 +343,9 @@ export function ItemsStep({
         mobileSummary={
           <>
             <p className="text-ink-muted text-[11px] font-semibold tabular-nums">
-              {selectedAssets.length} item{selectedAssets.length !== 1 ? 's' : ''} &middot;{' '}
-              {durationDays}d
+              {selectedAssets.length === 0
+                ? 'Select at least 1 item'
+                : `${selectedAssets.length} item${selectedAssets.length !== 1 ? 's' : ''} · ${durationDays}d`}
             </p>
             <p className="text-ink truncate text-sm font-bold tabular-nums">
               {currencySymbol}
