@@ -1,6 +1,7 @@
 import { ArrowRight, Calendar as CalendarIcon, Clock, Store, Truck } from 'lucide-react';
-import { Button, Input, Textarea } from '@/components/ui';
+import { Button, Input, SelectInput, Textarea } from '@/components/ui';
 import { DELIVERY_FEE, SECURITY_DEPOSIT } from '@/constants';
+import { INDIAN_STATES } from '@/lib/domain';
 import { getCurrencyLocale } from '@/lib/utils';
 import type { DeliveryType, DiscountType, PaymentMethod } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
@@ -24,6 +25,10 @@ interface DetailsStepProps {
   isBackdated?: boolean;
   alreadyHandedOver?: boolean;
   actualHandoverAt?: string;
+  placeOfSupply?: string;
+  taxEnabled?: boolean;
+  shopStateConfigured?: boolean;
+  onPlaceOfSupplyChange?: (val: string) => void;
   onAlreadyHandedOverChange?: (val: boolean) => void;
   onActualHandoverAtChange?: (val: string) => void;
   onOpenCalendarPicker: () => void;
@@ -62,6 +67,10 @@ export function DetailsStep({
   isBackdated = false,
   alreadyHandedOver = false,
   actualHandoverAt = '',
+  placeOfSupply = '',
+  taxEnabled = false,
+  shopStateConfigured = false,
+  onPlaceOfSupplyChange,
   onAlreadyHandedOverChange,
   onActualHandoverAtChange,
   onOpenCalendarPicker,
@@ -322,13 +331,37 @@ export function DetailsStep({
       </section>
 
       <section className="bg-surface border-edge rounded-2xl border p-4 shadow-sm md:p-5">
-        <Textarea
-          label="Further Instructions"
-          rows={3}
-          value={specialInstructions}
-          onChange={(e) => onInstructionsChange(e.target.value)}
-          placeholder="Add any special notes or instructions for this booking..."
-        />
+        <div className="space-y-4">
+          {taxEnabled && (
+            <div className="space-y-1.5">
+              <SelectInput
+                label="Place of Supply (GST State)"
+                value={placeOfSupply}
+                onChange={(e) => onPlaceOfSupplyChange?.(e.target.value)}
+                options={[
+                  { value: '', label: 'Same as shop / Not set' },
+                  ...INDIAN_STATES.map((s) => ({
+                    value: s.name,
+                    label: `${s.name} (${s.code})`,
+                  })),
+                ]}
+              />
+              {!shopStateConfigured && (
+                <p className="text-ink-muted text-[11px]">
+                  Set Shop State in Profile → Tax, GST &amp; Invoice Settings to split GST into
+                  CGST + SGST or IGST.
+                </p>
+              )}
+            </div>
+          )}
+          <Textarea
+            label="Further Instructions"
+            rows={3}
+            value={specialInstructions}
+            onChange={(e) => onInstructionsChange(e.target.value)}
+            placeholder="Add any special notes or instructions for this booking..."
+          />
+        </div>
       </section>
 
       <WizardActionBar

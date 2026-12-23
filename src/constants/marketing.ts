@@ -53,7 +53,11 @@ export const PRICING_TIERS: PricingTier[] = [
     tagline: 'For solo rental operators retiring notebooks & spreadsheets.',
     monthly: { INR: 999, USD: 15, EUR: 14, GBP: 12 },
     annualMonthly: { INR: 799, USD: 12, EUR: 11, GBP: 10 },
-    limits: ['Up to 150 active assets', 'Unlimited bookings & drafts', 'Web, Android & iOS apps'],
+    limits: [
+      'Up to 150 active assets',
+      'Unlimited bookings & drafts',
+      'Installable Web App (desktop & mobile)',
+    ],
     features: [
       'Conflict-free date availability checks',
       '4-step booking & deposit calculator',
@@ -72,7 +76,11 @@ export const PRICING_TIERS: PricingTier[] = [
     badge: 'Most Popular',
     monthly: { INR: 2499, USD: 35, EUR: 32, GBP: 29 },
     annualMonthly: { INR: 1999, USD: 28, EUR: 26, GBP: 23 },
-    limits: ['Up to 1,000 active assets', 'Priority WhatsApp & email support', 'Web, Android & iOS apps'],
+    limits: [
+      'Up to 1,000 active assets',
+      'Priority WhatsApp & email support',
+      'Installable Web App (desktop & mobile)',
+    ],
     features: [
       'Everything in Starter, plus:',
       'Revenue timeline & MoM growth analytics',
@@ -90,7 +98,11 @@ export const PRICING_TIERS: PricingTier[] = [
     tagline: 'For high-volume fleets that need scale and dedicated onboarding.',
     monthly: { INR: 4999, USD: 69, EUR: 64, GBP: 55 },
     annualMonthly: { INR: 3999, USD: 55, EUR: 51, GBP: 44 },
-    limits: ['Unlimited assets & categories', 'Dedicated onboarding specialist', 'Web, Android & iOS apps'],
+    limits: [
+      'Unlimited assets & categories',
+      'Dedicated onboarding specialist',
+      'Installable Web App (desktop & mobile)',
+    ],
     features: [
       'Everything in Growth, plus:',
       'Custom invoice branding & tax presets',
@@ -112,7 +124,7 @@ export const COMPARISON_POINTS = {
     'Zero visibility into which items actually make you money',
   ],
   with: [
-    'One unified workspace synced across Web, Android, and iOS',
+    'One unified web workspace for desktop & mobile browsers',
     'Instant date-range conflict protection before every booking',
     'Auto-calculated subtotals, protection plans, advances & deposits',
     'GST-ready PDF invoices & automated WhatsApp reminders in one click',
@@ -219,7 +231,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Does Rentive have Android and iOS apps?',
     answer:
-      'Yes. Rentive is built for Web, Android, and iOS so you can manage bookings, scan QR codes, approve handovers, and send invoices right from the counter or warehouse. Store links will be added as soon as our latest releases go live — tap any app badge to get notified first and start immediately on our installable Web App.',
+      'Rentive works today as a mobile-friendly, installable Web App (PWA) you can use on any desktop or phone browser — and add right to your home screen. Native Android and iOS apps are coming soon; tap any store badge to join the early-link list and get notified when they launch.',
   },
   {
     question: 'How does Rentive prevent double-bookings?',

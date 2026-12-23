@@ -124,6 +124,7 @@ export type Database = {
           share_token: string | null;
           actual_handover_at: string | null;
           actual_return_at: string | null;
+          place_of_supply: string | null;
           updated_at: string | null;
         };
         Insert: {
@@ -151,6 +152,7 @@ export type Database = {
           share_token?: string | null;
           actual_handover_at?: string | null;
           actual_return_at?: string | null;
+          place_of_supply?: string | null;
           updated_at?: string | null;
         };
         Update: {
@@ -178,6 +180,7 @@ export type Database = {
           share_token?: string | null;
           actual_handover_at?: string | null;
           actual_return_at?: string | null;
+          place_of_supply?: string | null;
           updated_at?: string | null;
         };
         Relationships: [
@@ -233,12 +236,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      billing_webhook_events: {
+        Row: {
+          error_message: string | null;
+          event_key: string;
+          event_type: string;
+          processed_at: string | null;
+          razorpay_order_id: string | null;
+          razorpay_payment_id: string | null;
+          received_at: string;
+          status: string;
+          tenant_id: string | null;
+        };
+        Insert: {
+          error_message?: string | null;
+          event_key: string;
+          event_type: string;
+          processed_at?: string | null;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          received_at?: string;
+          status?: string;
+          tenant_id?: string | null;
+        };
+        Update: {
+          error_message?: string | null;
+          event_key?: string;
+          event_type?: string;
+          processed_at?: string | null;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          received_at?: string;
+          status?: string;
+          tenant_id?: string | null;
+        };
+        Relationships: [];
+      };
       subscriptions: {
         Row: {
           billing_cycle: string;
           created_at: string;
           current_period_end: string | null;
           id: string;
+          last_payment_error: string | null;
+          last_payment_failed_at: string | null;
+          last_payment_status: string | null;
+          pending_amount_paise: number | null;
+          pending_billing_cycle: string | null;
+          pending_order_id: string | null;
+          pending_plan_id: string | null;
           plan_id: string;
           razorpay_customer_id: string | null;
           razorpay_order_id: string | null;
@@ -254,6 +300,13 @@ export type Database = {
           created_at?: string;
           current_period_end?: string | null;
           id?: string;
+          last_payment_error?: string | null;
+          last_payment_failed_at?: string | null;
+          last_payment_status?: string | null;
+          pending_amount_paise?: number | null;
+          pending_billing_cycle?: string | null;
+          pending_order_id?: string | null;
+          pending_plan_id?: string | null;
           plan_id?: string;
           razorpay_customer_id?: string | null;
           razorpay_order_id?: string | null;
@@ -269,6 +322,13 @@ export type Database = {
           created_at?: string;
           current_period_end?: string | null;
           id?: string;
+          last_payment_error?: string | null;
+          last_payment_failed_at?: string | null;
+          last_payment_status?: string | null;
+          pending_amount_paise?: number | null;
+          pending_billing_cycle?: string | null;
+          pending_order_id?: string | null;
+          pending_plan_id?: string | null;
           plan_id?: string;
           razorpay_customer_id?: string | null;
           razorpay_order_id?: string | null;
@@ -579,11 +639,14 @@ export type Database = {
         Row: {
           avatar_url: string | null;
           business_address: string | null;
+          business_email: string | null;
           business_name: string;
+          business_state: string | null;
           created_at: string | null;
           currency: string | null;
           default_delivery_fee: number | null;
           default_security_deposit: number | null;
+          demo_last_reset_at: string | null;
           full_name: string | null;
           id: string;
           industry: string | null;
@@ -591,10 +654,12 @@ export type Database = {
           insurance_premium_rate: number | null;
           invoice_prefix: string | null;
           invoice_terms: string | null;
+          is_demo: boolean;
           logo_url: string | null;
           onboarding_completed: boolean | null;
           phone: string | null;
           preferences: Json | null;
+          sac_code: string | null;
           tax_enabled: boolean | null;
           tax_id: string | null;
           tax_name: string | null;
@@ -605,11 +670,14 @@ export type Database = {
         Insert: {
           avatar_url?: string | null;
           business_address?: string | null;
+          business_email?: string | null;
           business_name: string;
+          business_state?: string | null;
           created_at?: string | null;
           currency?: string | null;
           default_delivery_fee?: number | null;
           default_security_deposit?: number | null;
+          demo_last_reset_at?: string | null;
           full_name?: string | null;
           id: string;
           industry?: string | null;
@@ -617,10 +685,12 @@ export type Database = {
           insurance_premium_rate?: number | null;
           invoice_prefix?: string | null;
           invoice_terms?: string | null;
+          is_demo?: boolean;
           logo_url?: string | null;
           onboarding_completed?: boolean | null;
           phone?: string | null;
           preferences?: Json | null;
+          sac_code?: string | null;
           tax_enabled?: boolean | null;
           tax_id?: string | null;
           tax_name?: string | null;
@@ -631,11 +701,14 @@ export type Database = {
         Update: {
           avatar_url?: string | null;
           business_address?: string | null;
+          business_email?: string | null;
           business_name?: string;
+          business_state?: string | null;
           created_at?: string | null;
           currency?: string | null;
           default_delivery_fee?: number | null;
           default_security_deposit?: number | null;
+          demo_last_reset_at?: string | null;
           full_name?: string | null;
           id?: string;
           industry?: string | null;
@@ -643,10 +716,12 @@ export type Database = {
           insurance_premium_rate?: number | null;
           invoice_prefix?: string | null;
           invoice_terms?: string | null;
+          is_demo?: boolean;
           logo_url?: string | null;
           onboarding_completed?: boolean | null;
           phone?: string | null;
           preferences?: Json | null;
+          sac_code?: string | null;
           tax_enabled?: boolean | null;
           tax_id?: string | null;
           tax_name?: string | null;

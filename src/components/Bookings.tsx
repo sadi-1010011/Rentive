@@ -42,6 +42,7 @@ import {
   formatDateTimeLocalInput,
   getBookingAssetIssue,
   getConflictingAssetIds,
+  resolveGstState,
   toLocalDateWithTime,
 } from '@/lib/domain';
 import { downloadInvoice } from '@/lib/pdfGenerator';
@@ -172,7 +173,18 @@ export default function Bookings() {
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [alreadyHandedOver, setAlreadyHandedOver] = useState(false);
   const [actualHandoverAt, setActualHandoverAt] = useState('');
+  const defaultShopState = useMemo(
+    () => resolveGstState(user?.billing?.businessState, user?.billing?.taxId)?.name || '',
+    [user?.billing?.businessState, user?.billing?.taxId],
+  );
+  const [placeOfSupply, setPlaceOfSupply] = useState(defaultShopState);
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showWizard && !editingDraftId) {
+      setPlaceOfSupply(defaultShopState);
+    }
+  }, [defaultShopState, showWizard, editingDraftId]);
 
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
@@ -463,6 +475,7 @@ export default function Bookings() {
     setSpecialInstructions('');
     setAlreadyHandedOver(false);
     setActualHandoverAt('');
+    setPlaceOfSupply(defaultShopState);
     setInsuranceType('None');
   };
 
@@ -521,6 +534,7 @@ export default function Bookings() {
       security_deposit: depositNum,
       payment_method: advanceNum > 0 || depositNum > 0 ? paymentMethod : null,
       notes: finalNotes,
+      place_of_supply: placeOfSupply || null,
       ...(resolvedHandoverIso ? { actual_handover_at: resolvedHandoverIso } : {}),
     };
 
@@ -546,6 +560,7 @@ export default function Bookings() {
       taxAmount: pricing.taxAmount,
       taxRate: pricing.taxRate,
       taxName: user?.billing?.taxName || 'GST',
+      placeOfSupply: placeOfSupply || defaultShopState || null,
       advancePaid: advanceNum,
       securityDeposit: depositNum,
       paymentMethod: payload.payment_method,
@@ -553,7 +568,12 @@ export default function Bookings() {
       discountValue: parseFloat(discountValue) || 0,
       deliveryType,
       insuranceType,
-      rentedAssets: selectedAssets.map((a) => ({ id: a.id, name: a.name, rate: a.rate })),
+      rentedAssets: selectedAssets.map((a) => ({
+        id: a.id,
+        name: a.name,
+        sku: a.sku,
+        rate: a.rate,
+      })),
     });
 
     if (editingDraftId) {
@@ -572,6 +592,7 @@ export default function Bookings() {
         discount_value: parseFloat(discountValue) || 0,
         payment_method: payload.payment_method,
         notes: finalNotes,
+        place_of_supply: placeOfSupply || null,
         ...(resolvedHandoverIso ? { actual_handover_at: resolvedHandoverIso } : {}),
       };
 
@@ -641,6 +662,7 @@ export default function Bookings() {
     if (booking.discountType) setDiscountType(booking.discountType);
     setDiscountValue(booking.discountValue ? String(booking.discountValue) : '');
     setSpecialInstructions(booking.details === 'Draft saved.' ? '' : booking.details || '');
+    setPlaceOfSupply(booking.placeOfSupply || defaultShopState);
     setViewingBooking(null);
     setWizardStep(1);
     setShowWizard(true);
@@ -976,6 +998,10 @@ export default function Bookings() {
                 isBackdated={isBackdatedStart}
                 alreadyHandedOver={alreadyHandedOver}
                 actualHandoverAt={actualHandoverAt}
+                placeOfSupply={placeOfSupply}
+                taxEnabled={Boolean(user?.billing?.taxEnabled)}
+                shopStateConfigured={Boolean(defaultShopState)}
+                onPlaceOfSupplyChange={setPlaceOfSupply}
                 onAlreadyHandedOverChange={setAlreadyHandedOver}
                 onActualHandoverAtChange={setActualHandoverAt}
                 onOpenCalendarPicker={() => setShowCalendarPicker(true)}
@@ -1006,6 +1032,9 @@ export default function Bookings() {
                 taxName={user?.billing?.taxName || 'GST'}
                 taxRate={pricing.taxRate}
                 taxAmount={pricing.taxAmount}
+                shopState={user?.billing?.businessState}
+                shopGstin={user?.billing?.taxId}
+                placeOfSupply={placeOfSupply}
                 netTotal={pricing.total}
                 advanceNum={advanceNum}
                 depositNum={depositNum}
@@ -1098,6 +1127,7 @@ export default function Bookings() {
               user?.currency || 'INR',
               user?.billing,
               freshLedger,
+              { phone: user?.phone },
             );
           }}
         />

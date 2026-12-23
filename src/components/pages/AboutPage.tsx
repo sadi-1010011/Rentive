@@ -42,7 +42,7 @@ const VALUES = [
 ] as const;
 
 const HIGHLIGHTS = [
-  { label: 'Platforms', value: 'Web · Android · iOS' },
+  { label: 'Platforms', value: 'Web (Apps Soon)' },
   { label: 'Currencies', value: '4 Global (₹ $ € £)' },
   { label: 'Timezones', value: '6 Supported Zones' },
   { label: 'Setup Time', value: 'Under 2 Minutes' },
@@ -152,8 +152,8 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                     <Smartphone className="text-brand-accent mb-2 h-5 w-5" />
                     <p className="text-ink text-sm font-bold">Mobile-First</p>
                     <p className="text-ink-muted mt-1 text-xs leading-relaxed">
-                      Handle handovers, returns, and reminders right from the shop floor on Android
-                      &amp; iOS.
+                      Handle handovers, returns, and reminders right from the shop floor on any
+                      mobile browser.
                     </p>
                   </div>
                   <div className="bg-surface-field border-edge rounded-2xl border p-4">

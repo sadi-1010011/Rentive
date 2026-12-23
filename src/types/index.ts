@@ -86,12 +86,13 @@ export interface Booking {
   taxAmount?: number;
   taxRate?: number;
   taxName?: string | null;
+  placeOfSupply?: string | null;
   advancePaid?: number;
   securityDeposit?: number;
   paymentMethod?: PaymentMethod | null;
   discountType?: DiscountType | null;
   discountValue?: number | null;
-  rentedAssets?: { name: string; id?: string; rate: number; status?: AssetStatus }[];
+  rentedAssets?: { name: string; id?: string; sku?: string; rate: number; status?: AssetStatus }[];
   cancellationReason?: string;
   ledger?: PaymentLedgerSummary;
 }
@@ -137,6 +138,9 @@ export interface BillingSettings {
   taxRate: number;
   taxId: string;
   businessAddress: string;
+  businessState?: string;
+  businessEmail?: string;
+  sacCode?: string;
   invoicePrefix: string;
   invoiceTerms: string;
   logoUrl?: string;
@@ -226,6 +230,7 @@ export interface UserProfile {
   currency?: string;
   timezone?: string;
   phone?: string;
+  isDemo?: boolean;
   notifications?: NotificationPreferences;
   billing?: BillingSettings;
 }

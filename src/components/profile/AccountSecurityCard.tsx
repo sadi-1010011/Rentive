@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Lock, Trash2 } from 'lucide-react';
+import { AlertTriangle, Eye, Lock, Trash2 } from 'lucide-react';
 import { profileApi } from '@/api';
 import { Button, Card, CardContent, Input, Modal } from '@/components/ui';
 import { toast } from '@/hooks/useToast';
+import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
 import { supabase } from '@/lib/supabase';
+import { useAppStore } from '@/store/useAppStore';
 import { getErrorMessage } from '@/types/api';
 
 interface AccountSecurityCardProps {
@@ -11,6 +13,7 @@ interface AccountSecurityCardProps {
 }
 
 export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardProps) {
+  const { user } = useAppStore();
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [updatingPassword, setUpdatingPassword] = useState(false);
@@ -61,6 +64,22 @@ export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardPro
       setDeleting(false);
     }
   };
+
+  if (user?.isDemo) {
+    return (
+      <Card>
+        <CardContent className="flex items-start gap-3 p-4 md:p-5">
+          <div className="bg-brand-tint text-brand-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+            <Eye className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h3 className="text-ink text-sm font-bold">Security Settings Disabled in Demo</h3>
+            <p className="text-ink-muted mt-0.5 text-xs">{DEMO_READ_ONLY_MESSAGE}</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-4 md:space-y-6">

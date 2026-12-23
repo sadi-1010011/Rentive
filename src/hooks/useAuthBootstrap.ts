@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { profileApi } from '@/api';
 import { useThemeStore } from '@/hooks/useTheme';
+import {
+  clearDemoSession,
+  getDemoSession,
+  subscribeDemoSession,
+  type StoredDemoSession,
+} from '@/lib/demoSession';
 import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -9,6 +15,8 @@ export function useAuthBootstrap() {
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const { user, setUser } = useAppStore();
   const syncSystemTheme = useThemeStore((s) => s.syncSystemTheme);
+  const hasRealSessionRef = useRef(false);
+  const demoExpiryTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -21,15 +29,61 @@ export function useAuthBootstrap() {
   useEffect(() => {
     let mounted = true;
 
+    const clearDemoExpiryTimer = () => {
+      if (demoExpiryTimerRef.current !== null) {
+        window.clearTimeout(demoExpiryTimerRef.current);
+        demoExpiryTimerRef.current = null;
+      }
+    };
+
+    const scheduleDemoExpiry = (expiresAt: string) => {
+      clearDemoExpiryTimer();
+      const remainingMs = Date.parse(expiresAt) - Date.now();
+      if (!Number.isFinite(remainingMs) || remainingMs <= 0) {
+        clearDemoSession();
+        return;
+      }
+      demoExpiryTimerRef.current = window.setTimeout(() => {
+        clearDemoSession();
+      }, remainingMs);
+    };
+
+    const hydrateDemo = async (demoSession: StoredDemoSession) => {
+      scheduleDemoExpiry(demoSession.expiresAt);
+      try {
+        const demoUser = await profileApi.hydrateFromDemoToken();
+        if (!mounted || hasRealSessionRef.current) return;
+        setUser(demoUser);
+        setIsAuthenticated(true);
+      } catch {
+        clearDemoSession();
+        if (!mounted || hasRealSessionRef.current) return;
+        setUser(null);
+        setIsAuthenticated(false);
+      }
+    };
+
     const hydrate = async (
       session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'],
     ) => {
       if (!session?.user) {
+        hasRealSessionRef.current = false;
+        const activeDemo = getDemoSession();
+        if (activeDemo) {
+          await hydrateDemo(activeDemo);
+          return;
+        }
+        clearDemoExpiryTimer();
         if (!mounted) return;
         setIsAuthenticated(false);
         setUser(null);
         return;
       }
+
+      // Real Supabase session always takes precedence over any stored demo token.
+      hasRealSessionRef.current = true;
+      clearDemoExpiryTimer();
+      clearDemoSession();
 
       const hydratedUser = await profileApi.hydrateFromSession(session);
       if (!mounted) return;
@@ -40,8 +94,13 @@ export function useAuthBootstrap() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         void hydrate(session);
-      } else if (mounted) {
-        setIsAuthenticated(false);
+      } else {
+        const activeDemo = getDemoSession();
+        if (activeDemo) {
+          void hydrateDemo(activeDemo);
+        } else if (mounted) {
+          setIsAuthenticated(false);
+        }
       }
     });
 
@@ -56,9 +115,23 @@ export function useAuthBootstrap() {
       void hydrate(session);
     });
 
+    const unsubscribeDemo = subscribeDemoSession((nextDemo) => {
+      if (hasRealSessionRef.current) return;
+      if (nextDemo) {
+        void hydrateDemo(nextDemo);
+      } else {
+        clearDemoExpiryTimer();
+        if (!mounted) return;
+        setUser(null);
+        setIsAuthenticated(false);
+      }
+    });
+
     return () => {
       mounted = false;
+      clearDemoExpiryTimer();
       subscription.unsubscribe();
+      unsubscribeDemo();
     };
   }, [setUser]);
 
@@ -69,7 +142,9 @@ export function useAuthBootstrap() {
     clearPasswordRecovery: () => setIsPasswordRecovery(false),
     setIsAuthenticated,
     logout: async () => {
-      await supabase.auth.signOut();
+      hasRealSessionRef.current = false;
+      clearDemoSession();
+      await supabase.auth.signOut().catch(() => {});
       setIsPasswordRecovery(false);
       setIsAuthenticated(false);
       setUser(null);

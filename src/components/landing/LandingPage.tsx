@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ArrowRight, Smartphone } from 'lucide-react';
+import { ArrowRight, Compass, Loader2, Play } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { ROUTES } from '@/constants';
 import { FAQ_ITEMS } from '@/constants/marketing';
+import { useTryDemo } from '@/hooks/useTryDemo';
 import { trackEvent } from '@/lib/analytics';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { ComparisonSection } from './ComparisonSection';
@@ -45,6 +46,7 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
   const [comingSoonPlatform, setComingSoonPlatform] = useState<AppPlatform | null>(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
   const { hash } = useLocation();
+  const { startDemo, startingDemo } = useTryDemo();
 
   useEffect(() => {
     if (hash) {
@@ -72,8 +74,8 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
   return (
     <MotionConfig reducedMotion="user">
       <SeoHead
-        title="Rentive — Rental Management Software for Web, Android & iOS"
-        description="Track inventory, prevent double-bookings, scan QR codes, manage security deposits, generate GST-ready PDF invoices, and automate WhatsApp confirmations from one elegant dashboard."
+        title="Rentive — Web-First Rental Management Software"
+        description="Track inventory, prevent double-bookings, scan QR codes, manage security deposits, generate GST-ready PDF invoices, and automate WhatsApp confirmations from one elegant web workspace."
         path={ROUTES.LANDING}
         jsonLd={FAQ_SCHEMA}
       />
@@ -81,18 +83,29 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
         <LandingNavbar isAuthenticated={isAuthenticated} />
 
         <main>
-          <HeroSection />
+          <HeroSection
+            isAuthenticated={isAuthenticated}
+            onTryDemo={startDemo}
+            startingDemo={startingDemo}
+          />
           <PlatformHighlightsStrip />
           <ComparisonSection />
           <FeatureShowcase />
           <IndustriesSection />
           <RoiCalculatorSection />
           <HowItWorksSection />
-          <MobileAppsSection onOpenComingSoon={setComingSoonPlatform} />
+          <MobileAppsSection
+            onOpenComingSoon={setComingSoonPlatform}
+            isAuthenticated={isAuthenticated}
+          />
           <TrustSecuritySection />
           <PricingSection />
           <FaqSection />
-          <FinalCtaSection />
+          <FinalCtaSection
+            isAuthenticated={isAuthenticated}
+            onTryDemo={startDemo}
+            startingDemo={startingDemo}
+          />
         </main>
 
         <LandingFooter onOpenComingSoon={setComingSoonPlatform} />
@@ -120,13 +133,29 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
                 {isAuthenticated ? 'Open Dashboard' : 'Start Free Trial'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-              <a
-                href="#apps"
-                className="border-edge-strong bg-surface-field text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
-              >
-                <Smartphone className="text-brand-accent h-3.5 w-3.5" />
-                Apps
-              </a>
+              {isAuthenticated ? (
+                <a
+                  href="#features"
+                  className="border-edge-strong bg-surface-field text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+                >
+                  <Compass className="text-brand-accent h-3.5 w-3.5" />
+                  Features
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled={startingDemo}
+                  onClick={startDemo}
+                  className="border-edge-strong bg-surface-field text-ink inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {startingDemo ? (
+                    <Loader2 className="text-brand-accent h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Play className="text-brand-accent h-3.5 w-3.5" />
+                  )}
+                  Demo
+                </button>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

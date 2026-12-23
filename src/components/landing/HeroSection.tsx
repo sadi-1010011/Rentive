@@ -5,7 +5,9 @@ import {
   CalendarCheck2,
   Check,
   CheckCircle2,
-  Smartphone,
+  Compass,
+  Loader2,
+  Play,
   TrendingUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -23,7 +25,17 @@ const PERIODS: { id: PeriodKey; label: string }[] = [
   { id: 'year', label: 'Year' },
 ];
 
-export function HeroSection() {
+interface HeroSectionProps {
+  isAuthenticated?: boolean;
+  onTryDemo?: () => void;
+  startingDemo?: boolean;
+}
+
+export function HeroSection({
+  isAuthenticated = false,
+  onTryDemo,
+  startingDemo = false,
+}: HeroSectionProps) {
   const [period, setPeriod] = useState<PeriodKey>('month');
   const active = HERO_REVENUE_DEMO[period];
 
@@ -47,7 +59,7 @@ export function HeroSection() {
           <div className="bg-brand-tint border-edge-strong/60 mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5">
             <span className="bg-brand-accent h-2 w-2 rounded-full" />
             <span className="text-brand text-xs font-bold tracking-wide">
-              Web, Android &amp; iOS Apps
+              Works on Web · Mobile Apps Coming Soon
             </span>
           </div>
 
@@ -63,21 +75,42 @@ export function HeroSection() {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
-              to={ROUTES.SIGNUP}
-              onClick={() => trackEvent('lp_cta_start_free_click', { location: 'hero' })}
+              to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.SIGNUP}
+              onClick={() =>
+                trackEvent(
+                  isAuthenticated ? 'lp_cta_dashboard_click' : 'lp_cta_start_free_click',
+                  { location: 'hero' },
+                )
+              }
               className="bg-brand hover:bg-brand-hover text-brand-contrast shadow-brand/20 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold shadow-lg transition-all hover:-translate-y-0.5 active:translate-y-0 sm:px-5 sm:py-3"
             >
-              Start 14-Day Free Trial
+              {isAuthenticated ? 'Open Dashboard' : 'Start 14-Day Free Trial'}
               <ArrowRight className="h-4.5 w-4.5" />
             </Link>
 
-            <a
-              href="#apps"
-              className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all sm:px-5 sm:py-3"
-            >
-              <Smartphone className="text-brand-accent h-4.5 w-4.5" />
-              Get iOS &amp; Android App
-            </a>
+            {isAuthenticated || !onTryDemo ? (
+              <a
+                href="#features"
+                className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all sm:px-5 sm:py-3"
+              >
+                <Compass className="text-brand-accent h-4.5 w-4.5" />
+                Explore Features
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled={startingDemo}
+                onClick={onTryDemo}
+                className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-60 sm:px-5 sm:py-3"
+              >
+                {startingDemo ? (
+                  <Loader2 className="text-brand-accent h-4.5 w-4.5 animate-spin" />
+                ) : (
+                  <Play className="text-brand-accent h-4.5 w-4.5" />
+                )}
+                {startingDemo ? 'Opening Demo...' : 'Try Live Demo'}
+              </button>
+            )}
           </div>
 
           <div className="text-ink-muted mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium">

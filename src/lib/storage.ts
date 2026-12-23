@@ -1,3 +1,4 @@
+import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 import { supabase } from '@/lib/supabase';
 
 export type StorageBucket = 'assets' | 'categories' | 'avatars' | 'customer-documents';
@@ -27,6 +28,10 @@ function sanitizeFileName(name: string): string {
  * Returns a public URL for public catalog/avatar buckets, or the storage path for private buckets.
  */
 export async function uploadTenantFile(bucket: StorageBucket, file: File): Promise<string> {
+  if (isDemoSessionActive()) {
+    throw new Error(DEMO_READ_ONLY_MESSAGE);
+  }
+
   const maxSize = MAX_BYTES[bucket];
   if (file.size > maxSize) {
     throw new Error(`File exceeds maximum size of ${Math.round(maxSize / (1024 * 1024))} MB.`);

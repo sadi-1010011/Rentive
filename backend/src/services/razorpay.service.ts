@@ -5,8 +5,15 @@ import crypto from 'node:crypto';
  * Prices are stored strictly server-side in INR paise to prevent client tampering.
  */
 
-export type PaidPlanId = 'starter' | 'growth' | 'business';
-export type BillingCycle = 'monthly' | 'annual';
+export const PAID_PLANS = ['starter', 'growth', 'business'] as const;
+export const BILLING_CYCLES = ['monthly', 'annual'] as const;
+
+export type PaidPlanId = (typeof PAID_PLANS)[number];
+export type BillingCycle = (typeof BILLING_CYCLES)[number];
+
+/** Safe client-facing message when payments are unavailable — never exposes env vars or internals. */
+export const PAYMENTS_UNAVAILABLE_MESSAGE =
+  'Payments are temporarily unavailable. Please try again later.';
 
 export const PLAN_CATALOG: Record<
   PaidPlanId,
@@ -43,6 +50,11 @@ export function isRazorpayConfigured(): boolean {
   return Boolean(
     keyId && keySecret && !keyId.includes('placeholder') && !keySecret.includes('placeholder'),
   );
+}
+
+export function isRazorpayWebhookConfigured(): boolean {
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  return Boolean(webhookSecret && !webhookSecret.includes('placeholder'));
 }
 
 export function getPlanAmountPaise(planId: PaidPlanId, billingCycle: BillingCycle): number {
@@ -118,4 +130,161 @@ export function verifyRazorpayWebhookSignature(
   const b = Buffer.from(signature, 'utf8');
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+export function buildWebhookEventKey(
+  eventIdHeader: string | undefined,
+  eventType: string,
+  entityId?: string | null,
+): string {
+  const trimmedHeader = (eventIdHeader || '').trim();
+  if (trimmedHeader) {
+    return trimmedHeader.slice(0, 200);
+  }
+  const safeType = (eventType || 'unknown').trim().slice(0, 80);
+  const safeEntity = (entityId || 'unknown').trim().slice(0, 100);
+  return `${safeType}:${safeEntity}`;
+}
+
+export interface CapturedPaymentEntity {
+  id?: string;
+  order_id?: string;
+  amount?: number;
+  currency?: string;
+  error_description?: string | null;
+  notes?: {
+    tenant_id?: string;
+    plan_id?: string;
+    billing_cycle?: string;
+  };
+}
+
+export interface PendingSubscriptionExpectation {
+  pending_order_id?: string | null;
+  pending_plan_id?: string | null;
+  pending_billing_cycle?: string | null;
+  pending_amount_paise?: number | null;
+}
+
+export type CapturedPaymentValidationResult =
+  | {
+      valid: true;
+      tenantId: string;
+      planId: PaidPlanId;
+      billingCycle: BillingCycle;
+      amountPaise: number;
+    }
+  | { valid: false; reason: string };
+
+export function validateCapturedPayment(
+  payment: CapturedPaymentEntity | undefined,
+  expected?: PendingSubscriptionExpectation | null,
+): CapturedPaymentValidationResult {
+  if (!payment) {
+    return { valid: false, reason: 'Missing payment entity' };
+  }
+
+  const tenantId = payment.notes?.tenant_id?.trim() || '';
+  if (!tenantId) {
+    return { valid: false, reason: 'Missing tenant_id in payment notes' };
+  }
+
+  const rawPlanId = payment.notes?.plan_id?.trim() || expected?.pending_plan_id?.trim() || '';
+  if (!(PAID_PLANS as readonly string[]).includes(rawPlanId)) {
+    return { valid: false, reason: `Unsupported plan_id: ${rawPlanId || 'empty'}` };
+  }
+  const planId = rawPlanId as PaidPlanId;
+
+  const rawCycle =
+    payment.notes?.billing_cycle?.trim() || expected?.pending_billing_cycle?.trim() || 'monthly';
+  if (!(BILLING_CYCLES as readonly string[]).includes(rawCycle)) {
+    return { valid: false, reason: `Unsupported billing_cycle: ${rawCycle}` };
+  }
+  const billingCycle = rawCycle as BillingCycle;
+
+  if (payment.currency !== 'INR') {
+    return { valid: false, reason: `Unexpected currency: ${payment.currency || 'missing'}` };
+  }
+
+  const expectedAmount = getPlanAmountPaise(planId, billingCycle);
+  if (typeof payment.amount !== 'number' || payment.amount !== expectedAmount) {
+    return {
+      valid: false,
+      reason: `Amount mismatch: expected ${expectedAmount}, received ${String(payment.amount)}`,
+    };
+  }
+
+  // If this payment corresponds to the tenant's currently tracked pending order, verify metadata agrees
+  if (
+    expected?.pending_order_id &&
+    payment.order_id &&
+    expected.pending_order_id === payment.order_id
+  ) {
+    if (expected.pending_plan_id && expected.pending_plan_id !== planId) {
+      return { valid: false, reason: 'Plan does not match pending order' };
+    }
+    if (expected.pending_billing_cycle && expected.pending_billing_cycle !== billingCycle) {
+      return { valid: false, reason: 'Billing cycle does not match pending order' };
+    }
+    if (
+      typeof expected.pending_amount_paise === 'number' &&
+      expected.pending_amount_paise !== payment.amount
+    ) {
+      return { valid: false, reason: 'Amount does not match pending order' };
+    }
+  }
+
+  return { valid: true, tenantId, planId, billingCycle, amountPaise: expectedAmount };
+}
+
+export function computeNextPeriodEnd(
+  billingCycle: BillingCycle,
+  currentPeriodEnd?: string | null,
+  now = new Date(),
+): string {
+  const existingMs = currentPeriodEnd ? Date.parse(currentPeriodEnd) : Number.NaN;
+  const base = Number.isFinite(existingMs) && existingMs > now.getTime() ? new Date(existingMs) : new Date(now.getTime());
+  if (billingCycle === 'annual') {
+    base.setFullYear(base.getFullYear() + 1);
+  } else {
+    base.setMonth(base.getMonth() + 1);
+  }
+  return base.toISOString();
+}
+
+export function resolveEffectiveSubscriptionStatus(
+  sub: {
+    status: string;
+    trial_ends_at?: string | null;
+    current_period_end?: string | null;
+  },
+  now = new Date(),
+): string {
+  const nowMs = now.getTime();
+  if (sub.status === 'trialing' && sub.trial_ends_at) {
+    const trialEndMs = Date.parse(sub.trial_ends_at);
+    if (Number.isFinite(trialEndMs) && trialEndMs < nowMs) {
+      return 'expired';
+    }
+  }
+  if (sub.status === 'active' && sub.current_period_end) {
+    const periodEndMs = Date.parse(sub.current_period_end);
+    if (Number.isFinite(periodEndMs) && periodEndMs < nowMs) {
+      return 'expired';
+    }
+  }
+  return sub.status;
+}
+
+const DEFAULT_FAILURE_REASON =
+  'Your payment could not be completed. Please try again or use a different payment method.';
+
+export function sanitizePaymentFailureReason(raw?: string | null): string {
+  if (!raw || typeof raw !== 'string') return DEFAULT_FAILURE_REASON;
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').trim();
+  if (!cleaned) return DEFAULT_FAILURE_REASON;
+  if (/(razorpay_|secret|token|api[_ ]?key|process\.env|\.env|stack|sql|postgres)/i.test(cleaned)) {
+    return DEFAULT_FAILURE_REASON;
+  }
+  return cleaned.slice(0, 160);
 }

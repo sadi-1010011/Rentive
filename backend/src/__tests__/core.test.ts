@@ -7,7 +7,13 @@ import {
   sanitizeSearchQuery,
 } from '../utils/pagination';
 import {
+  PAYMENTS_UNAVAILABLE_MESSAGE,
+  buildWebhookEventKey,
+  computeNextPeriodEnd,
   getPlanAmountPaise,
+  resolveEffectiveSubscriptionStatus,
+  sanitizePaymentFailureReason,
+  validateCapturedPayment,
   verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
 } from '../services/razorpay.service';
@@ -17,6 +23,11 @@ import {
   sumCollectedRevenueInWindow,
 } from '../services/analytics.service';
 import { formatCurrency, formatDate } from '../utils/format';
+import {
+  resolveGstState,
+  validateCanonicalIndianState,
+  validateSacCode,
+} from '../utils/gst';
 import {
   evaluateBookingAssetsForTransition,
   isRevenueCollectionKind,
@@ -112,6 +123,143 @@ describe('razorpay service', () => {
     assert.equal(verifyRazorpayWebhookSignature(rawBody, validSig, secret), true);
     assert.equal(verifyRazorpayWebhookSignature(`${rawBody} `, validSig, secret), false);
     assert.equal(verifyRazorpayWebhookSignature(rawBody, validSig, ''), false);
+  });
+
+  it('derives stable webhook idempotency keys', () => {
+    assert.equal(
+      buildWebhookEventKey('evt_12345', 'payment.captured', 'pay_abc'),
+      'evt_12345',
+    );
+    assert.equal(
+      buildWebhookEventKey('   ', 'payment.captured', 'pay_abc'),
+      'payment.captured:pay_abc',
+    );
+    assert.equal(buildWebhookEventKey(undefined, 'payment.failed', null), 'payment.failed:unknown');
+  });
+
+  it('validates captured payment currency, amount, plan, and pending order match', () => {
+    const valid = validateCapturedPayment(
+      {
+        id: 'pay_1',
+        order_id: 'order_1',
+        amount: 2499 * 100,
+        currency: 'INR',
+        notes: { tenant_id: 'tenant-1', plan_id: 'growth', billing_cycle: 'monthly' },
+      },
+      {
+        pending_order_id: 'order_1',
+        pending_plan_id: 'growth',
+        pending_billing_cycle: 'monthly',
+        pending_amount_paise: 2499 * 100,
+      },
+    );
+    assert.deepEqual(valid, {
+      valid: true,
+      tenantId: 'tenant-1',
+      planId: 'growth',
+      billingCycle: 'monthly',
+      amountPaise: 2499 * 100,
+    });
+
+    assert.equal(
+      validateCapturedPayment({
+        id: 'pay_2',
+        order_id: 'order_2',
+        amount: 100,
+        currency: 'INR',
+        notes: { tenant_id: 'tenant-1', plan_id: 'growth', billing_cycle: 'monthly' },
+      }).valid,
+      false,
+    );
+
+    assert.equal(
+      validateCapturedPayment({
+        id: 'pay_3',
+        order_id: 'order_3',
+        amount: 999 * 100,
+        currency: 'USD',
+        notes: { tenant_id: 'tenant-1', plan_id: 'starter', billing_cycle: 'monthly' },
+      }).valid,
+      false,
+    );
+
+    assert.equal(
+      validateCapturedPayment({
+        id: 'pay_4',
+        order_id: 'order_4',
+        amount: 999 * 100,
+        currency: 'INR',
+        notes: { plan_id: 'starter', billing_cycle: 'monthly' },
+      }).valid,
+      false,
+    );
+
+    // Mismatched metadata against tracked pending order is rejected
+    assert.equal(
+      validateCapturedPayment(
+        {
+          id: 'pay_5',
+          order_id: 'order_5',
+          amount: 999 * 100,
+          currency: 'INR',
+          notes: { tenant_id: 'tenant-1', plan_id: 'starter', billing_cycle: 'monthly' },
+        },
+        {
+          pending_order_id: 'order_5',
+          pending_plan_id: 'growth',
+          pending_billing_cycle: 'monthly',
+          pending_amount_paise: 2499 * 100,
+        },
+      ).valid,
+      false,
+    );
+  });
+
+  it('computes renewal period ends and resolves expired statuses accurately', () => {
+    const now = new Date('2026-12-24T00:00:00.000Z');
+    const monthly = computeNextPeriodEnd('monthly', null, now);
+    assert.equal(monthly, '2027-01-24T00:00:00.000Z');
+
+    const annual = computeNextPeriodEnd('annual', '2027-01-10T00:00:00.000Z', now);
+    assert.equal(annual, '2028-01-10T00:00:00.000Z');
+
+    assert.equal(
+      resolveEffectiveSubscriptionStatus(
+        { status: 'trialing', trial_ends_at: '2026-12-23T23:59:59.000Z' },
+        now,
+      ),
+      'expired',
+    );
+    assert.equal(
+      resolveEffectiveSubscriptionStatus(
+        { status: 'active', current_period_end: '2026-12-20T00:00:00.000Z' },
+        now,
+      ),
+      'expired',
+    );
+    assert.equal(
+      resolveEffectiveSubscriptionStatus(
+        { status: 'active', current_period_end: '2027-01-20T00:00:00.000Z' },
+        now,
+      ),
+      'active',
+    );
+  });
+
+  it('never leaks internal env names or secrets in client-facing payment messages', () => {
+    assert.doesNotMatch(
+      PAYMENTS_UNAVAILABLE_MESSAGE,
+      /RAZORPAY|KEY_ID|KEY_SECRET|WEBHOOK_SECRET|\.env/i,
+    );
+    assert.equal(sanitizePaymentFailureReason(''), sanitizePaymentFailureReason(null));
+    assert.equal(
+      sanitizePaymentFailureReason('Missing RAZORPAY_KEY_SECRET in .env'),
+      sanitizePaymentFailureReason(null),
+    );
+    assert.equal(
+      sanitizePaymentFailureReason('Card declined due to insufficient funds.'),
+      'Card declined due to insufficient funds.',
+    );
   });
 });
 
@@ -566,5 +714,38 @@ describe('format utils & top yielding assets', () => {
     assert.equal(top[1].name, 'RS4 Gimbal');
     assert.equal(top[1].earnings, '₹1,000');
     assert.equal(top[1].insurance, 'Verified (₹50,000)');
+  });
+});
+
+describe('GST backend validation utils', () => {
+  it('validates canonical Indian states by name or 2-digit code and rejects arbitrary strings', () => {
+    assert.equal(validateCanonicalIndianState('Kerala', 'businessState'), 'Kerala');
+    assert.equal(validateCanonicalIndianState('  kerala  ', 'businessState'), 'Kerala');
+    assert.equal(validateCanonicalIndianState('32', 'place_of_supply'), 'Kerala');
+    assert.equal(validateCanonicalIndianState('29', 'place_of_supply'), 'Karnataka');
+    assert.equal(validateCanonicalIndianState('', 'businessState'), null);
+    assert.equal(validateCanonicalIndianState('   ', 'businessState'), null);
+    assert.equal(validateCanonicalIndianState(null, 'businessState'), null);
+    assert.throws(() => validateCanonicalIndianState('Narnia', 'businessState'), /not a recognized Indian state/i);
+    assert.throws(() => validateCanonicalIndianState('99', 'place_of_supply'), /not a recognized Indian state/i);
+    assert.throws(() => validateCanonicalIndianState('KL', 'place_of_supply'), /not a recognized Indian state/i);
+  });
+
+  it('validates SAC code as digits only and stores blank as null', () => {
+    assert.equal(validateSacCode('  9973  '), '9973');
+    assert.equal(validateSacCode(''), null);
+    assert.equal(validateSacCode('   '), null);
+    assert.equal(validateSacCode(null), null);
+    assert.throws(() => validateSacCode('99ABC'), /digits only/i);
+    assert.throws(() => validateSacCode('99-73'), /digits only/i);
+    assert.throws(() => validateSacCode('12345678901'), /digits only/i);
+  });
+
+  it('rejects GSTIN prefixes that are not real Indian state codes', () => {
+    assert.deepEqual(resolveGstState(null, '32AAAAA0000A1Z5'), { code: '32', name: 'Kerala' });
+    assert.equal(resolveGstState(null, '00AAAAA0000A1Z5'), null);
+    assert.equal(resolveGstState(null, '99AAAAA0000A1Z5'), null);
+    assert.equal(resolveGstState(null, '25AAAAA0000A1Z5'), null);
+    assert.equal(resolveGstState(null, '28AAAAA0000A1Z5'), null);
   });
 });

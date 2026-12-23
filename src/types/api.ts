@@ -69,6 +69,7 @@ export interface ApiBooking {
   tax_amount?: number;
   tax_rate?: number;
   tax_name?: string | null;
+  place_of_supply?: string | null;
   advance_paid?: number;
   security_deposit?: number;
   payment_method?: PaymentMethod | null;
@@ -315,6 +316,7 @@ export interface CreateBookingPayload {
   delivery_type: DeliveryType;
   insurance_type: InsuranceType;
   actual_handover_at?: string | null;
+  place_of_supply?: string | null;
 }
 
 export interface UpdateBookingPayload

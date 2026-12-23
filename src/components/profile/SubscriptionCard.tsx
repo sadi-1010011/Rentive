@@ -1,11 +1,27 @@
-import { useEffect, useState } from 'react';
-import { Check, CreditCard, Crown, Loader2, Sparkles } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  Check,
+  CreditCard,
+  Crown,
+  Loader2,
+  RefreshCw,
+} from 'lucide-react';
 import { billingApi, type BillingSubscriptionResponse } from '@/api';
 import { Button, Card, CardContent } from '@/components/ui';
 import { toast } from '@/hooks/useToast';
+import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import { getErrorMessage } from '@/types/api';
+
+type PaidPlanId = 'starter' | 'growth' | 'business';
+type BillingCycle = 'monthly' | 'annual';
+
+const PAYMENTS_UNAVAILABLE_TEXT =
+  'Payments are temporarily unavailable. Please try again later.';
+const CONFIRM_POLL_INTERVAL_MS = 1500;
+const CONFIRM_MAX_ATTEMPTS = 10;
 
 interface RazorpaySuccessResponse {
   razorpay_order_id: string;
@@ -13,11 +29,20 @@ interface RazorpaySuccessResponse {
   razorpay_signature: string;
 }
 
+interface RazorpayFailureResponse {
+  error?: {
+    description?: string;
+  };
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on?: (event: 'payment.failed', handler: (resp: RazorpayFailureResponse) => void) => void;
+}
+
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => {
-      open: () => void;
-    };
+    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
   }
 }
 
@@ -36,55 +61,134 @@ function loadRazorpayScript(): Promise<boolean> {
   });
 }
 
+function getStatusBadgeClasses(status: string): string {
+  switch (status) {
+    case 'active':
+      return 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300';
+    case 'expired':
+    case 'past_due':
+    case 'cancelled':
+      return 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300';
+    default:
+      return 'bg-brand-tint text-brand dark:text-amber-300';
+  }
+}
+
 export function SubscriptionCard() {
   const { user } = useAppStore();
   const [data, setData] = useState<BillingSubscriptionResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [checkingOutPlan, setCheckingOutPlan] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<'idle' | 'confirming' | 'delayed'>('idle');
+  const [localFailure, setLocalFailure] = useState<{
+    planId: PaidPlanId;
+    cycle: BillingCycle;
+    message: string;
+  } | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
 
-  const loadSubscription = async () => {
+  const clearPollTimer = useCallback(() => {
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearPollTimer();
+    };
+  }, [clearPollTimer]);
+
+  const loadSubscription = useCallback(async (): Promise<BillingSubscriptionResponse | null> => {
     try {
       const res = await billingApi.getSubscription();
       setData(res);
+      return res;
     } catch {
       // Silently ignore if billing table/route is unavailable offline
+      return null;
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadSubscription();
-  }, []);
+  }, [loadSubscription]);
 
-  const handleUpgrade = async (planId: 'starter' | 'growth' | 'business') => {
+  const pollForWebhookActivation = useCallback(
+    (orderId: string, paymentId: string, planName: string, attempt = 1) => {
+      clearPollTimer();
+      pollTimerRef.current = window.setTimeout(async () => {
+        const latest = await loadSubscription();
+        const sub = latest?.subscription;
+
+        if (
+          sub &&
+          sub.status === 'active' &&
+          (sub.razorpay_payment_id === paymentId || sub.razorpay_order_id === orderId)
+        ) {
+          setConfirmState('idle');
+          setLocalFailure(null);
+          toast.success(`Your ${planName} plan is now active!`);
+          return;
+        }
+
+        if (sub && sub.last_payment_status === 'failed' && sub.pending_order_id === orderId) {
+          setConfirmState('idle');
+          toast.error(sub.last_payment_error || 'Your payment failed. Please try again.');
+          return;
+        }
+
+        if (attempt >= CONFIRM_MAX_ATTEMPTS) {
+          setConfirmState('delayed');
+          return;
+        }
+
+        pollForWebhookActivation(orderId, paymentId, planName, attempt + 1);
+      }, CONFIRM_POLL_INTERVAL_MS);
+    },
+    [clearPollTimer, loadSubscription],
+  );
+
+  const handleUpgrade = async (planId: PaidPlanId, cycleOverride?: BillingCycle) => {
+    if (user?.isDemo) {
+      toast.info(DEMO_READ_ONLY_MESSAGE);
+      return;
+    }
+    const selectedCycle = cycleOverride ?? billingCycle;
     setCheckingOutPlan(planId);
+    setLocalFailure(null);
+    clearPollTimer();
+    setConfirmState('idle');
+
     try {
       const checkout = await billingApi.createCheckout({
         plan_id: planId,
-        billing_cycle: billingCycle,
+        billing_cycle: selectedCycle,
       });
 
       if (!checkout.configured) {
-        toast.info(
-          checkout.message || 'Razorpay keys are not configured yet. Add them to backend .env.',
-        );
+        toast.info(checkout.message || PAYMENTS_UNAVAILABLE_TEXT);
         return;
       }
 
       const loaded = await loadRazorpayScript();
       if (!loaded || !window.Razorpay) {
-        toast.error('Failed to load Razorpay Checkout. Check your internet connection.');
+        toast.error('Unable to load checkout right now. Please check your connection and retry.');
         return;
       }
+
+      const planName = checkout.planName || data?.plans[planId]?.name || planId;
 
       const rzp = new window.Razorpay({
         key: checkout.keyId,
         amount: checkout.amount,
         currency: checkout.currency || 'INR',
         name: 'Rentive',
-        description: `${checkout.planName} Plan (${billingCycle})`,
+        description: `${planName} Plan (${selectedCycle})`,
         order_id: checkout.orderId,
         prefill: {
           name: user?.name || '',
@@ -94,26 +198,54 @@ export function SubscriptionCard() {
         theme: { color: '#735c00' },
         handler: async (resp: RazorpaySuccessResponse) => {
           try {
-            await billingApi.verifyPayment({
+            const verification = await billingApi.verifyPayment({
               razorpay_order_id: resp.razorpay_order_id,
               razorpay_payment_id: resp.razorpay_payment_id,
               razorpay_signature: resp.razorpay_signature,
               plan_id: planId,
-              billing_cycle: billingCycle,
+              billing_cycle: selectedCycle,
             });
-            toast.success(`Upgraded to ${checkout.planName}!`);
-            await loadSubscription();
+
+            if (verification.activated) {
+              setConfirmState('idle');
+              setLocalFailure(null);
+              toast.success(`Your ${planName} plan is now active!`);
+              await loadSubscription();
+              return;
+            }
+
+            setConfirmState('confirming');
+            pollForWebhookActivation(resp.razorpay_order_id, resp.razorpay_payment_id, planName);
           } catch (err) {
-            toast.error(getErrorMessage(err, 'Payment verification failed. Contact support.'));
+            toast.error(
+              getErrorMessage(err, 'Unable to confirm payment right now. Please try again.'),
+            );
           }
         },
       });
 
+      rzp.on?.('payment.failed', (resp: RazorpayFailureResponse) => {
+        const message =
+          resp.error?.description?.trim() ||
+          'Your payment could not be completed. Please try again.';
+        setConfirmState('idle');
+        setLocalFailure({ planId, cycle: selectedCycle, message });
+        toast.error(message);
+        void loadSubscription();
+      });
+
       rzp.open();
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Unable to start checkout.'));
+      toast.error(getErrorMessage(err, PAYMENTS_UNAVAILABLE_TEXT));
     } finally {
       setCheckingOutPlan(null);
+    }
+  };
+
+  const handleManualRefresh = async () => {
+    const latest = await loadSubscription();
+    if (latest?.subscription.status === 'active' && confirmState === 'delayed') {
+      setConfirmState('idle');
     }
   };
 
@@ -139,6 +271,19 @@ export function SubscriptionCard() {
     ? Math.min(100, Math.round((usage.assets / usage.assetLimit) * 100))
     : 0;
 
+  const serverFailureActive = subscription.last_payment_status === 'failed';
+  const showFailureBanner = confirmState === 'idle' && (Boolean(localFailure) || serverFailureActive);
+  const failureMessage =
+    localFailure?.message ||
+    subscription.last_payment_error ||
+    'Your payment could not be completed. Please try again.';
+  const retryPlanId: PaidPlanId =
+    localFailure?.planId ||
+    subscription.pending_plan_id ||
+    (subscription.plan_id === 'trial' ? 'starter' : subscription.plan_id);
+  const retryCycle: BillingCycle =
+    localFailure?.cycle || subscription.pending_billing_cycle || billingCycle;
+
   return (
     <Card>
       <CardContent className="space-y-5 p-4 md:p-5">
@@ -150,11 +295,9 @@ export function SubscriptionCard() {
             </h3>
           </div>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold capitalize ${
-              subscription.status === 'active'
-                ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
-                : 'bg-brand-tint text-brand dark:text-amber-300'
-            }`}
+            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold capitalize ${getStatusBadgeClasses(
+              subscription.status,
+            )}`}
           >
             {currentPlanLabel} · {subscription.status}
           </span>
@@ -165,11 +308,17 @@ export function SubscriptionCard() {
           <div>
             <p className="text-ink text-sm font-bold">{currentPlanLabel}</p>
             <p className="text-ink-muted mt-0.5 text-xs">
-              {subscription.plan_id === 'trial' && subscription.trial_ends_at
-                ? `Trial ends ${formatDate(subscription.trial_ends_at)}`
-                : subscription.current_period_end
-                  ? `Active through ${formatDate(subscription.current_period_end)} (${subscription.billing_cycle})`
-                  : 'Manage or upgrade your plan below.'}
+              {subscription.status === 'expired'
+                ? subscription.plan_id === 'trial' && subscription.trial_ends_at
+                  ? `Trial ended ${formatDate(subscription.trial_ends_at)}. Choose a plan to continue.`
+                  : subscription.current_period_end
+                    ? `Plan expired ${formatDate(subscription.current_period_end)}. Renew below to continue.`
+                    : 'Your plan has expired. Choose a plan below to continue.'
+                : subscription.plan_id === 'trial' && subscription.trial_ends_at
+                  ? `Trial ends ${formatDate(subscription.trial_ends_at)}`
+                  : subscription.current_period_end
+                    ? `Renews / active through ${formatDate(subscription.current_period_end)} (${subscription.billing_cycle})`
+                    : 'Manage or upgrade your plan below.'}
             </p>
           </div>
           <div className="w-full sm:w-48">
@@ -190,14 +339,70 @@ export function SubscriptionCard() {
           </div>
         </div>
 
-        {!razorpayConfigured && (
-          <div className="bg-brand-tint/60 border-edge-strong/60 text-ink-secondary flex items-start gap-2.5 rounded-xl border p-3 text-xs">
-            <Sparkles className="text-brand mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              <strong>Razorpay setup pending:</strong> Add <code>RAZORPAY_KEY_ID</code> and{' '}
-              <code>RAZORPAY_KEY_SECRET</code> to backend <code>.env</code> to activate live UPI /
-              Card checkout.
-            </span>
+        {user?.isDemo && (
+          <div className="bg-brand-tint/60 border-brand-accent/40 text-ink flex items-start gap-2.5 rounded-xl border p-3 text-xs">
+            <AlertCircle className="text-brand-accent mt-0.5 h-4 w-4 shrink-0" />
+            <span>Sample Growth Plan active in Demo Mode. Billing is disabled here.</span>
+          </div>
+        )}
+
+        {!user?.isDemo && !razorpayConfigured && (
+          <div className="bg-surface-field border-edge text-ink-secondary flex items-start gap-2.5 rounded-xl border p-3 text-xs">
+            <AlertCircle className="text-ink-muted mt-0.5 h-4 w-4 shrink-0" />
+            <span>{PAYMENTS_UNAVAILABLE_TEXT}</span>
+          </div>
+        )}
+
+        {confirmState === 'confirming' && (
+          <div className="bg-brand-tint/60 border-edge-strong/60 text-ink flex items-center gap-2.5 rounded-xl border p-3 text-xs">
+            <Loader2 className="text-brand h-4 w-4 shrink-0 animate-spin" />
+            <span>Confirming your payment... Your plan will update automatically.</span>
+          </div>
+        )}
+
+        {confirmState === 'delayed' && (
+          <div className="bg-brand-tint/60 border-edge-strong/60 text-ink flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs">
+            <span>Payment received — your plan will activate shortly.</span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={handleManualRefresh}
+            >
+              Refresh status
+            </Button>
+          </div>
+        )}
+
+        {showFailureBanner && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/80 p-3 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <p className="font-semibold">Payment failed</p>
+                <p className="mt-0.5 opacity-90">{failureMessage}</p>
+              </div>
+            </div>
+            {razorpayConfigured && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={checkingOutPlan === retryPlanId}
+                icon={<RefreshCw className="h-3.5 w-3.5" />}
+                onClick={() => handleUpgrade(retryPlanId, retryCycle)}
+              >
+                Retry Payment
+              </Button>
+            )}
+          </div>
+        )}
+
+        {subscription.last_payment_status === 'refunded' && confirmState === 'idle' && (
+          <div className="bg-surface-field border-edge text-ink-secondary flex items-start gap-2.5 rounded-xl border p-3 text-xs">
+            <AlertCircle className="text-ink-muted mt-0.5 h-4 w-4 shrink-0" />
+            <span>Your most recent subscription payment was refunded.</span>
           </div>
         )}
 
@@ -254,7 +459,12 @@ export function SubscriptionCard() {
                   type="button"
                   variant={planKey === 'growth' ? 'primary' : 'secondary'}
                   size="sm"
-                  disabled={isCurrent}
+                  disabled={
+                    Boolean(user?.isDemo) ||
+                    isCurrent ||
+                    !razorpayConfigured ||
+                    confirmState === 'confirming'
+                  }
                   loading={checkingOutPlan === planKey}
                   icon={!isCurrent ? <CreditCard className="h-3.5 w-3.5" /> : undefined}
                   onClick={() => handleUpgrade(planKey)}

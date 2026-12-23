@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { DemoBanner } from '@/components/shared';
 import { ToastContainer } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import { useToastStore } from '@/hooks/useToast';
@@ -34,8 +35,14 @@ export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
   const [isMobileDockCompact, setIsMobileDockCompact] = useState(false);
 
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, isMobileDockHidden } = useAppStore();
   const { toasts, dismissToast } = useToastStore();
+
+  const handleExitDemoToSignup = async () => {
+    await onLogout();
+    navigate(ROUTES.SIGNUP);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -89,6 +96,7 @@ export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
 
         <main className="mx-auto min-h-screen w-full max-w-7xl flex-1 px-4 pb-28 md:px-5 md:py-5 md:pb-6 lg:px-7 lg:py-6 xl:px-8">
           <MobileHeader user={user} unreadCount={unreadCount} />
+          {user?.isDemo && <DemoBanner onCreateAccount={handleExitDemoToSignup} />}
 
           <AnimatePresence mode="wait">
             <motion.div

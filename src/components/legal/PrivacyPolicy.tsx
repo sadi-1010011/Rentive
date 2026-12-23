@@ -16,9 +16,9 @@ const SECTIONS = [
   },
   {
     id: 'device-permissions',
-    title: '2. Device Permissions & Mobile Apps (Android & iOS)',
+    title: '2. Device Permissions & Upcoming Mobile Apps',
     body: [
-      'On our Android, iOS, and Web applications, optional permissions such as camera access and photo library access are requested only when you scan asset QR codes or upload product and profile images.',
+      'On our Web application (and upcoming Android and iOS apps), optional permissions such as camera access and photo library access are requested only when you scan asset QR codes or upload product and profile images.',
       'We do not access your camera, gallery, or notifications in the background or for advertising purposes.',
     ],
   },
@@ -95,7 +95,7 @@ export default function PrivacyPolicy({ isAuthenticated = false }: PrivacyPolicy
         <>
           <SeoHead
             title="Privacy Policy"
-            description={`Read how ${BRAND_META.name} collects, protects, and manages your rental business data across Web, Android, and iOS.`}
+            description={`Read how ${BRAND_META.name} collects, protects, and manages your rental business data across our Web application (and upcoming Android and iOS apps).`}
             path={ROUTES.PRIVACY}
           />
 
@@ -108,8 +108,8 @@ export default function PrivacyPolicy({ isAuthenticated = false }: PrivacyPolicy
                 Privacy Policy
               </h1>
               <p className="text-ink-muted mt-2 text-sm">
-                Effective date: December {BRAND_META.year} · Applies to {BRAND_META.name} Web,
-                Android &amp; iOS apps
+                Effective date: December {BRAND_META.year} · Applies to the {BRAND_META.name} Web
+                application (and upcoming Android &amp; iOS apps)
               </p>
             </div>
 

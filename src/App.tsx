@@ -194,7 +194,7 @@ export default function App() {
     content = <RouteFallback />;
   } else if (!isAuthenticated) {
     content = <Navigate to={ROUTES.LOGIN} replace />;
-  } else if (showSplash) {
+  } else if (showSplash && !user?.isDemo) {
     content = (
       <Splash
         onComplete={() => {

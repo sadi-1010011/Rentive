@@ -5,6 +5,7 @@ import { publicApi, type PublicInvoicePayload } from '@/api';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { Button, StatusBadge, ThemeSwitcher } from '@/components/ui';
 import { ROUTES } from '@/constants';
+import { computeGstSplit, formatStateWithCode } from '@/lib/domain';
 import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
 
 export default function PublicInvoicePage() {
@@ -79,9 +80,22 @@ export default function PublicInvoicePage() {
     depositBalance: 0,
   };
   const phoneDigits = (business.phone || '').replace(/\D/g, '');
+  const sacCode = (business.sacCode || '').trim();
+  const hasSac = Boolean(sacCode);
+  const shopStateLabel = formatStateWithCode(business.state);
+  const shopEmail = (business.email || '').trim();
+  const gstSplit = computeGstSplit({
+    taxAmount: Number(booking.tax_amount ?? 0),
+    taxRate: booking.tax_rate,
+    taxName: booking.tax_name || business.taxName,
+    shopState: business.state,
+    shopGstin: business.taxId,
+    placeOfSupply: booking.place_of_supply,
+  });
 
   return (
     <div className="bg-canvas text-ink min-h-screen font-sans">
+      <style>{`@media print { @page { size: A4; margin: 10mm; } }`}</style>
       <SeoHead
         title={`Invoice ${invoiceNumber} — ${business.name}`}
         description={`View rental invoice ${invoiceNumber} issued by ${business.name}.`}
@@ -110,10 +124,10 @@ export default function PublicInvoicePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12 print:py-0">
-        <article className="bg-surface border-edge space-y-8 rounded-3xl border p-6 shadow-sm sm:p-10 print:border-0 print:p-0 print:shadow-none">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:py-12 print:max-w-none print:px-0 print:py-0">
+        <article className="bg-surface border-edge space-y-8 rounded-3xl border p-6 shadow-sm sm:p-10 print:space-y-4 print:rounded-none print:border-0 print:p-0 print:shadow-none">
           {/* Header */}
-          <div className="border-edge flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-start">
+          <div className="border-edge flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-start print:pb-3">
             <div>
               {business.logoUrl && (
                 <img
@@ -128,9 +142,12 @@ export default function PublicInvoicePage() {
               {business.address && (
                 <p className="text-ink-muted mt-1 text-xs">{business.address}</p>
               )}
+              {shopStateLabel && (
+                <p className="text-ink-muted mt-0.5 text-xs">State: {shopStateLabel}</p>
+              )}
               {business.taxId && (
                 <p className="text-ink-secondary mt-1 text-xs font-bold">
-                  Tax ID / GSTIN: {business.taxId}
+                  GSTIN: {business.taxId}
                 </p>
               )}
               {business.phone && (
@@ -139,8 +156,16 @@ export default function PublicInvoicePage() {
             </div>
 
             <div className="sm:text-right">
-              <p className="font-display text-ink text-xl font-bold tracking-tight">INVOICE</p>
+              <p className="font-display text-ink text-xl font-bold tracking-tight">TAX INVOICE</p>
               <p className="text-ink font-mono text-sm font-bold">{invoiceNumber}</p>
+              {gstSplit.placeOfSupply && (
+                <p className="text-ink-secondary mt-1 text-xs">
+                  Place of Supply:{' '}
+                  <strong>
+                    {gstSplit.placeOfSupply.name} ({gstSplit.placeOfSupply.code})
+                  </strong>
+                </p>
+              )}
               <div className="mt-2 sm:flex sm:justify-end">
                 <StatusBadge status={booking.status} type="booking" />
               </div>
@@ -188,10 +213,11 @@ export default function PublicInvoicePage() {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-edge bg-surface-field text-ink-muted border-y text-[11px] font-bold tracking-wider uppercase">
-                  <th className="px-3 py-3">Item</th>
-                  <th className="px-3 py-3 text-right">Daily Rate</th>
-                  <th className="px-3 py-3 text-right">Days</th>
-                  <th className="px-3 py-3 text-right">Amount</th>
+                  <th className="px-3 py-3 print:py-2">Item</th>
+                  {hasSac && <th className="px-3 py-3 print:py-2">SAC</th>}
+                  <th className="px-3 py-3 text-right print:py-2">Daily Rate</th>
+                  <th className="px-3 py-3 text-right print:py-2">Days</th>
+                  <th className="px-3 py-3 text-right print:py-2">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-edge divide-y">
@@ -199,19 +225,24 @@ export default function PublicInvoicePage() {
                   const rate = Number(ba.assets?.daily_rate ?? 0);
                   return (
                     <tr key={`${ba.assets?.sku || idx}`}>
-                      <td className="px-3 py-3">
+                      <td className="px-3 py-3 print:py-2">
                         <p className="text-ink font-semibold">{ba.assets?.name || 'Asset'}</p>
                         {ba.assets?.sku && (
                           <p className="text-ink-muted font-mono text-[11px]">{ba.assets.sku}</p>
                         )}
                       </td>
-                      <td className="text-ink-secondary tabular-nums px-3 py-3 text-right">
+                      {hasSac && (
+                        <td className="text-ink-secondary font-mono text-xs px-3 py-3 print:py-2">
+                          {sacCode}
+                        </td>
+                      )}
+                      <td className="text-ink-secondary tabular-nums px-3 py-3 text-right print:py-2">
                         {formatCurrency(rate, sym)}
                       </td>
-                      <td className="text-ink-secondary tabular-nums px-3 py-3 text-right">
+                      <td className="text-ink-secondary tabular-nums px-3 py-3 text-right print:py-2">
                         {days}
                       </td>
-                      <td className="text-ink tabular-nums px-3 py-3 text-right font-semibold">
+                      <td className="text-ink tabular-nums px-3 py-3 text-right font-semibold print:py-2">
                         {formatCurrency(rate * days, sym)}
                       </td>
                     </tr>
@@ -253,17 +284,14 @@ export default function PublicInvoicePage() {
                 </span>
               </div>
             )}
-            {Number(booking.tax_amount ?? 0) > 0 && (
-              <div className="flex justify-between">
-                <span className="text-ink-secondary">
-                  {booking.tax_name || business.taxName}
-                  {booking.tax_rate ? ` (${booking.tax_rate}%)` : ''}
-                </span>
+            {gstSplit.lines.map((line) => (
+              <div key={line.label} className="flex justify-between">
+                <span className="text-ink-secondary">{line.label}</span>
                 <span className="text-ink tabular-nums font-semibold">
-                  {formatCurrency(Number(booking.tax_amount), sym)}
+                  {formatCurrency(line.amount, sym)}
                 </span>
               </div>
-            )}
+            ))}
             {ledger.lateFees > 0 && (
               <div className="flex justify-between text-red-600 dark:text-red-400">
                 <span>Late Fees</span>
@@ -333,12 +361,27 @@ export default function PublicInvoicePage() {
           </div>
 
           {/* Terms & Footer */}
-          <div className="border-edge text-ink-muted space-y-3 border-t pt-6 text-center text-xs">
+          <div className="border-edge text-ink-muted space-y-2 border-t pt-6 text-center text-xs print:pt-3">
             {business.invoiceTerms && (
               <p className="text-ink-secondary italic">{business.invoiceTerms}</p>
             )}
+            <div className="space-y-0.5">
+              <p className="text-ink font-semibold">{business.name}</p>
+              {(business.phone || shopEmail) && (
+                <p>
+                  {[business.phone ? `Phone: ${business.phone}` : '', shopEmail ? `Email: ${shopEmail}` : '']
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+              {business.taxId && (
+                <p>
+                  GSTIN: <strong className="text-ink-secondary">{business.taxId}</strong>
+                </p>
+              )}
+            </div>
             {phoneDigits && (
-              <div className="print:hidden">
+              <div className="pt-1 print:hidden">
                 <a
                   href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(`Hi ${business.name}, regarding invoice ${invoiceNumber}.`)}`}
                   target="_blank"
@@ -350,12 +393,7 @@ export default function PublicInvoicePage() {
                 </a>
               </div>
             )}
-            <p className="text-[11px]">
-              Powered by{' '}
-              <Link to={ROUTES.LANDING} className="text-brand font-semibold hover:underline">
-                Rentive
-              </Link>
-            </p>
+            <p className="text-[10px]">Generated by Rentive</p>
           </div>
         </article>
       </main>

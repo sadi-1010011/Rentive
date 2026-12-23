@@ -9,7 +9,7 @@ const SECTIONS = [
     id: 'acceptance',
     title: '1. Acceptance of Terms',
     body: [
-      `By accessing or using ${BRAND_META.name} across Web, Android, or iOS (the “Service”), you agree to be bound by these Terms of Service and our Privacy Policy. If you do not agree, please discontinue use of the Service.`,
+      `By accessing or using the ${BRAND_META.name} Web application or upcoming Android and iOS apps (the “Service”), you agree to be bound by these Terms of Service and our Privacy Policy. If you do not agree, please discontinue use of the Service.`,
     ],
   },
   {
@@ -60,7 +60,7 @@ const SECTIONS = [
     id: 'availability',
     title: '8. Service Availability & Updates',
     body: [
-      'We strive to maintain high availability and regularly ship improvements across Web, Android, and iOS. Temporary maintenance windows or updates may occasionally interrupt access; where practical, we aim to minimize disruption.',
+      'We strive to maintain high availability and regularly ship improvements across our Web application (and upcoming Android and iOS apps). Temporary maintenance windows or updates may occasionally interrupt access; where practical, we aim to minimize disruption.',
     ],
   },
   {
@@ -97,7 +97,7 @@ export default function TermsOfService({ isAuthenticated = false }: TermsOfServi
         <>
           <SeoHead
             title="Terms of Service"
-            description={`Read the Terms of Service governing your use of ${BRAND_META.name} rental management software across Web, Android, and iOS.`}
+            description={`Read the Terms of Service governing your use of ${BRAND_META.name} rental management software on Web (and upcoming Android and iOS apps).`}
             path={ROUTES.TERMS}
           />
 
@@ -110,8 +110,8 @@ export default function TermsOfService({ isAuthenticated = false }: TermsOfServi
                 Terms of Service
               </h1>
               <p className="text-ink-muted mt-2 text-sm">
-                Effective date: December {BRAND_META.year} · Applies to {BRAND_META.name} Web,
-                Android &amp; iOS apps
+                Effective date: December {BRAND_META.year} · Applies to the {BRAND_META.name} Web
+                application (and upcoming Android &amp; iOS apps)
               </p>
             </div>
 

@@ -1,9 +1,19 @@
-import { ArrowRight, Smartphone } from 'lucide-react';
+import { ArrowRight, Compass, Loader2, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { trackEvent } from '@/lib/analytics';
 
-export function FinalCtaSection() {
+interface FinalCtaSectionProps {
+  isAuthenticated?: boolean;
+  onTryDemo?: () => void;
+  startingDemo?: boolean;
+}
+
+export function FinalCtaSection({
+  isAuthenticated = false,
+  onTryDemo,
+  startingDemo = false,
+}: FinalCtaSectionProps) {
   return (
     <section className="py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -15,25 +25,46 @@ export function FinalCtaSection() {
               Ready to retire your rental spreadsheet?
             </h2>
             <p className="text-sm leading-relaxed text-[#c8c2b4] sm:text-base">
-              Launch your Rentive workspace in under 2 minutes. Free for 14 days — built for Web,
-              Android, and iOS.
+              Launch your Rentive workspace in under 2 minutes. Free for 14 days — works on web
+              today, with Android and iOS coming soon.
             </p>
             <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
               <Link
-                to={ROUTES.SIGNUP}
-                onClick={() => trackEvent('lp_cta_start_free_click', { location: 'final_cta' })}
+                to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.SIGNUP}
+                onClick={() =>
+                  trackEvent(
+                    isAuthenticated ? 'lp_cta_dashboard_click' : 'lp_cta_start_free_click',
+                    { location: 'final_cta' },
+                  )
+                }
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#d4af37] px-7 py-3.5 text-sm font-bold text-[#111111] shadow-lg transition-all hover:bg-[#e5c158] sm:w-auto sm:text-base"
               >
-                Start Free Now
+                {isAuthenticated ? 'Open Dashboard' : 'Start Free Now'}
                 <ArrowRight className="h-4.5 w-4.5" />
               </Link>
-              <a
-                href="#apps"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white transition-all hover:bg-white/16 sm:w-auto sm:text-base"
-              >
-                <Smartphone className="h-4.5 w-4.5" />
-                Download Apps
-              </a>
+              {isAuthenticated || !onTryDemo ? (
+                <a
+                  href="#features"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white transition-all hover:bg-white/16 sm:w-auto sm:text-base"
+                >
+                  <Compass className="h-4.5 w-4.5" />
+                  Explore Features
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled={startingDemo}
+                  onClick={onTryDemo}
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white transition-all hover:bg-white/16 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:text-base"
+                >
+                  {startingDemo ? (
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                  ) : (
+                    <Play className="h-4.5 w-4.5" />
+                  )}
+                  {startingDemo ? 'Opening Demo...' : 'Try Live Demo'}
+                </button>
+              )}
             </div>
           </div>
         </div>

@@ -22,8 +22,8 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
               </span>
             </Link>
             <p className="text-ink-secondary max-w-xs text-xs leading-relaxed">
-              Modern rental management software for physical-asset operators across Web, Android,
-              and iOS.
+              Modern rental management software for physical-asset operators. Works on web —
+              Android and iOS apps coming soon.
             </p>
             <div className="pt-1">
               <StoreBadges size="sm" location="footer" onOpenComingSoon={onOpenComingSoon} />
@@ -129,7 +129,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
           <p>
             &copy; {BRAND_META.year} {BRAND_META.name}. All rights reserved.
           </p>
-          <p>{BRAND_META.tagline} · Built for Web, Android &amp; iOS</p>
+          <p>{BRAND_META.tagline} · Works on Web · Android &amp; iOS coming soon</p>
         </div>
       </div>
     </footer>

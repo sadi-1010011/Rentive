@@ -69,21 +69,25 @@ describe('API DTO mappers', () => {
       customer_id: 'cust1',
       customers: { name: 'Alex', email: 'alex@test.com', phone: '99999' },
       booking_assets: [
-        { asset_id: 'a1', assets: { id: 'a1', name: 'Sony A7', daily_rate: 1000 } },
-        { asset_id: 'a2', assets: { id: 'a2', name: '24-70mm', daily_rate: 500 } },
+        { asset_id: 'a1', assets: { id: 'a1', name: 'Sony A7', sku: 'CAM-A7', daily_rate: 1000 } },
+        { asset_id: 'a2', assets: { id: 'a2', name: '24-70mm', sku: 'LENS-2470', daily_rate: 500 } },
       ],
       start_date: '2026-12-18T12:00:00.000Z',
       end_date: '2026-12-20T12:00:00.000Z',
       status: 'Cancelled',
       notes: 'Fragile\nCancellation Reason: Client rescheduled',
       total_amount: 4500,
+      place_of_supply: 'Kerala',
     });
 
     expect(mapped.assetName).toBe('Sony A7 +1 more');
     expect(mapped.assetId).toBe('a1');
     expect(mapped.details).toBe('Fragile');
     expect(mapped.cancellationReason).toBe('Client rescheduled');
+    expect(mapped.placeOfSupply).toBe('Kerala');
     expect(mapped.rentedAssets).toHaveLength(2);
+    expect(mapped.rentedAssets?.[0]?.sku).toBe('CAM-A7');
+    expect(mapped.rentedAssets?.[1]?.sku).toBe('LENS-2470');
   });
 
   it('maps orphaned ApiBooking with no booking_assets to Deleted / Missing Asset label and preserves asset status', () => {

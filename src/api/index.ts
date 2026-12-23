@@ -3,6 +3,7 @@ import {
   normalizePaginatedCustomersResponse,
   normalizePaginatedResponse,
 } from '@/api/pagination';
+import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 import { supabase } from '@/lib/supabase';
 import { DEFAULT_USER_NOTIFICATION_PREFS } from '@/constants';
 import type { Session } from '@supabase/supabase-js';
@@ -203,6 +204,14 @@ export interface BillingSubscriptionResponse {
     status: string;
     trial_ends_at: string | null;
     current_period_end: string | null;
+    razorpay_order_id?: string | null;
+    razorpay_payment_id?: string | null;
+    pending_order_id?: string | null;
+    pending_plan_id?: 'starter' | 'growth' | 'business' | null;
+    pending_billing_cycle?: 'monthly' | 'annual' | null;
+    last_payment_status?: 'pending' | 'captured' | 'failed' | 'refunded' | null;
+    last_payment_error?: string | null;
+    last_payment_failed_at?: string | null;
   };
   usage: {
     assets: number;
@@ -213,6 +222,14 @@ export interface BillingSubscriptionResponse {
     'starter' | 'growth' | 'business',
     { name: string; assetLimit: number | null; monthlyInr: number; annualTotalInr: number }
   >;
+}
+
+export interface VerifyBillingPaymentResponse {
+  verified: boolean;
+  activated: boolean;
+  status: 'active' | 'confirming';
+  message: string;
+  subscription: BillingSubscriptionResponse['subscription'];
 }
 
 export const billingApi = {
@@ -244,7 +261,7 @@ export const billingApi = {
     plan_id: 'starter' | 'growth' | 'business';
     billing_cycle: 'monthly' | 'annual';
   }) => {
-    const { data } = await api.post('/billing/verify', payload);
+    const { data } = await api.post<VerifyBillingPaymentResponse>('/billing/verify', payload);
     return data;
   },
 };
@@ -262,6 +279,9 @@ export interface PublicInvoicePayload {
   business: {
     name: string;
     address: string;
+    state?: string;
+    email?: string;
+    sacCode?: string;
     phone: string;
     currency: string;
     taxId: string;
@@ -275,6 +295,16 @@ export interface PublicInvoicePayload {
 }
 
 export const publicApi = {
+  createDemoSession: async () => {
+    const { data } = await api.post<{
+      token: string;
+      expiresAt: string;
+      expiresIn: number;
+      isDemo: true;
+      readOnly: true;
+    }>('/public/demo/session');
+    return data;
+  },
   submitWaitlist: async (payload: { email: string; platform: string; source?: string }) => {
     const { data } = await api.post<{ saved: boolean; alreadyJoined: boolean; message: string }>(
       '/public/waitlist',
@@ -465,6 +495,45 @@ export const analyticsApi = {
 };
 
 export const profileApi = {
+  hydrateFromDemoToken: async (): Promise<UserProfile> => {
+    const { data: profile } = await api.get<Record<string, unknown>>('/auth/profile');
+    let prefs: NotificationPreferences = { ...DEFAULT_USER_NOTIFICATION_PREFS };
+    if (profile?.preferences && typeof profile.preferences === 'object') {
+      prefs = profile.preferences as NotificationPreferences;
+    }
+
+    return {
+      id: String(profile?.id || 'demo'),
+      name: String(profile?.full_name || 'Demo User'),
+      email: '',
+      businessName: String(profile?.business_name || 'ShutterCraft Rentals (Demo)'),
+      avatar: String(profile?.avatar_url || ''),
+      hasCompletedOnboarding: true,
+      isDemo: true,
+      businessType: String(profile?.industry || 'Audio & Visual'),
+      currency: String(profile?.currency || 'INR'),
+      timezone: String(profile?.timezone || 'IST'),
+      phone: String(profile?.phone || ''),
+      notifications: prefs,
+      billing: {
+        taxEnabled: Boolean(profile?.tax_enabled),
+        taxName: String(profile?.tax_name || 'GST'),
+        taxRate: Number(profile?.tax_rate ?? 0),
+        taxId: String(profile?.tax_id || ''),
+        businessAddress: String(profile?.business_address || ''),
+        businessState: String(profile?.business_state || ''),
+        businessEmail: String(profile?.business_email || ''),
+        sacCode: '',
+        invoicePrefix: String(profile?.invoice_prefix || 'DEMO'),
+        invoiceTerms: String(profile?.invoice_terms || ''),
+        logoUrl: String(profile?.logo_url || ''),
+        defaultDeliveryFee: Number(profile?.default_delivery_fee ?? 50),
+        defaultSecurityDeposit: Number(profile?.default_security_deposit ?? 500),
+        insuranceBasicRate: Number(profile?.insurance_basic_rate ?? 10),
+        insurancePremiumRate: Number(profile?.insurance_premium_rate ?? 25),
+      },
+    };
+  },
   hydrateFromSession: async (session: Session): Promise<UserProfile> => {
     const fallbackUser: UserProfile = {
       id: session.user.id,
@@ -510,6 +579,7 @@ export const profileApi = {
         businessName: profile?.business_name || '',
         avatar: profile?.avatar_url || '',
         hasCompletedOnboarding: profile?.onboarding_completed || false,
+        isDemo: Boolean((profile as { is_demo?: boolean } | null)?.is_demo),
         businessType: profile?.industry || '',
         currency: profile?.currency || 'INR',
         timezone: profile?.timezone || 'IST',
@@ -521,6 +591,9 @@ export const profileApi = {
           taxRate: Number(profile?.tax_rate ?? 0),
           taxId: profile?.tax_id || '',
           businessAddress: profile?.business_address || '',
+          businessState: profile?.business_state || '',
+          businessEmail: profile?.business_email || '',
+          sacCode: profile?.sac_code || '',
           invoicePrefix: profile?.invoice_prefix || 'INV',
           invoiceTerms: profile?.invoice_terms || '',
           logoUrl: profile?.logo_url || '',
@@ -548,6 +621,9 @@ export const profileApi = {
     taxRate?: number;
     taxId?: string;
     businessAddress?: string;
+    businessState?: string;
+    businessEmail?: string;
+    sacCode?: string;
     invoicePrefix?: string;
     invoiceTerms?: string;
     logoUrl?: string;
@@ -564,6 +640,9 @@ export const profileApi = {
     industry: string;
     completed?: boolean;
   }) => {
+    if (isDemoSessionActive()) {
+      throw new Error(DEMO_READ_ONLY_MESSAGE);
+    }
     const { error } = await supabase.from('profiles').upsert({
       id: params.userId,
       business_name: params.businessName,
@@ -574,6 +653,9 @@ export const profileApi = {
     if (error) throw error;
   },
   completeOnboarding: async (userId: string) => {
+    if (isDemoSessionActive()) {
+      throw new Error(DEMO_READ_ONLY_MESSAGE);
+    }
     const { error } = await supabase
       .from('profiles')
       .update({

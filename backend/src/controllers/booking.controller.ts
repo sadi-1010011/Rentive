@@ -15,6 +15,7 @@ import {
 import type { Database, Json } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import { formatDate } from '../utils/format';
+import { resolveGstState, validateCanonicalIndianState } from '../utils/gst';
 import {
   buildPaginatedResponse,
   parsePagination,
@@ -207,6 +208,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     discount_type,
     discount_value,
     actual_handover_at,
+    place_of_supply,
   } = req.body;
 
   const validatedCustomerId = requireUuid(customer_id, 'customer_id');
@@ -219,6 +221,24 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const supabase = getAdminClient();
   await verifyCustomerOwnership(supabase, tenantId, validatedCustomerId);
+
+  const explicitPlaceOfSupply =
+    place_of_supply !== undefined
+      ? validateCanonicalIndianState(place_of_supply, 'place_of_supply')
+      : null;
+
+  // Snapshot resolved place of supply at creation so future shop-state changes
+  // never flip an old invoice between intra-state and inter-state.
+  let resolvedPlaceOfSupply = explicitPlaceOfSupply;
+  if (!resolvedPlaceOfSupply) {
+    const { data: shopProfile } = await supabase
+      .from('profiles')
+      .select('business_state, tax_id')
+      .eq('id', tenantId)
+      .maybeSingle();
+    const shopGstState = resolveGstState(shopProfile?.business_state, shopProfile?.tax_id);
+    resolvedPlaceOfSupply = shopGstState?.name ?? null;
+  }
 
   const targetAssetIds: string[] = Array.isArray(asset_ids)
     ? Array.from(new Set(asset_ids.map((aid) => requireUuid(aid, 'asset_id'))))
@@ -291,6 +311,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     discount_type: resolvedDiscountType,
     discount_value: resolvedDiscountValue,
     actual_handover_at: resolvedHandoverAt,
+    place_of_supply: resolvedPlaceOfSupply,
   };
 
   const initialLedger: Array<{
@@ -382,6 +403,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     actual_handover_at,
     actual_return_at,
     confirm_early_handover,
+    place_of_supply,
   } = req.body;
 
   // Reject direct mutations to legacy total fields when explicitly sent in the body
@@ -429,6 +451,9 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   if (discount_type !== undefined) updates.discount_type = optionalString(discount_type) ?? null;
   if (discount_value !== undefined) {
     updates.discount_value = optionalNonNegativeNumber(discount_value, 'discount_value') ?? null;
+  }
+  if (place_of_supply !== undefined) {
+    updates.place_of_supply = validateCanonicalIndianState(place_of_supply, 'place_of_supply');
   }
 
   if (notes !== undefined || cancellation_reason) {

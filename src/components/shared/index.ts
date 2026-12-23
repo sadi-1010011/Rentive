@@ -2,6 +2,7 @@ export { ActionSheetModal, type ActionSheetOption } from './ActionSheetModal';
 export { BookingDetailsModal } from './BookingDetailsModal';
 export { BrandLoader } from './BrandLoader';
 export { CancelBookingDialog } from './CancelBookingDialog';
+export { DemoBanner } from './DemoBanner';
 export { ErrorBoundary } from './ErrorBoundary';
 export { HandoverConfirmDialog } from './HandoverConfirmDialog';
 export { PwaStatusBanner } from './PwaStatusBanner';

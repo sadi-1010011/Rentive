@@ -1,11 +1,17 @@
 import type { Request, Response } from 'express';
 import { summarizePayments } from '../services/booking.service';
+import { mintDemoSession } from '../services/demo.service';
 import { escapeEmailHtml, getAdminAlertEmail, sendEmail } from '../services/email.service';
 import { getAdminClient } from '../services/supabase';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import { optionalString, requireString, validateEmail } from '../utils/validation';
 
 const WAITLIST_PLATFORMS = ['android', 'ios', 'web', 'unknown'] as const;
+
+export const createDemoSession = asyncHandler(async (_req: Request, res: Response) => {
+  const session = await mintDemoSession();
+  res.json(session);
+});
 
 export const submitWaitlist = asyncHandler(async (req: Request, res: Response) => {
   const email = validateEmail(req.body?.email);
@@ -106,7 +112,7 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
   const { data: booking, error } = await supabase
     .from('bookings')
     .select(
-      'id, tenant_id, start_date, end_date, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
+      'id, tenant_id, start_date, end_date, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, place_of_supply, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
     )
     .eq('share_token', token)
     .maybeSingle();
@@ -120,7 +126,7 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
     supabase
       .from('profiles')
       .select(
-        'business_name, business_address, phone, currency, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
+        'business_name, business_address, business_state, business_email, sac_code, phone, currency, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
       )
       .eq('id', booking.tenant_id)
       .maybeSingle(),
@@ -152,6 +158,9 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
     business: {
       name: profile?.business_name || 'Rentive',
       address: profile?.business_address || '',
+      state: profile?.business_state || '',
+      email: profile?.business_email || '',
+      sacCode: profile?.sac_code || '',
       phone: profile?.phone || '',
       currency: profile?.currency || 'INR',
       taxId: profile?.tax_id || '',

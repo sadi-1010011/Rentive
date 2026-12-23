@@ -15,6 +15,7 @@ import {
   Eye,
   EyeOff,
   Clock,
+  Play,
   RefreshCw,
 } from 'lucide-react';
 import { Button, Input, ThemeSwitcher } from '@/components/ui';
@@ -23,6 +24,7 @@ import {
   AUTH_RESEND_COOLDOWN_SECONDS,
   ROUTES,
 } from '@/constants';
+import { useTryDemo } from '@/hooks/useTryDemo';
 import { formatCountdown, savePendingVerification } from '@/lib/authCallback';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { supabase } from '@/lib/supabase';
@@ -45,6 +47,7 @@ type AuthFormValues = z.infer<typeof authFormSchema>;
 
 export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
   const navigate = useNavigate();
+  const { startDemo, startingDemo } = useTryDemo();
   const [searchParams] = useSearchParams();
   const resolvedMode = ((): AuthMode => {
     const q = searchParams.get('mode');
@@ -393,6 +396,18 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
                 <span className="hidden sm:inline">Google</span>
               </Button>
             </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              loading={startingDemo}
+              disabled={loading}
+              onClick={startDemo}
+              icon={<Play className="text-brand-accent h-4 w-4" />}
+              className="border-edge mt-3 w-full border font-semibold"
+            >
+              Try Live Demo (Read-Only)
+            </Button>
 
             <p className="text-ink-muted mt-8 text-center text-sm">
               {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}

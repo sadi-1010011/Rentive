@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { DELIVERY_FEE } from '@/constants';
+import { computeGstSplit } from '@/lib/domain';
 import type { Asset, Customer, DeliveryType, DiscountType } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
 import type { WizardStepNumber } from './WizardStepper';
@@ -28,6 +29,9 @@ interface ReviewStepProps {
   taxName?: string;
   taxRate?: number;
   taxAmount?: number;
+  shopState?: string;
+  shopGstin?: string;
+  placeOfSupply?: string;
   netTotal: number;
   advanceNum: number;
   depositNum: number;
@@ -63,6 +67,9 @@ export function ReviewStep({
   taxName = 'GST',
   taxRate = 0,
   taxAmount = 0,
+  shopState,
+  shopGstin,
+  placeOfSupply,
   netTotal,
   advanceNum,
   depositNum,
@@ -76,6 +83,15 @@ export function ReviewStep({
   onEditStep,
   onConfirmBooking,
 }: ReviewStepProps) {
+  const gstSplit = computeGstSplit({
+    taxAmount,
+    taxRate,
+    taxName,
+    shopState,
+    shopGstin,
+    placeOfSupply,
+  });
+
   const groupedEquipment = Object.values(
     selectedAssets.reduce(
       (acc, asset) => {
@@ -279,15 +295,28 @@ export function ReviewStep({
           )}
 
           {taxAmount > 0 && (
-            <div className="text-ink-subtle flex items-center justify-between text-sm tabular-nums">
-              <span>
-                {taxName} ({taxRate}%)
-              </span>
-              <span>
-                {currencySymbol}
-                {formatMoney(taxAmount)}
-              </span>
-            </div>
+            <>
+              {gstSplit.placeOfSupply && (
+                <div className="text-ink-muted flex items-center justify-between text-xs">
+                  <span>Place of Supply</span>
+                  <span className="text-ink font-medium">
+                    {gstSplit.placeOfSupply.name} ({gstSplit.placeOfSupply.code})
+                  </span>
+                </div>
+              )}
+              {gstSplit.lines.map((line) => (
+                <div
+                  key={line.label}
+                  className="text-ink-subtle flex items-center justify-between text-sm tabular-nums"
+                >
+                  <span>{line.label}</span>
+                  <span>
+                    {currencySymbol}
+                    {formatMoney(line.amount)}
+                  </span>
+                </div>
+              ))}
+            </>
           )}
 
           <div className="text-ink border-edge-strong flex items-center justify-between border-t pt-2.5 text-sm font-bold tabular-nums">

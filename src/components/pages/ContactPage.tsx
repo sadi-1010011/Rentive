@@ -16,7 +16,7 @@ import { getErrorMessage } from '@/types/api';
 const TOPIC_OPTIONS = [
   { value: 'Product Demo', label: 'Request a Product Demo' },
   { value: 'Sales & Pricing', label: 'Sales & Custom Pricing' },
-  { value: 'Android & iOS Apps', label: 'Android & iOS App Links' },
+  { value: 'Mobile App Early Access', label: 'Mobile App Early Access' },
   { value: 'Support', label: 'Technical Support' },
   { value: 'Partnership', label: 'Partnerships & General Inquiry' },
 ] as const;

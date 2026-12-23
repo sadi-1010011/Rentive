@@ -157,6 +157,7 @@ export function mapApiBooking(b: ApiBooking): Booking {
     taxAmount: b.tax_amount || 0,
     taxRate: b.tax_rate || 0,
     taxName: b.tax_name || null,
+    placeOfSupply: b.place_of_supply || null,
     advancePaid: b.advance_paid || 0,
     securityDeposit: b.security_deposit || 0,
     paymentMethod: b.payment_method || null,
@@ -167,6 +168,7 @@ export function mapApiBooking(b: ApiBooking): Booking {
     rentedAssets: bookedItems.map((ba: ApiBookingAsset) => ({
       id: ba.assets?.id || ba.asset_id,
       name: ba.assets?.name || 'Asset',
+      sku: ba.assets?.sku || undefined,
       rate: ba.assets?.daily_rate || 0,
       status: ba.assets?.status,
     })),

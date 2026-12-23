@@ -15,6 +15,7 @@ import maintenanceRoutes from './routes/maintenance.routes';
 import notificationRoutes from './routes/notifications.routes';
 import billingRoutes from './routes/billing.routes';
 import publicRoutes from './routes/public.routes';
+import demoRoutes from './routes/demo.routes';
 import remindersRoutes from './routes/reminders.routes';
 
 dotenv.config();
@@ -92,6 +93,7 @@ app.get('/api/health', (_req, res) => {
 
 // Mount routes
 app.use('/api/public', publicRoutes);
+app.use('/api/demo', demoRoutes);
 app.use('/api/reminders', remindersRoutes);
 app.use('/api/billing', billingRoutes);
 app.use('/api/auth', authRoutes);

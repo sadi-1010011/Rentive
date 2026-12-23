@@ -20,7 +20,8 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
   const supabase = getAdminClient();
   const { data: profiles, error: profErr } = await supabase
     .from('profiles')
-    .select('id, business_name, full_name, preferences, currency');
+    .select('id, business_name, full_name, preferences, currency, is_demo')
+    .eq('is_demo', false);
 
   if (profErr) throw profErr;
 
@@ -32,6 +33,7 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
   let emailsSent = 0;
 
   for (const profile of profiles || []) {
+    if (profile.is_demo) continue;
     const prefs = (profile.preferences || {}) as {
       emailAlerts?: boolean;
       lowInventory?: boolean;

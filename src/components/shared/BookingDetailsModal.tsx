@@ -19,7 +19,7 @@ import { Button, Modal, StatusBadge } from '@/components/ui';
 import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
-import { getBookingAssetIssue } from '@/lib/domain';
+import { computeGstSplit, getBookingAssetIssue } from '@/lib/domain';
 import { formatCurrency, getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
@@ -348,14 +348,21 @@ export function BookingDetailsModal({
                   : 'Asset Reserved'}
               </p>
               {booking.rentedAssets && booking.rentedAssets.length > 0 ? (
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   {booking.rentedAssets.map((asset, idx) => (
                     <div
                       key={asset.id || `${asset.name}-${idx}`}
-                      className="flex items-center justify-between text-sm"
+                      className="flex items-center justify-between gap-2 text-sm"
                     >
-                      <span className="text-ink font-semibold">{asset.name}</span>
-                      <span className="text-ink-subtle text-xs">
+                      <div className="min-w-0">
+                        <span className="text-ink block truncate font-semibold">{asset.name}</span>
+                        {asset.sku && (
+                          <span className="text-ink-muted block font-mono text-[11px]">
+                            {asset.sku}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-ink-subtle shrink-0 text-xs tabular-nums">
                         {formatCurrency(asset.rate, currencySymbol)}/day
                       </span>
                     </div>
@@ -509,17 +516,40 @@ export function BookingDetailsModal({
                   </span>
                 </div>
               )}
-              {(booking.taxAmount || 0) > 0 && (
-                <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between">
-                  <span>
-                    {booking.taxName || userBilling?.taxName || 'GST'}
-                    {booking.taxRate ? ` (${booking.taxRate}%)` : ''}
-                  </span>
-                  <span className="tabular-nums">
-                    {formatCurrency(booking.taxAmount || 0, currencySymbol)}
-                  </span>
-                </div>
-              )}
+              {(booking.taxAmount || 0) > 0 &&
+                (() => {
+                  const gstSplit = computeGstSplit({
+                    taxAmount: booking.taxAmount || 0,
+                    taxRate: booking.taxRate,
+                    taxName: booking.taxName || userBilling?.taxName || 'GST',
+                    shopState: userBilling?.businessState,
+                    shopGstin: userBilling?.taxId,
+                    placeOfSupply: booking.placeOfSupply,
+                  });
+                  return (
+                    <>
+                      {gstSplit.placeOfSupply && (
+                        <div className="text-ink-muted flex items-center justify-between text-xs">
+                          <span>Place of Supply</span>
+                          <span className="text-ink font-medium">
+                            {gstSplit.placeOfSupply.name} ({gstSplit.placeOfSupply.code})
+                          </span>
+                        </div>
+                      )}
+                      {gstSplit.lines.map((line) => (
+                        <div
+                          key={line.label}
+                          className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between"
+                        >
+                          <span>{line.label}</span>
+                          <span className="tabular-nums">
+                            {formatCurrency(line.amount, currencySymbol)}
+                          </span>
+                        </div>
+                      ))}
+                    </>
+                  );
+                })()}
 
               {ledgerSummary && (
                 <>

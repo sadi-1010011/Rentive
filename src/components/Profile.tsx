@@ -25,6 +25,7 @@ import { SubscriptionCard } from '@/components/profile/SubscriptionCard';
 import { profileApi } from '@/api';
 import { CURRENCY_OPTIONS, DEFAULT_USER_NOTIFICATION_PREFS, TIMEZONE_OPTIONS } from '@/constants';
 import { toast } from '@/hooks/useToast';
+import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
 import { supabase } from '@/lib/supabase';
 import { useAppStore } from '@/store/useAppStore';
 import { profileSchema } from '@/types';
@@ -92,6 +93,10 @@ export default function Profile({ onLogout }: ProfileProps) {
 
   const onSubmit = async (values: ProfileFormValues) => {
     if (!user?.id) return;
+    if (user.isDemo) {
+      toast.info(DEMO_READ_ONLY_MESSAGE);
+      return;
+    }
     setIsSaving(true);
     setErrorMessage('');
 

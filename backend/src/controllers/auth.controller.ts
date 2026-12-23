@@ -1,11 +1,24 @@
 import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
+import { sanitizeDemoProfileResponse } from '../services/demo.service';
 import { getAdminClient } from '../services/supabase';
 import type { Database } from '../types/database.types';
+import { validateCanonicalIndianState, validateSacCode } from '../utils/gst';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import { optionalNonNegativeNumber, optionalString, validateEmail } from '../utils/validation';
 
 export const getMe = asyncHandler(async (req: AuthRequest, res: Response) => {
+  if (req.isDemo) {
+    res.json({
+      message: 'Authentication successful',
+      user: {
+        id: req.user?.id,
+        isDemo: true,
+      },
+    });
+    return;
+  }
+
   res.json({
     message: 'Authentication successful',
     user: req.user,
@@ -23,6 +36,12 @@ export const getProfile = asyncHandler(async (req: AuthRequest, res: Response) =
     .maybeSingle();
 
   if (error) throw error;
+
+  if (req.isDemo) {
+    res.json(sanitizeDemoProfileResponse(data));
+    return;
+  }
+
   res.json(data);
 });
 
@@ -42,6 +61,9 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
     taxRate,
     taxId,
     businessAddress,
+    businessState,
+    businessEmail,
+    sacCode,
     invoicePrefix,
     invoiceTerms,
     logoUrl,
@@ -53,29 +75,35 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
 
   const adminSupabase = getAdminClient();
 
-  const authUpdates: { email?: string; user_metadata: { full_name?: string } } = {
-    user_metadata: { full_name: optionalString(name) },
-  };
+  const authUpdates: { email?: string; user_metadata?: { full_name?: string } } = {};
+  if (name !== undefined) {
+    authUpdates.user_metadata = { full_name: optionalString(name) };
+  }
   if (email !== undefined && email !== req.user?.email) {
     authUpdates.email = validateEmail(email);
   }
-
-  const { error: authError } = await adminSupabase.auth.admin.updateUserById(userId, authUpdates);
-  if (authError) {
-    throw new HttpError(400, authError.message);
+  if (Object.keys(authUpdates).length > 0) {
+    const { error: authError } = await adminSupabase.auth.admin.updateUserById(userId, authUpdates);
+    if (authError) {
+      throw new HttpError(400, authError.message);
+    }
   }
 
-  const trimmedAvatar = optionalString(avatarUrl);
+  // Only assign fields explicitly supplied so partial updates never null out omitted columns.
   const profileUpdates: Database['public']['Tables']['profiles']['Update'] = {
-    full_name: optionalString(name) ?? null,
-    phone: optionalString(phone) ?? null,
-    business_name: optionalString(company) ?? '',
-    currency: optionalString(currency) ?? null,
-    timezone: optionalString(timezone) ?? null,
-    preferences: notifications ?? null,
-    avatar_url: trimmedAvatar ? trimmedAvatar : null,
     updated_at: new Date().toISOString(),
   };
+
+  if (name !== undefined) profileUpdates.full_name = optionalString(name) ?? null;
+  if (phone !== undefined) profileUpdates.phone = optionalString(phone) ?? null;
+  if (company !== undefined) profileUpdates.business_name = optionalString(company) ?? '';
+  if (currency !== undefined) profileUpdates.currency = optionalString(currency) ?? null;
+  if (timezone !== undefined) profileUpdates.timezone = optionalString(timezone) ?? null;
+  if (notifications !== undefined) profileUpdates.preferences = notifications ?? null;
+  if (avatarUrl !== undefined) {
+    const trimmedAvatar = optionalString(avatarUrl);
+    profileUpdates.avatar_url = trimmedAvatar ? trimmedAvatar : null;
+  }
 
   if (taxEnabled !== undefined) profileUpdates.tax_enabled = Boolean(taxEnabled);
   if (taxName !== undefined) profileUpdates.tax_name = optionalString(taxName) || 'GST';
@@ -87,6 +115,18 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
   if (taxId !== undefined) profileUpdates.tax_id = optionalString(taxId) ?? null;
   if (businessAddress !== undefined) {
     profileUpdates.business_address = optionalString(businessAddress) ?? null;
+  }
+  if (businessState !== undefined) {
+    profileUpdates.business_state = validateCanonicalIndianState(businessState, 'businessState');
+  }
+  if (businessEmail !== undefined) {
+    const trimmedBizEmail = optionalString(businessEmail);
+    profileUpdates.business_email = trimmedBizEmail
+      ? validateEmail(trimmedBizEmail, 'businessEmail')
+      : null;
+  }
+  if (sacCode !== undefined) {
+    profileUpdates.sac_code = validateSacCode(sacCode);
   }
   if (invoicePrefix !== undefined) {
     profileUpdates.invoice_prefix = optionalString(invoicePrefix) || 'INV';

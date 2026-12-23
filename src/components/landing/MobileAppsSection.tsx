@@ -16,9 +16,13 @@ import { StoreBadges, type AppPlatform } from './StoreBadges';
 
 interface MobileAppsSectionProps {
   onOpenComingSoon: (platform: AppPlatform) => void;
+  isAuthenticated?: boolean;
 }
 
-export function MobileAppsSection({ onOpenComingSoon }: MobileAppsSectionProps) {
+export function MobileAppsSection({
+  onOpenComingSoon,
+  isAuthenticated = false,
+}: MobileAppsSectionProps) {
   return (
     <section id="apps" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -31,7 +35,7 @@ export function MobileAppsSection({ onOpenComingSoon }: MobileAppsSectionProps) 
             <div className="space-y-6 lg:col-span-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3.5 py-1.5 text-xs font-bold text-[#ead078]">
                 <Smartphone className="h-3.5 w-3.5" />
-                Android &amp; iOS Apps
+                Mobile Apps Coming Soon
               </div>
 
               <h2 className="font-display text-3xl leading-[1.1] font-bold tracking-tight text-white sm:text-[2rem] lg:text-[2.2rem]">
@@ -39,9 +43,9 @@ export function MobileAppsSection({ onOpenComingSoon }: MobileAppsSectionProps) 
               </h2>
 
               <p className="max-w-lg text-sm leading-relaxed text-[#c8c2b4] sm:text-base">
-                Scan QR codes on the floor, verify availability on calls, confirm handovers in one
-                tap, and share GST-ready PDF invoices via WhatsApp — synced in real time across
-                Android, iOS, and Web.
+                Use Rentive today on any desktop or mobile browser to scan QR codes, verify
+                availability, confirm handovers, and share GST-ready PDF invoices via WhatsApp.
+                Native Android and iOS apps are coming soon — join the list for launch access.
               </p>
 
               <div className="pt-1">
@@ -57,11 +61,11 @@ export function MobileAppsSection({ onOpenComingSoon }: MobileAppsSectionProps) 
               </p>
 
               <Link
-                to={ROUTES.SIGNUP}
+                to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.SIGNUP}
                 className="inline-flex items-center gap-2 text-sm font-bold text-[#d4af37] transition-colors hover:text-[#ead078]"
               >
                 <Globe className="h-4 w-4" />
-                Open the installable Web App now
+                {isAuthenticated ? 'Open Dashboard' : 'Open the installable Web App now'}
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

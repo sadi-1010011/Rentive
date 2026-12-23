@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { ReceiptText } from 'lucide-react';
 import { profileApi } from '@/api';
-import { Button, Card, CardContent, FileUploadButton, Input, Textarea } from '@/components/ui';
+import { Button, Card, CardContent, FileUploadButton, Input, SelectInput, Textarea } from '@/components/ui';
 import { DEFAULT_USER_NOTIFICATION_PREFS } from '@/constants';
 import { toast } from '@/hooks/useToast';
+import { INDIAN_STATES, resolveGstState } from '@/lib/domain';
 import { getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import { getErrorMessage } from '@/types/api';
@@ -16,6 +17,9 @@ export function BillingSettingsCard() {
   const [taxName, setTaxName] = useState(user?.billing?.taxName || 'GST');
   const [taxRate, setTaxRate] = useState(String(user?.billing?.taxRate ?? 0));
   const [taxId, setTaxId] = useState(user?.billing?.taxId || '');
+  const [businessState, setBusinessState] = useState(user?.billing?.businessState || '');
+  const [businessEmail, setBusinessEmail] = useState(user?.billing?.businessEmail || '');
+  const [sacCode, setSacCode] = useState(user?.billing?.sacCode || '');
   const [businessAddress, setBusinessAddress] = useState(user?.billing?.businessAddress || '');
   const [invoicePrefix, setInvoicePrefix] = useState(user?.billing?.invoicePrefix || 'INV');
   const [invoiceTerms, setInvoiceTerms] = useState(user?.billing?.invoiceTerms || '');
@@ -34,6 +38,9 @@ export function BillingSettingsCard() {
     setTaxName(user.billing.taxName || 'GST');
     setTaxRate(String(user.billing.taxRate ?? 0));
     setTaxId(user.billing.taxId || '');
+    setBusinessState(user.billing.businessState || '');
+    setBusinessEmail(user.billing.businessEmail || '');
+    setSacCode(user.billing.sacCode || '');
     setBusinessAddress(user.billing.businessAddress || '');
     setInvoicePrefix(user.billing.invoicePrefix || 'INV');
     setInvoiceTerms(user.billing.invoiceTerms || '');
@@ -48,6 +55,12 @@ export function BillingSettingsCard() {
     e.preventDefault();
     if (!user) return;
 
+    const trimmedSac = sacCode.trim();
+    if (trimmedSac && !/^\d{1,10}$/.test(trimmedSac)) {
+      toast.error('SAC code must contain digits only (up to 10 digits).');
+      return;
+    }
+
     const parsedTaxRate = Math.max(0, Math.min(100, Number(taxRate) || 0));
     const parsedDeliveryFee = Math.max(0, Number(deliveryFee) || 0);
     const parsedDeposit = Math.max(0, Number(securityDeposit) || 0);
@@ -61,6 +74,9 @@ export function BillingSettingsCard() {
         taxName: taxName.trim() || 'GST',
         taxRate: parsedTaxRate,
         taxId: taxId.trim(),
+        businessState: businessState.trim(),
+        businessEmail: businessEmail.trim(),
+        sacCode: trimmedSac,
         businessAddress: businessAddress.trim(),
         invoicePrefix: invoicePrefix.trim().toUpperCase() || 'INV',
         invoiceTerms: invoiceTerms.trim(),
@@ -166,6 +182,54 @@ export function BillingSettingsCard() {
               onChange={(e) => setTaxId(e.target.value)}
             />
           </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <SelectInput
+              label="Shop State (for GST split)"
+              value={businessState}
+              onChange={(e) => setBusinessState(e.target.value)}
+              options={[
+                { value: '', label: 'Not set' },
+                ...INDIAN_STATES.map((s) => ({
+                  value: s.name,
+                  label: `${s.name} (${s.code})`,
+                })),
+              ]}
+            />
+            <div>
+              <Input
+                label="SAC Code (Optional)"
+                placeholder="Enter code from your CA"
+                value={sacCode}
+                onChange={(e) => setSacCode(e.target.value.replace(/\s+/g, ''))}
+              />
+              <p className="text-ink-muted mt-1 text-[11px]">
+                Digits only. Shown on GST invoices only when set.
+              </p>
+            </div>
+            <div>
+              <Input
+                label="Invoice Contact Email (Optional)"
+                type="email"
+                placeholder="billing@yourshop.com"
+                value={businessEmail}
+                onChange={(e) => setBusinessEmail(e.target.value)}
+              />
+              <p className="text-ink-muted mt-1 text-[11px]">
+                Shown on customer invoices. Leave blank to omit email.
+              </p>
+            </div>
+          </div>
+
+          {taxEnabled && !resolveGstState(businessState, taxId) && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+            >
+              Set <strong>Shop State</strong> to split GST into CGST + SGST (intra-state) or IGST
+              (inter-state) on invoices. Until set, invoices show a single GST line.
+            </div>
+          )}
 
           <div className="border-edge grid grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2 md:grid-cols-4">
             <Input
