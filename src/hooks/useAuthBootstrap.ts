@@ -118,6 +118,9 @@ export function useAuthBootstrap() {
     const unsubscribeDemo = subscribeDemoSession((nextDemo) => {
       if (hasRealSessionRef.current) return;
       if (nextDemo) {
+        if (mounted) {
+          setIsAuthenticated(null);
+        }
         void hydrateDemo(nextDemo);
       } else {
         clearDemoExpiryTimer();

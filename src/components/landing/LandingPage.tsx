@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { ArrowRight, Compass } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { ArrowRight, Compass, Loader2, Play } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { publicApi } from '@/api';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { ROUTES } from '@/constants';
 import { FAQ_ITEMS } from '@/constants/marketing';
+import { toast } from '@/hooks/useToast';
 import { trackEvent } from '@/lib/analytics';
+import { DEMO_UNAVAILABLE_MESSAGE, saveDemoSession } from '@/lib/demoSession';
 import { EASE_OUT_EXPO } from '@/lib/motion';
+import { getErrorMessage } from '@/types/api';
 import { ComparisonSection } from './ComparisonSection';
 import { FaqSection } from './FaqSection';
 import { FeatureShowcase } from './FeatureShowcase';
@@ -44,9 +48,24 @@ const FAQ_SCHEMA = {
 export default function LandingPage({ isAuthenticated = false }: LandingPageProps) {
   const [comingSoonPlatform, setComingSoonPlatform] = useState<AppPlatform | null>(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
+  const [startingDemo, setStartingDemo] = useState(false);
   const { hash } = useLocation();
-  // Demo CTA stays hidden until the read-only demo workspace (S1-04) is seeded and enabled live.
-  const showDemoCta = false;
+  const navigate = useNavigate();
+
+  const handleTryDemo = async () => {
+    if (startingDemo || isAuthenticated) return;
+    trackEvent('lp_cta_try_demo_click', { location: 'landing' });
+    setStartingDemo(true);
+    try {
+      const session = await publicApi.createDemoSession();
+      saveDemoSession({ token: session.token, expiresAt: session.expiresAt });
+      navigate(ROUTES.DASHBOARD);
+    } catch (err) {
+      toast.error(getErrorMessage(err, DEMO_UNAVAILABLE_MESSAGE));
+    } finally {
+      setStartingDemo(false);
+    }
+  };
 
   useEffect(() => {
     if (hash) {
@@ -83,7 +102,11 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
         <LandingNavbar isAuthenticated={isAuthenticated} />
 
         <main>
-          <HeroSection isAuthenticated={isAuthenticated} />
+          <HeroSection
+            isAuthenticated={isAuthenticated}
+            onTryDemo={handleTryDemo}
+            startingDemo={startingDemo}
+          />
           <PlatformHighlightsStrip />
           <ComparisonSection />
           <FeatureShowcase />
@@ -97,7 +120,11 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
           <TrustSecuritySection />
           <PricingSection />
           <FaqSection />
-          <FinalCtaSection isAuthenticated={isAuthenticated} />
+          <FinalCtaSection
+            isAuthenticated={isAuthenticated}
+            onTryDemo={handleTryDemo}
+            startingDemo={startingDemo}
+          />
         </main>
 
         <LandingFooter onOpenComingSoon={setComingSoonPlatform} />
@@ -125,7 +152,7 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
                 {isAuthenticated ? 'Open Dashboard' : 'Start Free Trial'}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-              {isAuthenticated || !showDemoCta ? (
+              {isAuthenticated ? (
                 <a
                   href="#features"
                   className="border-edge-strong bg-surface-field text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
@@ -134,12 +161,19 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
                   Features
                 </a>
               ) : (
-                <Link
-                  to={ROUTES.CONTACT}
-                  className="border-edge-strong bg-surface-field text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+                <button
+                  type="button"
+                  disabled={startingDemo}
+                  onClick={handleTryDemo}
+                  className="border-edge-strong bg-surface-field text-ink inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Contact
-                </Link>
+                  {startingDemo ? (
+                    <Loader2 className="text-brand-accent h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Play className="text-brand-accent h-3.5 w-3.5" />
+                  )}
+                  {startingDemo ? 'Opening...' : 'Try Demo'}
+                </button>
               )}
             </motion.div>
           )}

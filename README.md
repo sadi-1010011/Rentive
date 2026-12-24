@@ -32,25 +32,27 @@ The app is built as a **monorepo** with a React frontend and a Node.js/Express b
 |---|---|
 | **Dashboard** | Real-time overview with revenue cards (Today/Week/Month/Year), today's agenda (pickups, returns), quick actions, and live QR camera scanner |
 | **Inventory Management** | Full CRUD for rental assets with Supabase Storage uploads, CSV bulk import, printable QR labels, daily rates, replacement values, and status tracking |
-| **Booking System** | End-to-end 4-step booking lifecycle with server-side authoritative pricing, atomic transactions, conflict checks, **Extend Booking**, **Payments & Deposit Ledger**, and shareable live invoice links (`/i/:token`) |
-| **Customer CRM & KYC** | Dedicated `/customers` directory & detail views with contact actions, tier classification, rental history, and private signed KYC document uploads |
+| **Booking System** | End-to-end 4-step booking lifecycle with server-side authoritative pricing, atomic transactions, conflict checks, same-day early handover confirmation, **Extend Booking**, **Return Flow**, **Payments & Deposit Ledger** (with reversals & approved cancelled-booking policy), and shareable live invoice links (`/i/:token`) |
+| **Customer CRM & KYC** | Dedicated `/customers` directory & detail views with contact actions, tier classification, rental history, and private `customer-documents` KYC storage (5-minute signed URLs, tenant path checks, audit-logged view/delete) |
 | **Maintenance Queue** | Dedicated `/maintenance` fleet service queue with KPI summary, overdue tracking, repair spend, and one-tap completion |
 | **Analytics** | YTD revenue, month-over-month growth, revenue by payment method, top-earning assets, and category utilization insights |
 | **Calendar View** | Visual calendar with booking events (handovers & returns) rendered from real data |
 | **Categories** | Organize assets into categories with live asset counts |
-| **Notifications** | Persistent notification center backed by a database table with unread counts & daily reminder job endpoint |
+| **Notifications** | Persistent notification center backed by a database table with unread counts & daily reminder job endpoint (manual `wa.me` links for WhatsApp updates; automated WhatsApp API is not live) |
 | **Public Site & SEO** | Product landing page (`/`), About (`/about`), Contact (`/contact`), Privacy (`/privacy`), Terms (`/terms`), custom 404, and tokenized public invoices (`/i/:token`) |
 
 ### Platform Features
 | Feature | Description |
 |---|---|
-| **Authentication** | Email/password & OAuth signup/login via Supabase Auth (client SDK) with JWT-verified Express API protection and in-app password change / account deletion |
+| **Authentication** | Email/password & OAuth signup/login via Supabase Auth (client SDK) with JWT-verified Express API protection, password change, and account deletion (including `customer-documents` cleanup) |
 | **Onboarding Wizard** | Guided first-time setup to configure business name, type, and preferences |
-| **Billing, Tax & Subscriptions** | Configurable GST/tax rates, GSTIN, business logo, invoice prefix/terms, and Razorpay subscription billing (graceful fallback when keys are unset) |
+| **Billing, Tax & Subscriptions** | GST-ready invoices (integer-paise CGST/SGST/IGST split, snapshotted `place_of_supply`, optional SAC code, server-side GSTIN validation, shop-only footer) and Razorpay subscription billing with raw-body HMAC webhook verification, idempotency, receipt persistence, and backend-confirmed activation polling |
+| **Data Export & Audit Logs** | Tenant-scoped workspace export (`GET /api/auth/export?format=json\|csv`) with formula-injection neutralization and service-role-only `audit_logs` (`workspace_export`, `document_view`, `document_delete`, `account_delete`) |
+| **Read-Only Demo** | Server-signed HMAC-SHA256 `rnt_demo.*` tokens (1-hour TTL), banned GoTrue demo user, default-deny `403` write guard, and **Try Live Demo** CTA on the landing page |
 | **Hybrid Pagination & Prefetch** | Composite-indexed server pagination (`LoadMoreFooter` on mobile, `PaginationBar` on desktop) plus idle/intent route prefetching |
 | **PWA Support** | Installable Progressive Web App with offline status banner and custom install prompt |
 | **Mobile-First UI** | Responsive design with floating mobile dock, desktop sidebar, light/dark themes, and touch-optimized interactions |
-| **PDF & Live Invoices** | Downloadable PDF invoices (`html2pdf.js`) plus print-ready tokenized web invoices (`/i/:token`) |
+| **PDF & Live Invoices** | One-page A4 PDF invoices (`html2pdf.js`) plus print-ready tokenized web invoices (`/i/:token`) |
 
 ---
 
@@ -80,7 +82,8 @@ The app is built as a **monorepo** with a React frontend and a Node.js/Express b
 | **Node.js + Express 5** | RESTful API server |
 | **TypeScript 7** | Type-safe backend |
 | **Supabase Admin Client** | Database operations with service role key (bypasses RLS) |
-| **JWT Middleware** | Validates Supabase access tokens on protected routes |
+| `helmet` + `express-rate-limit` | Security headers and API / public-route rate limiting |
+| `JWT / Demo Middleware` | Validates Supabase JWTs or HMAC-SHA256 `rnt_demo.*` read-only tokens |
 | **CORS** | Cross-origin request handling |
 | **Dotenv** | Environment variable management |
 | **Nodemon + tsx** | Hot-reload development server |
@@ -97,21 +100,23 @@ The app is built as a **monorepo** with a React frontend and a Node.js/Express b
 
 | Table | Description |
 |---|---|
-| `profiles` | Tenant profiles, business logo, GST/tax/invoice settings, currency, timezone, preferences |
+| `profiles` | Tenant profiles, business logo, GST/tax/invoice settings (`business_state`, `sac_code`, `business_email`), demo flags (`is_demo`, `demo_last_reset_at`), currency, timezone, preferences |
 | `categories` | Asset categories (name, image) |
 | `assets` | Rental items (name, SKU, daily rate, health score, status, image) |
 | `customers` | Customer records (name, email, phone, tier, DOB, address, notes, KYC status) |
-| `customer_documents` | Private ID proofs and KYC documents per customer (signed URL access) |
-| `bookings` | Booking records (dates, status, server-computed amounts, tax snapshot, share token) |
+| `customer_documents` | Private ID proofs and KYC documents per customer (5-minute signed URL access) |
+| `bookings` | Booking records (dates, status, server-computed amounts, tax snapshot, `place_of_supply`, share token) |
 | `booking_assets` | Junction table linking bookings to assets |
-| `payments` | Immutable payment & deposit ledger (`advance`, `balance`, `deposit_hold`, `deposit_refund`, `damage_fee`, `late_fee`) |
+| `payments` | Immutable payment & deposit ledger (`rent_charge`, `extension_charge`, `late_fee`, `damage_fee`, `manual_charge`, `rent_credit`, `advance`, `balance`, `rent_payment`, `advance_refund`, `deposit_hold`, `deposit_applied`, `deposit_refund`) |
 | `maintenance_logs` | Fleet maintenance tickets & repair history per asset |
 | `notifications` | User notifications (title, message, type, read status) |
-| `subscriptions` | Tenant plan, 14-day trial tracking, and Razorpay billing metadata |
+| `subscriptions` | Tenant plan, 14-day trial tracking, period start/end, receipt reference, payment amount/currency, and Razorpay metadata |
+| `billing_webhook_events` | Service-role-only Razorpay webhook deduplication/idempotency log (RLS enabled, zero client policies) |
+| `audit_logs` | Service-role-only audit trail for `workspace_export`, `document_view`, `document_delete`, `account_delete` (RLS enabled, zero client policies) |
 | `waitlist_leads` | Mobile app launch waitlist emails from landing page modals |
 | `contact_inquiries` | Contact page form submissions persisted from public site |
 
-All tables enforce **Row Level Security (RLS)** — tenant isolation is enforced via `tenant_id` / `auth.uid()`.
+All tables in `public` enforce **Row Level Security (RLS)** — tenant isolation is enforced via `tenant_id` / `auth.uid()`, and internal tables (`billing_webhook_events`, `audit_logs`) have zero `anon`/`authenticated` policies.
 
 ---
 
@@ -122,22 +127,26 @@ All tables enforce **Row Level Security (RLS)** — tenant isolation is enforced
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `GET` | `/api/health` | Public | Health check |
+| `POST` | `/api/public/demo/session` | Public (rate-limited) | Mint 1-hour read-only `rnt_demo.*` session token (lazy 6h reset) |
 | `POST` | `/api/public/waitlist` | Public (rate-limited) | Save mobile app waitlist signup |
 | `POST` | `/api/public/contact` | Public (rate-limited) | Persist contact inquiry & send Resend email alert |
-| `GET` | `/api/public/invoices/:token` | Public (rate-limited) | Read-only tokenized public invoice payload |
-| `POST` | `/api/billing/webhook` | Razorpay HMAC | Subscription payment webhook (`payment.captured`) |
+| `GET` | `/api/public/invoices/:token` | Public (rate-limited) | Read-only tokenized public invoice payload (business fields only) |
+| `POST` | `/api/billing/webhook` | Razorpay HMAC (raw body) | Idempotent subscription webhook (`payment.captured`, `payment.failed`, `order.paid`, `refund.processed`) |
+| `POST` | `/api/demo/reset` | `x-cron-secret` | Idempotent manual reset of the demo workspace |
 | `POST` | `/api/reminders/run` | `x-cron-secret` | Daily pickup/overdue reminder job |
-| `GET` / `PUT` / `DELETE` | `/api/auth/me`, `/api/auth/profile`, `/api/auth/account` | Bearer JWT | Current user, profile/billing update, account deletion |
-| `GET` / `POST` | `/api/billing/subscription`, `/checkout`, `/verify` | Bearer JWT | Subscription status & Razorpay checkout verification |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/assets`, `/api/assets/:id` | Bearer JWT | Asset CRUD (supports opt-in `?page=&limit=`) |
+| `GET` / `PUT` / `DELETE` | `/api/auth/me`, `/api/auth/profile`, `/api/auth/account` | Bearer JWT | Current user, profile/GST update, account deletion (+ storage cleanup) |
+| `GET` | `/api/auth/export?format=json\|csv` | Bearer JWT (non-demo) | Audit-logged tenant workspace export (`assets`, `customers`, `bookings`, `payments`, `invoices` metadata) |
+| `GET` / `POST` | `/api/billing/subscription`, `/checkout`, `/verify` | Bearer JWT | Subscription status & Razorpay checkout/confirmation |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/assets`, `/api/assets/:id`, `/api/assets/:id/deletion-check` | Bearer JWT | Asset CRUD & deletion-safety check (supports opt-in `?page=&limit=`) |
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/categories`, `/api/categories/:id` | Bearer JWT | Category CRUD with asset counts |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/bookings`, `/api/bookings/:id` | Bearer JWT | Booking CRUD with authoritative pricing & atomic RPCs |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/bookings`, `/api/bookings/:id` | Bearer JWT | Booking CRUD with authoritative pricing, `place_of_supply` snapshot & atomic RPCs |
 | `POST` | `/api/bookings/:id/share-token` | Bearer JWT | Generate/fetch public invoice share token |
 | `POST` | `/api/bookings/:id/extend` | Bearer JWT | Extend return date with conflict check & price recalc |
-| `GET` / `POST` / `DELETE` | `/api/bookings/:id/payments` | Bearer JWT | Payments & deposit ledger CRUD |
+| `POST` | `/api/bookings/:id/return` | Bearer JWT | Process booking return, timestamps & settlement |
+| `GET` / `POST` / `DELETE` | `/api/bookings/:id/payments`, `/:paymentId/reverse` | Bearer JWT | Payments & deposit ledger CRUD + entry reversal |
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/customers`, `/api/customers/:id` | Bearer JWT | Customer CRUD (supports opt-in `?page=&limit=`) |
-| `GET` / `POST` / `PATCH` / `DELETE` | `/api/customers/:id/documents` | Bearer JWT | Private KYC documents with signed URLs |
-| `GET` | `/api/analytics` | Bearer JWT | Analytics report (`?timeframe=7d\|30d\|ytd`) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/customers/:id/documents` | Bearer JWT | Private KYC documents (5-min signed URLs, path guard, audit-logged) |
+| `GET` | `/api/analytics`, `/api/analytics/dashboard` | Bearer JWT | Analytics report (`?timeframe=7d\|30d\|ytd`) & dashboard metrics |
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/maintenance`, `/api/maintenance/summary` | Bearer JWT | Tenant-wide or per-asset maintenance queue & KPI summary |
 | `GET` / `PUT` | `/api/notifications`, `/unread-count`, `/:id/read` | Bearer JWT | Notifications feed, unread badge count & mark read |
 
@@ -149,21 +158,18 @@ All tables enforce **Row Level Security (RLS)** — tenant isolation is enforced
 Rentive-Rental-Management/
 ├── backend/                        # Express.js Backend (API Server)
 │   ├── src/
-│   │   ├── controllers/            # Route handlers
-│   │   │   ├── analytics.controller.ts
-│   │   │   ├── asset.controller.ts
-│   │   │   ├── booking.controller.ts
-│   │   │   ├── category.controller.ts
-│   │   │   ├── customer.controller.ts
-│   │   │   ├── maintenance.controller.ts
-│   │   │   └── notifications.controller.ts
+│   │   ├── controllers/            # Route handlers (auth, billing, bookings, demo, public, etc.)
 │   │   ├── middlewares/
-│   │   │   └── auth.middleware.ts   # JWT validation middleware
+│   │   │   ├── auth.middleware.ts          # Supabase JWT & demo token auth
+│   │   │   ├── demoReadOnly.middleware.ts  # Default-deny 403 for demo writes
+│   │   │   └── error.middleware.ts
 │   │   ├── routes/                  # Express route definitions
-│   │   ├── services/
-│   │   │   └── supabase.ts         # Supabase client factory
+│   │   ├── scripts/
+│   │   │   └── setupDemo.ts         # One-time demo tenant seed script
+│   │   ├── services/                # supabase, razorpay, demo, audit, export, booking, email, lateFee, analytics, assetStatus
+│   │   ├── utils/                   # gst, format, httpError, pagination, validation
 │   │   ├── types/                   # Database type definitions
-│   │   └── index.ts                 # Server entry point
+│   │   └── index.ts                 # Server entry point (Helmet, CORS, rate limit, rawBody)
 │   ├── package.json
 │   └── tsconfig.json
 │
@@ -198,6 +204,13 @@ Rentive-Rental-Management/
 │   ├── main.tsx                     # React entry point
 │   └── index.css                    # Global styles
 │
+├── docs/                            # Operational & technical guides
+│   ├── billing-razorpay.md          # Razorpay webhook, idempotency & live checklist
+│   ├── gst-invoicing.md             # GST split, place_of_supply, SAC & PDF rules
+│   ├── demo-workspace.md            # Read-only demo architecture, seed & reset
+│   ├── security-and-exports.md      # Auth, KYC storage, audit logs & JSON/CSV export
+│   └── backup-restore-runbook.md    # Database/storage backup & restore runbook
+├── supabase/migrations/             # Chronological SQL migrations (RLS, ledger, GST, demo, billing, audit logs)
 ├── public/                          # Static assets (PWA icons, favicon)
 ├── index.html                       # HTML entry point
 ├── vite.config.ts                   # Vite + PWA configuration
@@ -238,7 +251,7 @@ CORS_ORIGIN=http://localhost:3000,https://rentive-phi.vercel.app
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
-# Optional integrations:
+# Optional integrations (server-side only — never VITE_*):
 # RAZORPAY_KEY_ID=rzp_test_...
 # RAZORPAY_KEY_SECRET=...
 # RAZORPAY_WEBHOOK_SECRET=...
@@ -246,6 +259,9 @@ SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 # RESEND_FROM_EMAIL=Rentive <noreply@yourdomain.com>
 # ADMIN_ALERT_EMAIL=rentive.hub@gmail.com
 # CRON_SECRET=replace-with-random-secret
+# DEMO_ENABLED=false
+# DEMO_TOKEN_SECRET=replace-with-at-least-32-random-bytes
+# DEMO_USER_EMAIL=demo@rentive.internal
 ```
 
 ### 3. Install Dependencies
@@ -365,9 +381,12 @@ npm run test:coverage
 | `npm run preview` | Preview production build locally |
 | `npm run lint` | Lint source files with ESLint |
 | `npm run lint:fix` | Auto-fix lint issues |
+| `npm run lint:all` | Lint frontend & backend source files |
 | `npm run format` | Format code with Prettier |
+| `npm run format:check` | Check Prettier formatting |
 | `npm run test` | Run Vitest test suite |
 | `npm run typecheck` | Run TypeScript compiler checks |
+| `npm run typecheck:all` | Type-check both frontend and backend |
 
 ### Backend
 | Script | Description |
@@ -375,6 +394,18 @@ npm run test:coverage
 | `npm run dev` | Start dev server with hot-reload (nodemon + tsx) |
 | `npm run build` | Compile TypeScript to JavaScript |
 | `npm start` | Run compiled production server |
+| `npm test` | Run backend tests (`node:test` + `tsx`) |
+| `npm run demo:setup` | One-time idempotent seed for the read-only demo workspace |
+
+---
+
+## 📚 Additional Documentation
+
+- [Razorpay Subscription Billing](./docs/billing-razorpay.md) — webhook-first activation, raw-body HMAC verification, idempotency, and live-mode checklist
+- [GST Invoicing & PDF Layout](./docs/gst-invoicing.md) — integer-paise CGST/SGST/IGST split, `place_of_supply` snapshotting, SAC rules, and 1-page A4 PDFs
+- [Read-Only Demo Workspace](./docs/demo-workspace.md) — `rnt_demo.*` tokens, banned demo user, seeded dataset maths, and reset flow
+- [Security, ID Documents, Data Export & Audit Logs](./docs/security-and-exports.md) — private KYC storage, 5-min signed URLs, JSON/CSV export, account deletion, and owner launch checklist
+- [Backup & Restore Runbook](./docs/backup-restore-runbook.md) — Supabase backup gaps, restore steps, `pg_dump` fallback, and incident basics
 
 ---
 
