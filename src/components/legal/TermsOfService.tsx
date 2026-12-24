@@ -31,8 +31,8 @@ const SECTIONS = [
     id: 'subscriptions',
     title: '4. Free Trial, Subscriptions & Billing',
     body: [
-      'New workspaces may start with a 14-day free trial with no credit card required. Paid subscription tiers (Starter, Growth, Business, or custom Enterprise arrangements) are billed monthly or annually as presented on our pricing page.',
-      'Fees are non-refundable for partial billing periods except where required by applicable law. We will provide reasonable advance notice before changing standard plan pricing.',
+      'New workspaces may start with a 14-day free trial with no credit card required. Paid subscription tiers (Starter, Growth, Business, or custom arrangements) are billed monthly or annually as presented on our pricing page. Applicable taxes are confirmed before payment.',
+      'You may cancel anytime; cancellations take effect at the end of the current billing period. Subscription fees are non-refundable for partial billing periods except where required by applicable law. After a trial ends or subscription expires, workspace access pauses until a plan is selected; you may request export or deletion of your data via support.',
     ],
   },
   {

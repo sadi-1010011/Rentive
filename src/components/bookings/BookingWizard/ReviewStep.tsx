@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui';
 import { DELIVERY_FEE } from '@/constants';
 import { computeGstSplit } from '@/lib/domain';
+import { formatCurrency } from '@/lib/utils';
 import type { Asset, Customer, DeliveryType, DiscountType } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
 import type { WizardStepNumber } from './WizardStepper';
@@ -46,11 +47,7 @@ interface ReviewStepProps {
   onConfirmBooking: (isDraft: boolean) => void;
 }
 
-const formatMoney = (value: number) =>
-  value.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+// Uses shared formatCurrency from @/lib/utils (no duplicate formatter).
 
 export function ReviewStep({
   customer,
@@ -239,9 +236,8 @@ export function ReviewStep({
                       {group.quantity}x @ {currencySymbol}
                       {group.rate.toLocaleString('en-IN')}/day
                     </span>
-                    <strong className="text-ink">
-                      {currencySymbol}
-                      {formatMoney(group.rate * group.quantity * durationDays)}
+                    <strong className="text-ink tabular-nums">
+                      {formatCurrency(group.rate * group.quantity * durationDays, currencySymbol)}
                     </strong>
                   </div>
                 </div>
@@ -262,19 +258,13 @@ export function ReviewStep({
               Rent ({selectedAssets.length} item{selectedAssets.length !== 1 ? 's' : ''} &times;{' '}
               {durationDays}d)
             </span>
-            <span>
-              {currencySymbol}
-              {formatMoney(rentSubtotal)}
-            </span>
+            <span>{formatCurrency(rentSubtotal, currencySymbol)}</span>
           </div>
 
           {deliveryType === 'Delivery' && (
             <div className="text-ink-subtle flex items-center justify-between text-sm tabular-nums">
               <span>Delivery Courier Fee</span>
-              <span>
-                {currencySymbol}
-                {deliveryFee.toFixed(2)}
-              </span>
+              <span>{formatCurrency(deliveryFee, currencySymbol)}</span>
             </div>
           )}
 
@@ -287,10 +277,7 @@ export function ReviewStep({
                   : `${currencySymbol}${discountValue}`}
                 )
               </span>
-              <span>
-                -{currencySymbol}
-                {formatMoney(discountAmount)}
-              </span>
+              <span>-{formatCurrency(discountAmount, currencySymbol)}</span>
             </div>
           )}
 
@@ -310,10 +297,7 @@ export function ReviewStep({
                   className="text-ink-subtle flex items-center justify-between text-sm tabular-nums"
                 >
                   <span>{line.label}</span>
-                  <span>
-                    {currencySymbol}
-                    {formatMoney(line.amount)}
-                  </span>
+                  <span>{formatCurrency(line.amount, currencySymbol)}</span>
                 </div>
               ))}
             </>
@@ -321,28 +305,19 @@ export function ReviewStep({
 
           <div className="text-ink border-edge-strong flex items-center justify-between border-t pt-2.5 text-sm font-bold tabular-nums">
             <span>Net Rent Payable</span>
-            <span>
-              {currencySymbol}
-              {formatMoney(netTotal)}
-            </span>
+            <span>{formatCurrency(netTotal, currencySymbol)}</span>
           </div>
 
           {advanceNum > 0 && (
             <div className="text-ink-subtle flex items-center justify-between text-sm tabular-nums">
               <span>Advance Collected</span>
-              <span>
-                -{currencySymbol}
-                {formatMoney(advanceNum)}
-              </span>
+              <span>-{formatCurrency(advanceNum, currencySymbol)}</span>
             </div>
           )}
 
           <div className="border-edge-strong text-danger flex items-center justify-between border-b pb-2.5 text-sm font-bold tabular-nums">
             <span>Balance Rent Pending</span>
-            <span>
-              {currencySymbol}
-              {formatMoney(balanceDue)}
-            </span>
+            <span>{formatCurrency(balanceDue, currencySymbol)}</span>
           </div>
 
           <div className="text-ink-subtle flex items-center justify-between pt-0.5 text-sm tabular-nums">
@@ -350,10 +325,7 @@ export function ReviewStep({
               <span>Refundable Security Deposit</span>
               <Info className="text-ink-subtle h-3.5 w-3.5" />
             </div>
-            <span>
-              {currencySymbol}
-              {formatMoney(depositNum)}
-            </span>
+            <span>{formatCurrency(depositNum, currencySymbol)}</span>
           </div>
 
           <div className="border-edge-strong mt-2 flex items-end justify-between border-t border-dashed pt-2.5">
@@ -362,8 +334,7 @@ export function ReviewStep({
               <span className="text-ink-subtle text-[10px]">Advance + Security Deposit</span>
             </div>
             <span className="text-brand text-2xl font-bold tabular-nums">
-              {currencySymbol}
-              {formatMoney(payingNow)}
+              {formatCurrency(payingNow, currencySymbol)}
             </span>
           </div>
 
@@ -416,8 +387,7 @@ export function ReviewStep({
                 Paying Now
               </p>
               <p className="text-brand text-xl font-bold tabular-nums">
-                {currencySymbol}
-                {formatMoney(payingNow)}
+                {formatCurrency(payingNow, currencySymbol)}
               </p>
             </>
           }
@@ -450,8 +420,7 @@ export function ReviewStep({
                 Paying Now
               </p>
               <p className="text-brand truncate text-base font-bold tabular-nums">
-                {currencySymbol}
-                {formatMoney(payingNow)}
+                {formatCurrency(payingNow, currencySymbol)}
               </p>
             </>
           }

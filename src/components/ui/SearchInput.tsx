@@ -3,12 +3,13 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, X } from 'lucide-react';
+import { Loader2, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface SearchInputProps {
   value?: string;
   onSearch: (query: string) => void;
+  onPendingChange?: (pending: boolean) => void;
   placeholder?: string;
   debounceMs?: number;
   className?: string;
@@ -18,12 +19,14 @@ interface SearchInputProps {
 export function SearchInput({
   value: externalValue,
   onSearch,
+  onPendingChange,
   placeholder = 'Search...',
   debounceMs = 300,
   className,
   ariaLabel,
 }: SearchInputProps) {
   const [localValue, setLocalValue] = useState(externalValue || '');
+  const [isPending, setIsPending] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -32,19 +35,27 @@ export function SearchInput({
     }
   }, [externalValue]);
 
+  const setPendingState = (next: boolean) => {
+    setIsPending(next);
+    onPendingChange?.(next);
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
     setLocalValue(newValue);
+    setPendingState(true);
 
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       onSearch(newValue);
+      setPendingState(false);
     }, debounceMs);
   };
 
   const handleClear = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
     setLocalValue('');
+    setPendingState(false);
     onSearch('');
   };
 
@@ -56,7 +67,14 @@ export function SearchInput({
 
   return (
     <div className={cn('relative', className)}>
-      <Search className="text-ink-muted pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+      {isPending ? (
+        <Loader2
+          aria-label="Searching"
+          className="text-brand pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 animate-spin"
+        />
+      ) : (
+        <Search className="text-ink-muted pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+      )}
       <input
         type="text"
         value={localValue}

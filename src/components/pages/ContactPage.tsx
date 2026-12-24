@@ -119,7 +119,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                 </h1>
                 <p className="text-ink-secondary mt-3 text-sm leading-relaxed sm:text-base">
                   Book a walkthrough, ask about plans, request migration help, or say hello — we
-                  typically reply within a few hours.
+                  aim to respond during support hours.
                 </p>
               </motion.div>
 
@@ -206,8 +206,8 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                           Message prepared for our team!
                         </h2>
                         <p className="text-ink-secondary mx-auto max-w-md text-sm leading-relaxed">
-                          Choose how you&apos;d like to send it right now — WhatsApp delivers an
-                          instant ping, or send it directly via your email app.
+                          Choose how you&apos;d like to send it right now — WhatsApp opens a
+                          pre-filled chat, or send it directly via your email app.
                         </p>
                       </div>
                       <div className="flex flex-col justify-center gap-3 sm:flex-row">

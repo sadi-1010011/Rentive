@@ -100,6 +100,33 @@ export function validateCanonicalIndianState(value: unknown, fieldName: string):
 }
 
 /**
+ * Validates an optional GSTIN / Tax ID:
+ * - Blank/null stores null.
+ * - If the value matches the 15-character Indian GSTIN shape (2 digits + 13 alnum),
+ *   its 2-digit prefix must be a real CBIC Indian GST state code.
+ * - Non-GSTIN tax IDs (e.g., international VAT numbers) are left untouched.
+ */
+export function validateTaxId(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'GSTIN / Tax ID must be a string.');
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (GSTIN_FORMAT_REGEX.test(trimmed)) {
+    const stateCode = trimmed.slice(0, 2);
+    if (!STATE_BY_CODE.has(stateCode)) {
+      throw new HttpError(
+        400,
+        `Invalid GSTIN: state code "${stateCode}" is not a recognized Indian GST state code.`,
+      );
+    }
+    return trimmed.toUpperCase();
+  }
+  return trimmed;
+}
+
+/**
  * Validates an optional SAC code: trimmed, digits only, blank stores null.
  */
 export function validateSacCode(value: unknown): string | null {

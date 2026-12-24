@@ -250,10 +250,12 @@ export function BookingPaymentsLedger({
     return map;
   }, [entries]);
 
+  const isCancelled = isClosed;
   const effectiveAmountDue = summary ? summary.amountDue : defaultPendingAmount;
   const effectiveDepositBalance = summary ? summary.depositBalance : 0;
-  const canApplyDeposit = effectiveDepositBalance > 0 && effectiveAmountDue > 0;
+  const canApplyDeposit = !isCancelled && effectiveDepositBalance > 0 && effectiveAmountDue > 0;
   const applyDepositAmount = Math.min(effectiveDepositBalance, effectiveAmountDue);
+  const advanceOverpaid = isCancelled && summary ? summary.overpaid : 0;
 
   return (
     <div className="bg-surface dark:bg-surface-muted border-edge space-y-3 rounded-xl border p-4 shadow-sm">
@@ -331,6 +333,21 @@ export function BookingPaymentsLedger({
               {formatCurrency(summary.depositHeld, currencySymbol)}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Explicit advance refund/credit callout on cancelled bookings */}
+      {isCancelled && advanceOverpaid > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>
+            <strong>Advance paid: {formatCurrency(advanceOverpaid, currencySymbol)}.</strong>{' '}
+            Refund or credit this amount to the customer (use the reverse button on the advance row
+            below to keep the audit trail).
+          </span>
         </div>
       )}
 

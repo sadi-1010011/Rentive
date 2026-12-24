@@ -26,7 +26,7 @@ const SECTIONS = [
     id: 'how-we-use-data',
     title: '3. How We Use Your Data',
     body: [
-      `We use collected information solely to provide, secure, and improve ${BRAND_META.name} — including account authentication, conflict-free scheduling, deposit and payment calculations, PDF invoice generation, revenue analytics, and responsive customer support.`,
+      `We use collected information solely to provide, secure, and improve ${BRAND_META.name} — including account authentication, date-overlap scheduling checks, deposit and payment calculations, PDF invoice generation, revenue analytics, and customer support.`,
       'We never sell, rent, or trade your business or customer data to third-party advertisers or data brokers.',
     ],
   },
@@ -35,7 +35,7 @@ const SECTIONS = [
     title: '4. Data Security & Workspace Isolation',
     body: [
       'Authentication is handled via Supabase Auth (supporting email/password, Google OAuth, and GitHub OAuth) with encrypted token transport over HTTPS.',
-      'All workspace records are stored in PostgreSQL protected by strict Row Level Security (RLS), ensuring each business account can only read or modify its own data.',
+      'All workspace records are stored in PostgreSQL protected by Row Level Security (RLS) so each business account accesses its own records. Uploaded customer ID documents are stored in a private storage bucket accessed via short-lived (5-minute) signed URLs restricted to your workspace folder. Sensitive actions — including workspace exports, ID document views/deletions, and account deletions — are recorded in server-side audit logs.',
     ],
   },
   {
@@ -50,15 +50,15 @@ const SECTIONS = [
     title: '6. Third-Party Services & WhatsApp Sharing',
     body: [
       'When you choose to share a booking confirmation, invoice, or reminder via WhatsApp, the pre-filled message is opened in WhatsApp under your own account and is governed by WhatsApp’s privacy policy.',
-      'Infrastructure providers (such as cloud hosting and Supabase database/auth services) process data strictly under contractual confidentiality and security obligations.',
+      'Service providers used to operate the platform include Supabase (database, authentication, and file storage), Razorpay (subscription payment processing), Resend (transactional email delivery), and cloud hosting providers.',
     ],
   },
   {
     id: 'retention-deletion',
     title: '7. Data Retention & Account Deletion',
     body: [
-      'We retain your workspace data for as long as your account remains active or as needed to provide the service. You may export analytics CSV reports and download PDF invoices at any time.',
-      `To permanently delete your account and all associated workspace records, email ${SUPPORT_CONTACT.email} from your registered address or contact our support desk. Verified deletion requests are processed promptly.`,
+      'We retain your workspace data for as long as your account remains active or as needed to provide the service. After a free trial ends or a paid subscription expires, workspace access pauses until a plan is selected. While signed in, you can download a JSON or CSV export of your assets, customers, bookings, payment ledger, and invoice metadata from Profile → Export Workspace Data, and download PDF invoices.',
+      'You can permanently delete your account and workspace records (including uploaded ID document files in storage) directly from Profile → Delete Account & Data by typing DELETE, or by emailing support from your registered address.',
     ],
   },
   {

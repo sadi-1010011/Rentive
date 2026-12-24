@@ -29,8 +29,8 @@ describe('BookingSuccessView', () => {
     expect(screen.queryByText(/Amount Paid Upfront/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Amount Paid')).not.toBeInTheDocument();
     expect(screen.getByText('Security Deposit (held, refundable)')).toBeInTheDocument();
-    expect(screen.getByText('₹5,000.00')).toBeInTheDocument();
-    expect(screen.getByText('₹2,950.00')).toBeInTheDocument();
+    expect(screen.getByText('₹5,000')).toBeInTheDocument();
+    expect(screen.getByText('₹2,950')).toBeInTheDocument();
   });
 
   it('shows Amount Paid separately from Security Deposit when an advance was collected', () => {
@@ -49,9 +49,9 @@ describe('BookingSuccessView', () => {
 
     expect(screen.queryByText(/Amount Paid Upfront/i)).not.toBeInTheDocument();
     expect(screen.getByText('Amount Paid')).toBeInTheDocument();
-    expect(screen.getByText('₹1,000.00')).toBeInTheDocument();
+    expect(screen.getByText('₹1,000')).toBeInTheDocument();
     expect(screen.getByText('Security Deposit (held, refundable)')).toBeInTheDocument();
-    expect(screen.getByText('₹5,000.00')).toBeInTheDocument();
-    expect(screen.getByText('₹1,950.00')).toBeInTheDocument();
+    expect(screen.getByText('₹5,000')).toBeInTheDocument();
+    expect(screen.getByText('₹1,950')).toBeInTheDocument();
   });
 });

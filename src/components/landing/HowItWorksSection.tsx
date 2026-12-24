@@ -6,23 +6,23 @@ const STEPS = [
   {
     num: '01',
     icon: Sparkles,
-    time: '30 seconds',
+    time: 'Step 1',
     title: 'Create your workspace',
     desc: 'Sign up with Google, GitHub, or email. Pick your business name, industry, currency, and timezone.',
   },
   {
     num: '02',
     icon: PackagePlus,
-    time: '60 seconds',
+    time: 'Step 2',
     title: 'Add your first assets',
-    desc: 'Create categories, set daily rates, replacement values, and SKUs ready for instant QR lookup.',
+    desc: 'Create categories, set daily rates, replacement values, and SKUs ready for QR lookup.',
   },
   {
     num: '03',
     icon: Send,
-    time: 'Ready right away',
-    title: 'Book, invoice & collect',
-    desc: 'Run conflict-free bookings, track deposits, generate GST-ready PDF invoices, and notify clients on WhatsApp.',
+    time: 'Step 3',
+    title: 'Book, invoice & share',
+    desc: 'Check date overlaps, track deposits, generate GST-ready PDF invoices, and share pre-filled updates on WhatsApp.',
   },
 ] as const;
 
@@ -35,7 +35,7 @@ export function HowItWorksSection() {
             How It Works
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
-            Live in under 2 minutes. Zero training required.
+            Simple guided setup from signup to first booking.
           </h2>
         </div>
 

@@ -1,4 +1,5 @@
 import { CheckCircle, Clock, Wrench } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 import type { MaintenanceLog } from '@/types';
 
 interface AssetMaintenanceTabProps {
@@ -88,9 +89,8 @@ export function AssetMaintenanceTab({
                   <p className="text-ink-secondary pt-1 text-xs">
                     Technician: <strong className="text-ink font-semibold">{log.technician}</strong>{' '}
                     • Cost:{' '}
-                    <strong className="text-ink font-semibold">
-                      {currencySymbol}
-                      {Number(log.cost).toFixed(2)}
+                    <strong className="text-ink font-semibold tabular-nums">
+                      {formatCurrency(Number(log.cost), currencySymbol)}
                     </strong>
                   </p>
                   {log.status !== 'Completed' && (

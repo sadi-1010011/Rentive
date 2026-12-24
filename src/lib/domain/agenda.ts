@@ -1,4 +1,4 @@
-import { toLocalDateKey } from '@/lib/utils';
+import { isBookingFuture, toLocalDateKey } from '@/lib/utils';
 import type { Booking, BookingStatus, DeliveryType } from '@/types';
 import { getBookingAssetIssue } from './bookingAvailability';
 
@@ -118,7 +118,6 @@ export function buildCalendarAgendaItems(
   bookings: ReadonlyArray<Booking>,
   referenceDate: Date = new Date(),
 ): AgendaItem[] {
-  const todayKey = toLocalDateKey(referenceDate);
   const items: AgendaItem[] = [];
 
   for (const b of bookings) {
@@ -129,7 +128,7 @@ export function buildCalendarAgendaItems(
       const isHandedOver = ['Active', 'Out for Delivery', 'Completed', 'Cancelled'].includes(
         b.status,
       );
-      const isFutureStart = startKey > todayKey;
+      const isFutureStart = b.rawStartDate ? isBookingFuture(b.rawStartDate, referenceDate) : false;
       const assetIssue = isHandedOver ? null : getBookingAssetIssue(b);
       const badgeLabel =
         b.status === 'Completed'

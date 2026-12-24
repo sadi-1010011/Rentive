@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Eye, Lock, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Eye, Lock, Trash2 } from 'lucide-react';
 import { profileApi } from '@/api';
 import { Button, Card, CardContent, Input, Modal } from '@/components/ui';
 import { toast } from '@/hooks/useToast';
@@ -18,9 +18,30 @@ export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardPro
   const [confirmPassword, setConfirmPassword] = useState('');
   const [updatingPassword, setUpdatingPassword] = useState(false);
 
+  const [exportingFormat, setExportingFormat] = useState<'json' | 'csv' | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleting, setDeleting] = useState(false);
+
+  const handleExport = async (format: 'json' | 'csv') => {
+    setExportingFormat(format);
+    try {
+      const blob = await profileApi.exportData(format);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `rentive-export-${new Date().toISOString().slice(0, 10)}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Workspace exported as ${format.toUpperCase()}.`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to export workspace data.'));
+    } finally {
+      setExportingFormat(null);
+    }
+  };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,6 +144,50 @@ export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardPro
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Workspace Data Export */}
+      <Card>
+        <CardContent className="flex flex-col items-start justify-between gap-4 p-4 sm:flex-row sm:items-center md:p-5">
+          <div className="flex items-start gap-3">
+            <div className="bg-brand-tint text-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+              <Download className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <h3 className="text-ink text-sm font-bold">Export Workspace Data</h3>
+              <p className="text-ink-muted mt-0.5 text-xs">
+                Download your assets, customers, bookings, payment ledger, and invoice metadata as
+                JSON or CSV. Excludes credentials and share tokens.
+              </p>
+            </div>
+          </div>
+          <div className="flex w-full shrink-0 gap-2 sm:w-auto">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={exportingFormat === 'json'}
+              disabled={exportingFormat !== null}
+              icon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => void handleExport('json')}
+              className="flex-1 sm:flex-none"
+            >
+              Export JSON
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={exportingFormat === 'csv'}
+              disabled={exportingFormat !== null}
+              icon={<Download className="h-3.5 w-3.5" />}
+              onClick={() => void handleExport('csv')}
+              className="flex-1 sm:flex-none"
+            >
+              Export CSV
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

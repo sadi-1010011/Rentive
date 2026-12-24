@@ -2,7 +2,7 @@ import { ArrowRight, Calendar as CalendarIcon, Clock, Store, Truck } from 'lucid
 import { Button, Input, SelectInput, Textarea } from '@/components/ui';
 import { DELIVERY_FEE, SECURITY_DEPOSIT } from '@/constants';
 import { INDIAN_STATES } from '@/lib/domain';
-import { getCurrencyLocale } from '@/lib/utils';
+import { formatCurrency, formatDateTime } from '@/lib/utils';
 import type { DeliveryType, DiscountType, PaymentMethod } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
 
@@ -42,11 +42,7 @@ interface DetailsStepProps {
   onContinue: () => void;
 }
 
-const formatMoney = (value: number, locale: string) =>
-  value.toLocaleString(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+// Uses shared formatCurrency from @/lib/utils (no duplicate formatter).
 
 export function DetailsStep({
   startDate,
@@ -62,7 +58,7 @@ export function DetailsStep({
   netTotal,
   balanceDue,
   currencySymbol,
-  currencyCode = 'INR',
+  currencyCode: _currencyCode = 'INR',
   showMobilePortal,
   isBackdated = false,
   alreadyHandedOver = false,
@@ -86,7 +82,7 @@ export function DetailsStep({
   const advanceNum = parseFloat(advanceCollected) || 0;
   const depositNum = parseFloat(depositCollected) || 0;
   const isPaymentMethodDisabled = advanceNum === 0 && depositNum === 0;
-  const locale = getCurrencyLocale(currencyCode);
+  void _currencyCode;
 
   return (
     <div className="animate-fadeIn space-y-4">
@@ -166,6 +162,11 @@ export function DetailsStep({
                 onChange={(e) => onActualHandoverAtChange?.(e.target.value)}
                 className="bg-surface border-edge-strong text-ink focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none sm:max-w-xs"
               />
+              {actualHandoverAt && !isNaN(new Date(actualHandoverAt).getTime()) && (
+                <p className="text-ink-muted ml-0.5 text-[11px]">
+                  Selected: <strong className="text-ink">{formatDateTime(actualHandoverAt)}</strong>
+                </p>
+              )}
             </div>
           )}
         </section>
@@ -195,8 +196,7 @@ export function DetailsStep({
               <div className="text-left md:text-center">
                 <span className="text-ink block text-sm font-bold">Delivery</span>
                 <span className="text-ink-subtle block text-[11px] tabular-nums">
-                  +{currencySymbol}
-                  {DELIVERY_FEE.toFixed(2)}
+                  +{formatCurrency(DELIVERY_FEE, currencySymbol)}
                 </span>
               </div>
             </div>
@@ -370,11 +370,10 @@ export function DetailsStep({
           <>
             <p className="text-ink-muted text-xs font-semibold">
               Total Est.
-              {advanceNum > 0 ? ` · Balance ${currencySymbol}${formatMoney(balanceDue, locale)}` : ''}
+              {advanceNum > 0 ? ` · Balance ${formatCurrency(balanceDue, currencySymbol)}` : ''}
             </p>
             <p className="text-ink text-xl font-bold tabular-nums">
-              {currencySymbol}
-              {formatMoney(netTotal, locale)}
+              {formatCurrency(netTotal, currencySymbol)}
             </p>
           </>
         }
@@ -389,8 +388,7 @@ export function DetailsStep({
               Est. Total
             </p>
             <p className="text-ink truncate text-base font-bold tabular-nums">
-              {currencySymbol}
-              {formatMoney(netTotal, locale)}
+              {formatCurrency(netTotal, currencySymbol)}
             </p>
           </>
         }

@@ -1,9 +1,14 @@
 import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
+import { recordAuditLog } from '../services/audit.service';
 import { sanitizeDemoProfileResponse } from '../services/demo.service';
+import {
+  buildWorkspaceExportBundle,
+  serializeWorkspaceExportToCsv,
+} from '../services/export.service';
 import { getAdminClient } from '../services/supabase';
 import type { Database } from '../types/database.types';
-import { validateCanonicalIndianState, validateSacCode } from '../utils/gst';
+import { validateCanonicalIndianState, validateSacCode, validateTaxId } from '../utils/gst';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import { optionalNonNegativeNumber, optionalString, validateEmail } from '../utils/validation';
 
@@ -112,7 +117,7 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
     if (rate > 100) throw new HttpError(400, 'taxRate must be between 0 and 100');
     profileUpdates.tax_rate = rate;
   }
-  if (taxId !== undefined) profileUpdates.tax_id = optionalString(taxId) ?? null;
+  if (taxId !== undefined) profileUpdates.tax_id = validateTaxId(taxId);
   if (businessAddress !== undefined) {
     profileUpdates.business_address = optionalString(businessAddress) ?? null;
   }
@@ -167,6 +172,100 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
   res.json({ message: 'Profile updated successfully' });
 });
 
+export const exportWorkspaceData = asyncHandler(async (req: AuthRequest, res: Response) => {
+  if (req.isDemo) {
+    throw new HttpError(403, 'Workspace data export is disabled in demo mode.');
+  }
+
+  // Always scope strictly to the authenticated tenant — ignore any query param tenant_id/id.
+  const tenantId = requireTenantId(req);
+  const rawFormat = String(req.query.format ?? 'json').toLowerCase();
+  const format = rawFormat === 'csv' ? 'csv' : rawFormat === 'json' ? 'json' : null;
+  if (!format) {
+    throw new HttpError(400, 'format must be "json" or "csv".');
+  }
+
+  const adminSupabase = getAdminClient();
+  const [profileRes, assetsRes, customersRes, bookingsRes, paymentsRes] = await Promise.all([
+    adminSupabase
+      .from('profiles')
+      .select('invoice_prefix')
+      .eq('id', tenantId)
+      .maybeSingle(),
+    adminSupabase
+      .from('assets')
+      .select('id, name, sku, category_id, daily_rate, replacement_value, health_score, status, created_at')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false }),
+    adminSupabase
+      .from('customers')
+      .select('id, name, email, phone, dob, address, tier, kyc_status, notes, created_at')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false }),
+    adminSupabase
+      .from('bookings')
+      .select('id, customer_id, start_date, end_date, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
+      .eq('tenant_id', tenantId)
+      .order('created_at', { ascending: false }),
+    adminSupabase
+      .from('payments')
+      .select('id, booking_id, amount, kind, direction, reversal_of, method, paid_at, note, created_at')
+      .eq('tenant_id', tenantId)
+      .order('paid_at', { ascending: false }),
+  ]);
+
+  if (profileRes.error) throw profileRes.error;
+  if (assetsRes.error) throw assetsRes.error;
+  if (customersRes.error) throw customersRes.error;
+  if (bookingsRes.error) throw bookingsRes.error;
+  if (paymentsRes.error) throw paymentsRes.error;
+
+  const bundle = buildWorkspaceExportBundle({
+    tenantId,
+    invoicePrefix: profileRes.data?.invoice_prefix,
+    assets: (assetsRes.data || []) as Record<string, unknown>[],
+    customers: (customersRes.data || []) as Record<string, unknown>[],
+    bookings: (bookingsRes.data || []) as Record<string, unknown>[],
+    payments: (paymentsRes.data || []) as Record<string, unknown>[],
+  });
+
+  await recordAuditLog(adminSupabase as never, {
+    tenantId,
+    actorUserId: tenantId,
+    action: 'workspace_export',
+    resourceType: 'workspace',
+    resourceId: tenantId,
+    metadata: {
+      format,
+      counts: {
+        assets: bundle.assets.length,
+        customers: bundle.customers.length,
+        bookings: bundle.bookings.length,
+        payments: bundle.payments.length,
+        invoices: bundle.invoices.length,
+      },
+    },
+  });
+
+  const dateStamp = bundle.exportedAt.slice(0, 10);
+  if (format === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="rentive-export-${dateStamp}.csv"`,
+    );
+    res.send(serializeWorkspaceExportToCsv(bundle));
+    return;
+  }
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="rentive-export-${dateStamp}.json"`,
+  );
+  res.send(JSON.stringify(bundle, null, 2));
+});
+
 export const deleteAccount = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = requireTenantId(req);
   const { confirmation } = req.body ?? {};
@@ -199,10 +298,32 @@ export const deleteAccount = asyncHandler(async (req: AuthRequest, res: Response
     await adminSupabase.from('booking_assets').delete().in('booking_id', bookingIds);
   }
   await adminSupabase.from('bookings').delete().eq('tenant_id', userId);
+  const { data: tenantDocs } = await adminSupabase
+    .from('customer_documents')
+    .select('document_url')
+    .eq('tenant_id', userId);
+  const docPaths = (tenantDocs || [])
+    .map((d) => d.document_url)
+    .filter((u): u is string => Boolean(u && !/^https?:\/\//i.test(u)));
+  if (docPaths.length > 0) {
+    await adminSupabase.storage.from('customer-documents').remove(docPaths).catch(() => {});
+  }
   await adminSupabase.from('customer_documents').delete().eq('tenant_id', userId);
   await adminSupabase.from('customers').delete().eq('tenant_id', userId);
   await adminSupabase.from('assets').delete().eq('tenant_id', userId);
   await adminSupabase.from('categories').delete().eq('tenant_id', userId);
+  await recordAuditLog(adminSupabase as never, {
+    tenantId: userId,
+    actorUserId: userId,
+    action: 'account_delete',
+    resourceType: 'account',
+    resourceId: userId,
+    metadata: {
+      assetsDeleted: assetIds.length,
+      bookingsDeleted: bookingIds.length,
+      documentsDeleted: docPaths.length,
+    },
+  });
   await adminSupabase.from('profiles').delete().eq('id', userId);
 
   const { error: deleteAuthErr } = await adminSupabase.auth.admin.deleteUser(userId);

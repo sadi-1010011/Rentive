@@ -32,7 +32,8 @@ export function PricingSection() {
             Transparent plans that scale with your fleet.
           </h2>
           <p className="text-ink-secondary mt-3 text-sm sm:text-base">
-            Start with a 14-day free trial. No credit card required. Upgrade or cancel anytime.
+            Start with a 14-day free trial. No credit card required. Cancel anytime (effective at
+            the end of your current billing period).
           </p>
 
           {/* Controls: Billing cycle + Currency */}
@@ -173,6 +174,27 @@ export function PricingSection() {
               </motion.div>
             );
           })}
+        </div>
+
+        {/* Pricing Notes: Tax, Limits, Overage, WhatsApp & Trial */}
+        <div className="bg-surface-field border-edge text-ink-secondary mt-6 space-y-1.5 rounded-2xl border p-4 text-xs leading-relaxed">
+          <p>
+            <strong className="text-ink">Billing &amp; taxes:</strong> Annual prices show the
+            monthly equivalent billed yearly. Applicable taxes (such as GST) are confirmed before
+            payment. Fees are non-refundable for partial billing periods except where required by
+            law.
+          </p>
+          <p>
+            <strong className="text-ink">Plan limits &amp; WhatsApp:</strong> Approaching your
+            asset limit never affects existing bookings — upgrade to add more assets. Today, all
+            plans include one-tap manual WhatsApp sharing; automated WhatsApp API reminders are not
+            live yet.
+          </p>
+          <p>
+            <strong className="text-ink">After your trial:</strong> Workspace access pauses when a
+            14-day trial ends or a plan expires until you subscribe. Contact support anytime for a
+            data export or deletion request.
+          </p>
         </div>
 
         {/* Enterprise Custom Strip */}

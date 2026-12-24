@@ -4,6 +4,7 @@ import { bookingsApi } from '@/api';
 import { Button } from '@/components/ui';
 import { getPublicInvoiceRoute } from '@/constants';
 import { toast } from '@/hooks/useToast';
+import { formatCurrency } from '@/lib/utils';
 import type { Customer } from '@/types';
 
 interface BookingSuccessViewProps {
@@ -17,11 +18,7 @@ interface BookingSuccessViewProps {
   onBackToBookings: () => void;
 }
 
-const formatMoney = (value: number) =>
-  value.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+// Uses shared formatCurrency from @/lib/utils (no duplicate formatter).
 
 export function BookingSuccessView({
   customer,
@@ -88,8 +85,7 @@ export function BookingSuccessView({
             <div className="flex items-center justify-between pt-1">
               <span className="text-ink text-sm font-semibold">Amount Paid</span>
               <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                {currencySymbol}
-                {formatMoney(advancePaid)}
+                {formatCurrency(advancePaid, currencySymbol)}
               </span>
             </div>
           )}
@@ -98,15 +94,13 @@ export function BookingSuccessView({
               Security Deposit (held, refundable)
             </span>
             <span className="text-brand text-sm font-bold">
-              {currencySymbol}
-              {formatMoney(securityDeposit)}
+              {formatCurrency(securityDeposit, currencySymbol)}
             </span>
           </div>
           <div className="flex items-center justify-between pt-1">
             <span className="text-ink text-sm font-semibold">Total Balance Due</span>
             <span className="text-danger text-sm font-bold">
-              {currencySymbol}
-              {formatMoney(balanceDue)}
+              {formatCurrency(balanceDue, currencySymbol)}
             </span>
           </div>
         </div>
@@ -116,8 +110,8 @@ export function BookingSuccessView({
         <a
           href={`https://wa.me/${customer?.phone ? customer.phone.replace(/\D/g, '') : ''}?text=${encodeURIComponent(
             shareUrl
-              ? `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${currencySymbol}${balanceDue.toFixed(2)}. View invoice: ${shareUrl}`
-              : `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${currencySymbol}${balanceDue.toFixed(2)}`,
+              ? `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${formatCurrency(balanceDue, currencySymbol)}. View invoice: ${shareUrl}`
+              : `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${formatCurrency(balanceDue, currencySymbol)}`,
           )}`}
           target="_blank"
           rel="noopener noreferrer"

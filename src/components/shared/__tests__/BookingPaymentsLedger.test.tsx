@@ -267,4 +267,86 @@ describe('BookingPaymentsLedger', () => {
       await screen.findByText(/Balance due ₹4,200 after reversal — review before handover\./i),
     ).toBeInTheDocument();
   });
+
+  it('hides Apply Deposit, Hold Deposit, and Add Entry on cancelled bookings while showing Refund Deposit and Advance Paid callout', async () => {
+    mockedBookingsApi.listPayments.mockResolvedValue({
+      payments: [
+        {
+          id: 'p-rent',
+          booking_id: 'b-1',
+          tenant_id: 't-1',
+          amount: 2950,
+          kind: 'rent_charge',
+          direction: 1,
+          reversal_of: null,
+          method: 'System',
+          paid_at: '2026-12-20T10:00:00Z',
+          note: 'Rental charge',
+          created_at: '2026-12-20T10:00:00Z',
+        },
+        {
+          id: 'p-credit',
+          booking_id: 'b-1',
+          tenant_id: 't-1',
+          amount: 2950,
+          kind: 'rent_credit',
+          direction: 1,
+          reversal_of: null,
+          method: 'System',
+          paid_at: '2026-12-21T10:00:00Z',
+          note: 'Booking cancelled before handover — rental charge reversed',
+          created_at: '2026-12-21T10:00:00Z',
+        },
+        {
+          id: 'p-adv',
+          booking_id: 'b-1',
+          tenant_id: 't-1',
+          amount: 1000,
+          kind: 'advance',
+          direction: 1,
+          reversal_of: null,
+          method: 'UPI',
+          paid_at: '2026-12-20T10:05:00Z',
+          note: 'Advance received',
+          created_at: '2026-12-20T10:05:00Z',
+        },
+        {
+          id: 'p-dep',
+          booking_id: 'b-1',
+          tenant_id: 't-1',
+          amount: 5000,
+          kind: 'deposit_hold',
+          direction: 1,
+          reversal_of: null,
+          method: 'UPI',
+          paid_at: '2026-12-20T10:10:00Z',
+          note: 'Deposit collected',
+          created_at: '2026-12-20T10:10:00Z',
+        },
+      ],
+      summary: {
+        rentCharged: 0,
+        lateFees: 0,
+        damageFees: 0,
+        extraFees: 0,
+        totalCharged: 0,
+        paymentsCollected: 1000,
+        depositApplied: 0,
+        collected: 1000,
+        amountDue: 0,
+        overpaid: 1000,
+        depositHeld: 5000,
+        depositRefunded: 0,
+        depositBalance: 5000,
+      },
+    });
+
+    renderLedger({ isClosed: true, defaultPendingAmount: 0, defaultDepositAmount: 5000 });
+
+    expect(await screen.findByText(/Advance paid: ₹1,000\./i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Refund Deposit \(₹5,000\)/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Apply Deposit to Balance/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hold Deposit/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add Entry/i })).not.toBeInTheDocument();
+  });
 });

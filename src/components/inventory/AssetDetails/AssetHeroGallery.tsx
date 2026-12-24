@@ -1,4 +1,5 @@
 import { StatusBadge } from '@/components/ui';
+import { formatCurrency } from '@/lib/utils';
 import type { Asset, AssetStatus } from '@/types';
 
 interface AssetHeroGalleryProps {
@@ -51,8 +52,7 @@ export function AssetHeroGallery({
       <section className="grid grid-cols-3 gap-2.5 md:gap-3" data-purpose="stats-summary">
         <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
           <span className="text-brand text-xl font-bold tabular-nums md:text-2xl">
-            {currencySymbol}
-            {asset.rate}
+            {formatCurrency(asset.rate, currencySymbol)}
           </span>
           <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">
             Daily Rate

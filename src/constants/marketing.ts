@@ -55,14 +55,14 @@ export const PRICING_TIERS: PricingTier[] = [
     annualMonthly: { INR: 799, USD: 12, EUR: 11, GBP: 10 },
     limits: [
       'Up to 150 active assets',
-      'Unlimited bookings & drafts',
+      'Standard booking & draft workflows',
       'Installable Web App (desktop & mobile)',
     ],
     features: [
-      'Conflict-free date availability checks',
+      'Date-overlap & maintenance availability checks',
       '4-step booking & deposit calculator',
       'Branded GST-ready PDF invoices',
-      'Automated WhatsApp confirmations & reminders',
+      'One-tap manual WhatsApp message sharing',
       'QR code scanning & SKU lookup',
       'Light & Dark mode + multi-currency',
     ],
@@ -78,7 +78,7 @@ export const PRICING_TIERS: PricingTier[] = [
     annualMonthly: { INR: 1999, USD: 28, EUR: 26, GBP: 23 },
     limits: [
       'Up to 1,000 active assets',
-      'Priority WhatsApp & email support',
+      'Email & WhatsApp support',
       'Installable Web App (desktop & mobile)',
     ],
     features: [
@@ -95,21 +95,21 @@ export const PRICING_TIERS: PricingTier[] = [
   {
     id: 'business',
     name: 'Business',
-    tagline: 'For high-volume fleets that need scale and dedicated onboarding.',
+    tagline: 'For high-volume fleets needing expanded scale and onboarding help.',
     monthly: { INR: 4999, USD: 69, EUR: 64, GBP: 55 },
     annualMonthly: { INR: 3999, USD: 55, EUR: 51, GBP: 44 },
     limits: [
-      'Unlimited assets & categories',
-      'Dedicated onboarding specialist',
+      'No fixed asset cap (subject to fair-use)',
+      'Guided onboarding assistance',
       'Installable Web App (desktop & mobile)',
     ],
     features: [
       'Everything in Growth, plus:',
       'Custom invoice branding & tax presets',
-      'Bulk inventory migration assistance',
-      'Priority feature requests & SLA support',
-      'Advanced overdue payment alerts & follow-ups',
-      'Direct phone & WhatsApp concierge line',
+      'Assisted bulk inventory import',
+      'One-tap manual WhatsApp sharing (automated API not yet available)',
+      'In-app overdue payment & return alerts',
+      'Direct phone & WhatsApp support line',
     ],
     ctaLabel: 'Start 14-Day Free Trial',
   },
@@ -118,16 +118,16 @@ export const PRICING_TIERS: PricingTier[] = [
 export const COMPARISON_POINTS = {
   without: [
     'Juggling notebooks, Excel sheets, and buried WhatsApp chats',
-    'Painful double-bookings on peak weekend dates',
+    'Risking accidental double-bookings on peak weekend dates',
     'Forgetting pending balance rent or refundable deposits',
     'Typing manual bills that look inconsistent to high-value clients',
-    'Zero visibility into which items actually make you money',
+    'Limited visibility into which items actually earn revenue',
   ],
   with: [
     'One unified web workspace for desktop & mobile browsers',
-    'Instant date-range conflict protection before every booking',
+    'Date-overlap & maintenance checks before confirming bookings',
     'Auto-calculated subtotals, protection plans, advances & deposits',
-    'GST-ready PDF invoices & automated WhatsApp reminders in one click',
+    'GST-ready PDF invoices & one-tap WhatsApp sharing links',
     'Real-time utilization rates, maintenance logs & yield analytics',
   ],
 } as const;
@@ -164,7 +164,7 @@ export const INDUSTRIES: IndustryItem[] = [
     examples: ['PS5 & VR Headsets', 'Laptops & Tablets', 'Projectors & Drones'],
     wins: [
       'See top-yielding consoles & accessories at a glance',
-      'Automated WhatsApp return & payment reminders',
+      'One-tap pre-filled WhatsApp return & payment messages',
       'VIP Gold tiers for repeat creators and gamers',
     ],
   },
@@ -184,9 +184,9 @@ export const INDUSTRIES: IndustryItem[] = [
   {
     id: 'events',
     label: 'Events & Decor',
-    headline: 'Deliver peak-season events on time with zero double-bookings.',
+    headline: 'Coordinate peak-season events with fewer scheduling surprises.',
     description:
-      'Bundle dozens of items into a single event booking, track delivery vs. pickup logistics, and collect advances upfront.',
+      'Bundle multiple items into a single event booking, track delivery vs. pickup logistics, and record advances upfront.',
     examples: ['Stage & Lighting Rigs', 'Furniture & Seating', 'Audio & Tents'],
     wins: [
       'Multi-asset bookings with delivery fee calculations',
@@ -204,7 +204,7 @@ export const INDUSTRIES: IndustryItem[] = [
     wins: [
       'Concierge-grade aesthetic matching luxury clients',
       'Strict refundable deposit & discount tracking',
-      'Instant WhatsApp confirmations & fitting alerts',
+      'One-tap WhatsApp confirmation & fitting message links',
     ],
   },
   {
@@ -234,14 +234,14 @@ export const FAQ_ITEMS: FaqItem[] = [
       'Rentive works today as a mobile-friendly, installable Web App (PWA) you can use on any desktop or phone browser — and add right to your home screen. Native Android and iOS apps are coming soon; tap any store badge to join the early-link list and get notified when they launch.',
   },
   {
-    question: 'How does Rentive prevent double-bookings?',
+    question: 'How does Rentive help prevent double-bookings?',
     answer:
-      'Whenever you check availability or build a booking, Rentive checks date overlaps across every upcoming and active reservation as well as assets currently in maintenance — flagging conflicts before you ever confirm.',
+      'Whenever you check availability or build a booking, Rentive checks date overlaps across upcoming and active reservations as well as assets marked in maintenance — flagging conflicts before you confirm.',
   },
   {
     question: 'Can I send GST-ready PDF invoices and WhatsApp reminders?',
     answer:
-      'Yes. Every booking generates a clean, itemized PDF invoice covering daily rates, delivery fees, protection plans, discounts, taxes, advance paid, refundable security deposits, and pending balance. You can send confirmations, invoices, and return reminders on WhatsApp in one tap.',
+      'Yes. Every booking generates an itemized PDF invoice covering daily rates, delivery fees, protection plans, discounts, taxes, advance paid, refundable security deposits, and pending balance. For GST split details (CGST/SGST/IGST), configure your shop state in settings once the updated invoicing release is live on your workspace. Today, WhatsApp messages open pre-filled in your own WhatsApp app in one tap (automated WhatsApp API sending is not live yet).',
   },
   {
     question: 'Which currencies and payment methods are supported?',
@@ -251,17 +251,17 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How does QR code scanning work?',
     answer:
-      'Every asset carries a unique SKU/ID that pairs with Rentive’s quick QR scanner to jump straight to availability, rental history, maintenance logs, and instant checkouts.',
+      'Every asset carries a unique SKU/ID that pairs with Rentive’s quick QR scanner to jump straight to availability, rental history, maintenance logs, and checkout.',
   },
   {
     question: 'Is my customer and revenue data secure?',
     answer:
-      'Absolutely. Rentive uses Supabase Authentication (email/password, Google, and GitHub sign-in) with PostgreSQL Row Level Security (RLS) so every workspace is strictly isolated. You can export your analytics reports to CSV and download PDF invoices anytime.',
+      'Rentive uses Supabase Authentication (email/password, Google, and GitHub sign-in) with PostgreSQL Row Level Security (RLS) so each workspace is isolated from others. You can export analytics reports to CSV and download PDF invoices anytime.',
   },
   {
-    question: 'Can I try Rentive before choosing a paid plan?',
+    question: 'How do the free trial, cancellations, refunds, and data retention work?',
     answer:
-      'Yes — every plan starts with a 14-day free trial with no credit card required. You can finish onboarding and create your first booking in under 2 minutes.',
+      'Every plan starts with a 14-day free trial with no credit card required. You can cancel anytime, and cancellations take effect at the end of your current billing period. Subscription fees are non-refundable for partial billing periods except where required by law. After a trial ends or subscription expires, workspace access pauses until you choose a plan; you may contact support to request a data export or permanent deletion.',
   },
   {
     question: 'How can I reach support or request a walkthrough?',

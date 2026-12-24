@@ -1,5 +1,6 @@
 import { Archive, CheckCircle, Clock, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui';
+import { formatCurrency } from '@/lib/utils';
 import type { Asset, AssetStatus } from '@/types';
 
 interface AssetOverviewTabProps {
@@ -33,9 +34,8 @@ export function AssetOverviewTab({
         <div className="grid grid-cols-2 gap-4 pt-2">
           <div className="bg-surface-muted rounded-lg p-3">
             <span className="text-ink-subtle block text-xs">Replacement Value</span>
-            <strong className="text-ink text-sm">
-              {currencySymbol}
-              {asset.replacementValue} {currencyCode}
+            <strong className="text-ink text-sm tabular-nums">
+              {formatCurrency(asset.replacementValue, currencySymbol)} {currencyCode}
             </strong>
           </div>
           <div className="bg-surface-muted rounded-lg p-3">

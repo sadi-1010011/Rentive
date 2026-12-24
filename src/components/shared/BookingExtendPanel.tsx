@@ -5,6 +5,7 @@ import { bookingsApi } from '@/api';
 import { Button } from '@/components/ui';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
+import { formatCurrency } from '@/lib/utils';
 import { getErrorMessage } from '@/types/api';
 
 interface BookingExtendPanelProps {
@@ -48,7 +49,7 @@ export function BookingExtendPanel({
         refetchType: 'all',
       });
       toast.success(
-        `Extended by ${res.addedDays} day${res.addedDays === 1 ? '' : 's'} (+${currencySymbol}${res.deltaAmount.toFixed(2)})`,
+        `Extended by ${res.addedDays} day${res.addedDays === 1 ? '' : 's'} (+${formatCurrency(res.deltaAmount, currencySymbol)})`,
       );
       setOpen(false);
       onExtended?.();

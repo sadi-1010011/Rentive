@@ -4,7 +4,7 @@ const GUARANTEES = [
   {
     icon: ShieldCheck,
     title: 'Tenant-Isolated Security',
-    desc: 'Every workspace is strictly isolated via PostgreSQL Row Level Security (RLS) so nobody else can view your business data.',
+    desc: 'Every workspace is isolated via PostgreSQL Row Level Security (RLS) so each account only accesses its own records.',
   },
   {
     icon: Lock,
@@ -13,13 +13,13 @@ const GUARANTEES = [
   },
   {
     icon: Download,
-    title: 'Zero Data Lock-In',
-    desc: 'Download itemized PDF invoices and export full CSV revenue & asset yield reports anytime you want.',
+    title: 'Export Your Data',
+    desc: 'Download itemized PDF invoices and export CSV revenue & asset yield reports anytime you want.',
   },
   {
     icon: Zap,
     title: 'Built for Speed',
-    desc: 'Mobile-first responsive design with Light, Dark, and System themes, real-time filtering, and instant PWA installation.',
+    desc: 'Mobile-first responsive design with Light, Dark, and System themes, filtering, and installable PWA support.',
   },
 ] as const;
 

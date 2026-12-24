@@ -105,12 +105,12 @@ export function RoiCalculatorSection() {
           {/* Output Card */}
           <div className="rounded-2xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] to-[#111110] p-6 text-[#f5f4f0] shadow-lg lg:col-span-5">
             <p className="text-[10.5px] font-bold tracking-widest text-[#d4af37] uppercase">
-              Estimated Monthly Impact
+              Illustrative Monthly Estimate
             </p>
 
             <div className="mt-5 space-y-4">
               <div>
-                <p className="text-xs text-[#c8c2b4]">Admin Time Saved</p>
+                <p className="text-xs text-[#c8c2b4]">Est. Admin Time Saved</p>
                 <p className="font-display tabular-nums text-3xl font-bold text-white">
                   {stats.hoursSavedMonthly} hrs
                   <span className="ml-1 text-xs font-medium text-[#948d7e]">/ month</span>
@@ -123,7 +123,8 @@ export function RoiCalculatorSection() {
                   <span className="ml-1 text-xs font-medium text-[#948d7e]">/ month</span>
                 </p>
                 <p className="mt-1 text-[10.5px] text-[#948d7e]">
-                  From avoided double-bookings &amp; uncollected balances
+                  Illustrative estimate only (assumes ~12 min/booking, ₹1,500 avg ticket, 3% slip
+                  rate) — actual results vary.
                 </p>
               </div>
             </div>

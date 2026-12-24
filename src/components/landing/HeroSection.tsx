@@ -69,8 +69,9 @@ export function HeroSection({
           </h1>
 
           <p className="text-ink-secondary mt-5 max-w-xl text-base leading-relaxed sm:text-[15.5px] lg:text-[16.5px]">
-            Track assets, eliminate double-bookings, scan QR codes, manage security deposits, send
-            GST-ready PDF invoices, and automate WhatsApp confirmations — from your phone or desk.
+            Track assets, check date overlaps to reduce double-bookings, scan QR codes, manage
+            security deposits, generate GST-ready PDF invoices, and share pre-filled WhatsApp
+            updates — from your phone or desk.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -115,7 +116,7 @@ export function HeroSection({
 
           <div className="text-ink-muted mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium">
             {[
-              '2-minute setup',
+              'Guided setup',
               'No credit card required',
               'Multi-currency (₹, $, €, £)',
               'Light & Dark mode',
@@ -143,10 +144,13 @@ export function HeroSection({
               <div className="flex items-center gap-2.5">
                 <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
                 <div>
-                  <p className="text-[11px] font-semibold tracking-wider text-[#948d7e] uppercase">
-                    Live Revenue
+                  <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-[#948d7e] uppercase">
+                    Sample Revenue
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tracking-normal text-[#ead078] normal-case">
+                      Sample data
+                    </span>
                   </p>
-                  <p className="text-xs font-medium text-[#c8c2b4]">Lumiere Studio Rentals</p>
+                  <p className="text-xs font-medium text-[#c8c2b4]">Lumiere Studio Rentals (sample)</p>
                 </div>
               </div>
 
@@ -275,7 +279,7 @@ export function HeroSection({
                 </div>
               </div>
               <div className="mt-3 rounded-lg bg-emerald-600/10 px-2.5 py-1.5 text-center text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
-                WhatsApp Confirmation Sent ✓
+                Ready to share on WhatsApp
               </div>
             </div>
           </div>

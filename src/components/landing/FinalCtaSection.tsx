@@ -25,8 +25,8 @@ export function FinalCtaSection({
               Ready to retire your rental spreadsheet?
             </h2>
             <p className="text-sm leading-relaxed text-[#c8c2b4] sm:text-base">
-              Launch your Rentive workspace in under 2 minutes. Free for 14 days — works on web
-              today, with Android and iOS coming soon.
+              Set up your Rentive workspace with guided onboarding. Free for 14 days — no credit
+              card required. Works on web today, with Android and iOS coming soon.
             </p>
             <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
               <Link

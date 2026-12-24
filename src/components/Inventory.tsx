@@ -61,7 +61,8 @@ export default function Inventory() {
 
   const { data: categories = [] } = useCategoriesQuery();
   const { data: bookings = [] } = useBookingsQuery();
-  const { data: assets = [], isLoading: isLoadingAssets } = useAssetsQuery();
+  const { data: assets = [], isLoading: isLoadingAssets, isFetching: isFetchingAssets } = useAssetsQuery();
+  const [isSearchPending, setIsSearchPending] = useState(false);
 
   const createAssetMutation = useCreateAssetMutation();
   const updateAssetMutation = useUpdateAssetMutation();
@@ -265,6 +266,7 @@ export default function Inventory() {
               <SearchInput
                 value={searchQuery}
                 onSearch={setSearchQuery}
+                onPendingChange={setIsSearchPending}
                 placeholder="Search equipment, IDs, SKUs..."
                 className="flex-1"
               />
@@ -330,7 +332,7 @@ export default function Inventory() {
               </div>
             </div>
 
-            {isLoadingAssets ? (
+            {isLoadingAssets || isSearchPending || (isFetchingAssets && filteredAssets.length === 0) ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 <SkeletonCard />
                 <SkeletonCard />

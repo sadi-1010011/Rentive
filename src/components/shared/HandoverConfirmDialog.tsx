@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Button, Modal } from '@/components/ui';
 import { formatDateTimeLocalInput } from '@/lib/domain/lateFee';
+import { formatDateTime } from '@/lib/utils';
 import type { Booking } from '@/types';
 
 interface HandoverConfirmDialogProps {
@@ -84,6 +85,11 @@ export function HandoverConfirmDialog({
               }}
               className="bg-surface-field border-edge text-ink focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none"
             />
+            {handoverInput && !isNaN(new Date(handoverInput).getTime()) && (
+              <p className="text-ink-muted ml-0.5 text-[11px]">
+                Selected: <strong className="text-ink">{formatDateTime(handoverInput)}</strong>
+              </p>
+            )}
             {error && (
               <p role="alert" className="text-danger text-xs">
                 {error}

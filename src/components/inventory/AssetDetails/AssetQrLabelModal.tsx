@@ -3,6 +3,7 @@ import { Download, Printer } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Button, Modal } from '@/components/ui';
 import { getAssetDetailsRoute } from '@/constants';
+import { formatCurrency } from '@/lib/utils';
 import type { Asset } from '@/types';
 
 interface AssetQrLabelModalProps {
@@ -86,7 +87,7 @@ export function AssetQrLabelModal({
     <img class="qr" src="${dataUrl}" alt="${escapeHtml(asset.sku)}" />
     <p class="name">${escapeHtml(asset.name)}</p>
     <p class="sku">${escapeHtml(asset.sku)}</p>
-    <p class="rate">${escapeHtml(`${currencySymbol}${asset.rate.toLocaleString('en-IN')}/day`)}</p>
+    <p class="rate">${escapeHtml(`${formatCurrency(asset.rate, currencySymbol)}/day`)}</p>
   </div>
   <script>window.onload = function() { window.print(); };</script>
 </body>
@@ -118,9 +119,8 @@ export function AssetQrLabelModal({
           )}
           <p className="truncate text-sm font-bold">{asset.name}</p>
           <p className="font-mono text-xs font-semibold text-gray-500">{asset.sku}</p>
-          <p className="mt-1 text-[11px] text-gray-500">
-            {currencySymbol}
-            {asset.rate.toLocaleString('en-IN')}/day
+          <p className="mt-1 text-[11px] text-gray-500 tabular-nums">
+            {formatCurrency(asset.rate, currencySymbol)}/day
           </p>
         </div>
 

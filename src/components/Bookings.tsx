@@ -47,6 +47,7 @@ import {
 } from '@/lib/domain';
 import { downloadInvoice } from '@/lib/pdfGenerator';
 import {
+  formatCurrency,
   formatDate,
   getCurrencySymbol,
   isBookingCurrentlyActive,
@@ -94,9 +95,10 @@ export default function Bookings() {
   const { user, setMobileDockHidden } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
 
-  const { data: bookings = [], isLoading: isLoadingBookings } = useBookingsQuery();
+  const { data: bookings = [], isLoading: isLoadingBookings, isFetching: isFetchingBookings } = useBookingsQuery();
   const { data: customers = [] } = useCustomersQuery();
   const { data: assets = [] } = useAssetsQuery();
+  const [isSearchPending, setIsSearchPending] = useState(false);
 
   const createCustomerMutation = useCreateCustomerMutation();
   const createBookingMutation = useCreateBookingMutation();
@@ -364,7 +366,7 @@ export default function Bookings() {
   useEffect(() => {
     if (isBackdatedStart) {
       setAlreadyHandedOver(true);
-      setActualHandoverAt((prev) => prev || formatDateTimeLocalInput(toLocalDateWithTime(startDate)));
+      setActualHandoverAt(formatDateTimeLocalInput(toLocalDateWithTime(startDate)));
     } else {
       setAlreadyHandedOver(false);
       setActualHandoverAt('');
@@ -466,9 +468,19 @@ export default function Bookings() {
   };
 
   const resetWizardState = () => {
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
     setEditingDraftId(null);
     setWizardStep(1);
+    setSelectedCustomer(customers[0] || null);
     setSelectedAssets([]);
+    setStartDate(formatDate(today));
+    setEndDate(formatDate(tomorrow));
+    setCurrentMonthView(new Date(today.getFullYear(), today.getMonth(), 1));
+    setDeliveryType('Pickup');
+    setPaymentMethod('Cash');
+    setDiscountType('Percentage');
     setAdvanceCollected('');
     setDepositCollected(String(SECURITY_DEPOSIT));
     setDiscountValue('');
@@ -603,7 +615,7 @@ export default function Bookings() {
             const savedId = res.data?.id || editingDraftId;
             setLastCreatedBookingIds([savedId]);
             setLastCreatedBooking(buildSnapshot(savedId));
-            setEditingDraftId(null);
+            resetWizardState();
             setShowWizard(false);
             setShowSuccessScreen(true);
             toast.success(isDraft ? 'Draft updated!' : 'Booking confirmed!');
@@ -617,6 +629,7 @@ export default function Bookings() {
       onSuccess: (data) => {
         setLastCreatedBookingIds([data.data.id]);
         setLastCreatedBooking(buildSnapshot(data.data.id));
+        resetWizardState();
         setShowWizard(false);
         setShowSuccessScreen(true);
         toast.success('Booking created successfully!');
@@ -695,7 +708,7 @@ export default function Bookings() {
       toast.success(
         remaining === 0
           ? 'Full balance recorded.'
-          : `Payment recorded. Remaining balance: ${currencySymbol}${remaining.toFixed(2)}`,
+          : `Payment recorded. Remaining balance: ${formatCurrency(remaining, currencySymbol)}`,
       );
       setViewingBooking(null);
     } catch (err: unknown) {
@@ -830,6 +843,7 @@ export default function Bookings() {
                   <SearchInput
                     value={searchQuery}
                     onSearch={setSearchQuery}
+                    onPendingChange={setIsSearchPending}
                     placeholder="Search bookings, ID, assets..."
                     className="w-full md:w-72"
                   />
@@ -877,7 +891,7 @@ export default function Bookings() {
                       page * DEFAULT_PAGE_SIZE,
                     )
               }
-              isLoading={isLoadingBookings}
+              isLoading={isLoadingBookings || isSearchPending || (isFetchingBookings && filteredBookings.length === 0)}
               isTransitioning={isTabTransitioning}
               activeTab={activeTab}
               currencySymbol={currencySymbol}

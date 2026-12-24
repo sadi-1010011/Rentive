@@ -87,7 +87,7 @@ export function MobileAppsSection({
                     <img src="/favicon.svg" alt="" className="h-5 w-5 rounded-md" />
                   </div>
                   <div className="rounded-xl bg-[#171715] p-3 text-white">
-                    <p className="text-[9px] text-[#948d7e] uppercase">This Month</p>
+                    <p className="text-[9px] text-[#948d7e] uppercase">This Month (Sample)</p>
                     <p className="font-display tabular-nums text-lg font-bold">₹4,82,500</p>
                     <p className="text-[9px] font-semibold text-emerald-400">+18.4% vs last mo</p>
                   </div>
@@ -130,7 +130,7 @@ export function MobileAppsSection({
                       <p className="text-[10.5px] font-bold">MacBook Pro M3</p>
                       <p className="text-[9px] text-[#948d7e]">Return due · 5:00 PM</p>
                       <div className="mt-2 rounded-lg bg-emerald-500/20 py-1 text-center text-[9px] font-bold text-emerald-300">
-                        Send WhatsApp Reminder
+                        Share on WhatsApp
                       </div>
                     </div>
                   </div>

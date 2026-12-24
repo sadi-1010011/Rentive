@@ -80,6 +80,20 @@ export function formatDate(date: Date | string): string {
 }
 
 /**
+ * Format a Date or ISO timestamp to an unambiguous Indian date & time string.
+ * e.g. "25 Dec 2026, 5:30 PM"
+ */
+export function formatDateTime(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (isNaN(d.getTime())) return String(date);
+  const hours24 = d.getHours();
+  const meridiem = hours24 >= 12 ? 'PM' : 'AM';
+  const hours12 = hours24 % 12 || 12;
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${hours12}:${minutes} ${meridiem}`;
+}
+
+/**
  * Calculate the number of days between two date strings.
  */
 export function calculateDaysBetween(startDate: string, endDate: string): number {
@@ -160,7 +174,11 @@ export function isBookingFuture(rawStartDate?: string, referenceDate: Date = new
   const startKey = toLocalDateKey(rawStartDate);
   const todayKey = toLocalDateKey(referenceDate);
   if (!startKey || !todayKey) return false;
-  return startKey > todayKey;
+  if (startKey > todayKey) return true;
+  if (startKey < todayKey) return false;
+  // Same calendar day: treat as early handover when scheduled pickup time has not arrived yet.
+  const startMs = Date.parse(rawStartDate);
+  return Number.isFinite(startMs) && startMs > referenceDate.getTime();
 }
 
 /**

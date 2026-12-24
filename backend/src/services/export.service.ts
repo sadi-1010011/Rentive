@@ -1,0 +1,113 @@
+export interface ExportRow {
+  [key: string]: unknown;
+}
+
+export interface WorkspaceExportBundle {
+  exportedAt: string;
+  tenantId: string;
+  assets: ExportRow[];
+  customers: ExportRow[];
+  bookings: ExportRow[];
+  payments: ExportRow[];
+  invoices: ExportRow[];
+}
+
+/**
+ * Neutralizes CSV spreadsheet formula injection (=, +, -, @, tab, CR) and quotes
+ * cells strictly per RFC 4180.
+ */
+export function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  let str =
+    typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function sectionToCsv(title: string, columns: string[], rows: ExportRow[]): string {
+  const header = columns.map(escapeCsvCell).join(',');
+  const body = rows.map((row) => columns.map((col) => escapeCsvCell(row[col])).join(','));
+  return [`# ${title}`, header, ...body].join('\n');
+}
+
+export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): string {
+  const sections = [
+    sectionToCsv(
+      'ASSETS',
+      ['id', 'name', 'sku', 'category_id', 'daily_rate', 'replacement_value', 'health_score', 'status', 'created_at'],
+      bundle.assets,
+    ),
+    sectionToCsv(
+      'CUSTOMERS',
+      ['id', 'name', 'email', 'phone', 'dob', 'address', 'tier', 'kyc_status', 'notes', 'created_at'],
+      bundle.customers,
+    ),
+    sectionToCsv(
+      'BOOKINGS',
+      ['id', 'customer_id', 'start_date', 'end_date', 'actual_handover_at', 'actual_return_at', 'status', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'total_amount', 'place_of_supply', 'delivery_type', 'insurance_type', 'payment_method', 'notes', 'created_at'],
+      bundle.bookings,
+    ),
+    sectionToCsv(
+      'PAYMENTS_LEDGER',
+      ['id', 'booking_id', 'amount', 'kind', 'direction', 'reversal_of', 'method', 'paid_at', 'note', 'created_at'],
+      bundle.payments,
+    ),
+    sectionToCsv(
+      'INVOICE_METADATA',
+      ['invoice_number', 'booking_id', 'status', 'issued_at', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'total_amount', 'place_of_supply'],
+      bundle.invoices,
+    ),
+  ];
+
+  return `${sections.join('\n\n')}\n`;
+}
+
+/**
+ * Strips any secret/share-token fields from bookings and builds a clean invoice metadata list.
+ */
+export function buildWorkspaceExportBundle(params: {
+  tenantId: string;
+  invoicePrefix?: string | null;
+  assets: ExportRow[];
+  customers: ExportRow[];
+  bookings: ExportRow[];
+  payments: ExportRow[];
+  exportedAt?: string;
+}): WorkspaceExportBundle {
+  const prefix = (params.invoicePrefix || 'INV').trim() || 'INV';
+
+  const safeBookings = params.bookings.map((b) => {
+    const { share_token: _omitShare, ...rest } = b;
+    void _omitShare;
+    return rest;
+  });
+
+  const invoices = safeBookings.map((b) => ({
+    invoice_number: `${prefix}-${String(b.id || '').slice(0, 8).toUpperCase()}`,
+    booking_id: b.id ?? null,
+    status: b.status ?? null,
+    issued_at: b.created_at ?? null,
+    subtotal: b.subtotal ?? 0,
+    discount: b.discount ?? 0,
+    tax_name: b.tax_name ?? null,
+    tax_rate: b.tax_rate ?? 0,
+    tax_amount: b.tax_amount ?? 0,
+    total_amount: b.total_amount ?? 0,
+    place_of_supply: b.place_of_supply ?? null,
+  }));
+
+  return {
+    exportedAt: params.exportedAt ?? new Date().toISOString(),
+    tenantId: params.tenantId,
+    assets: params.assets,
+    customers: params.customers,
+    bookings: safeBookings,
+    payments: params.payments,
+    invoices,
+  };
+}

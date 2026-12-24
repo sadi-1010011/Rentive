@@ -482,10 +482,22 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     const todayEnd = getEndOfToday();
     const isHandoverTarget = updates.status === 'Active' || updates.status === 'Out for Delivery';
 
-    if (isHandoverTarget && effectiveStart > todayEnd && confirm_early_handover !== true) {
+    if (isHandoverTarget && effectiveStart.getTime() > Date.now() && confirm_early_handover !== true) {
       throw new HttpError(
         409,
-        'This booking is scheduled to start in the future. Confirm early handover to proceed.',
+        'This booking is scheduled to start later. Confirm early handover to proceed.',
+      );
+    }
+
+    const isPostHandoverCancel =
+      updates.status === 'Cancelled' &&
+      existingBooking.status !== 'Cancelled' &&
+      (Boolean(existingBooking.actual_handover_at) ||
+        ['Active', 'Out for Delivery'].includes(existingBooking.status));
+    if (isPostHandoverCancel && req.body?.confirm_post_handover_cancel !== true) {
+      throw new HttpError(
+        409,
+        'This booking has already been handed over. Complete a return first or confirm post-handover cancellation.',
       );
     }
 
@@ -607,12 +619,15 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
       });
     }
   } else if (isNowCancelled && existingBooking.status !== 'Cancelled') {
-    if (currentLedger.rentCharged > 0) {
+    const cancelledBeforeHandover =
+      !existingBooking.actual_handover_at &&
+      !['Active', 'Out for Delivery'].includes(existingBooking.status);
+    if (cancelledBeforeHandover && currentLedger.rentCharged > 0) {
       ledgerEntries.push({
         kind: 'rent_credit',
         amount: currentLedger.rentCharged,
         method: 'System',
-        note: 'Booking cancelled — rental charge reversed',
+        note: 'Booking cancelled before handover — rental charge reversed',
       });
     }
   } else if (!wasDraft && isNowConfirmed && pricingFieldsChanged) {
@@ -766,7 +781,7 @@ export const addBookingPayment = asyncHandler(async (req: AuthRequest, res: Resp
 
   const { data: booking, error: bookingErr } = await supabase
     .from('bookings')
-    .select('id, status')
+    .select('id, status, actual_handover_at')
     .eq('id', bookingId)
     .eq('tenant_id', tenantId)
     .maybeSingle();
@@ -780,6 +795,18 @@ export const addBookingPayment = asyncHandler(async (req: AuthRequest, res: Resp
   }
   const amount = roundMoney(rawAmount);
   const kind = validateEnum(req.body?.kind, MANUAL_PAYMENT_KINDS, 'kind');
+
+  if (booking.status === 'Cancelled' && !booking.actual_handover_at) {
+    if (kind === 'deposit_applied') {
+      throw new HttpError(400, 'Cannot apply deposit to a booking cancelled before handover.');
+    }
+    if (kind !== 'deposit_refund') {
+      throw new HttpError(
+        400,
+        'Cannot record new charges or payments on a booking cancelled before handover.',
+      );
+    }
+  }
   const method = optionalString(req.body?.method) || (kind === 'deposit_applied' ? 'Deposit' : 'Cash');
   const note = optionalString(req.body?.note) ?? null;
   const paidAtRaw = optionalString(req.body?.paid_at);

@@ -45,7 +45,7 @@ const HIGHLIGHTS = [
   { label: 'Platforms', value: 'Web (Apps Soon)' },
   { label: 'Currencies', value: '4 Global (₹ $ € £)' },
   { label: 'Timezones', value: '6 Supported Zones' },
-  { label: 'Setup Time', value: 'Under 2 Minutes' },
+  { label: 'Setup', value: 'Guided 3-Step' },
 ] as const;
 
 interface AboutPageProps {
@@ -129,8 +129,8 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                 </p>
                 <p className="text-ink-secondary text-sm leading-relaxed sm:text-base">
                   Existing tools were either bloated desktop ERPs built in the 2000s or fragile
-                  spreadsheets that broke every weekend. {BRAND_META.name} brings conflict-free
-                  scheduling, QR lookup, GST-ready PDF invoices, WhatsApp messaging, maintenance
+                  spreadsheets that broke every weekend. {BRAND_META.name} brings date-overlap
+                  checking, QR lookup, GST-ready PDF invoices, one-tap WhatsApp sharing, maintenance
                   tracking, and yield analytics into one fast, mobile-first workspace.
                 </p>
               </div>
@@ -217,7 +217,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                 Industries We Serve
               </p>
               <h2 className="font-display text-ink mb-6 text-2xl font-bold tracking-tight sm:text-3xl">
-                Trusted across physical-asset rental verticals.
+                Designed for physical-asset rental verticals.
               </h2>
               <div className="flex flex-wrap justify-center gap-2.5">
                 {INDUSTRIES.map((ind) => (

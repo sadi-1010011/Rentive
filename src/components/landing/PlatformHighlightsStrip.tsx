@@ -2,9 +2,9 @@ import { Clock, Globe2, ShieldCheck, Smartphone } from 'lucide-react';
 
 const HIGHLIGHTS = [
   { icon: Smartphone, label: 'Works on Web', sub: 'Android & iOS coming soon' },
-  { icon: Clock, label: 'Under 2-Min Setup', sub: '3-step onboarding' },
+  { icon: Clock, label: 'Guided Setup', sub: '3-step onboarding' },
   { icon: Globe2, label: '4 Currencies · 6 Zones', sub: 'INR, USD, EUR, GBP' },
-  { icon: ShieldCheck, label: 'Row-Level Security', sub: 'Strictly isolated data' },
+  { icon: ShieldCheck, label: 'Row-Level Security', sub: 'Workspace-isolated data' },
 ] as const;
 
 export function PlatformHighlightsStrip() {

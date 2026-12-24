@@ -8,6 +8,7 @@ import {
   getBookingDailyRateSum,
   getScheduledReturnAt,
 } from '@/lib/domain/lateFee';
+import { formatDateTime } from '@/lib/utils';
 import type { Booking } from '@/types';
 import type { ReturnBookingPayload } from '@/types/api';
 
@@ -189,6 +190,11 @@ export function ReturnBookingModal({
               }}
               className="bg-surface-field border-edge text-ink focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none"
             />
+            {returnTimeInput && !isNaN(new Date(returnTimeInput).getTime()) && (
+              <p className="text-ink-muted ml-0.5 text-[11px]">
+                Selected: <strong className="text-ink">{formatDateTime(returnTimeInput)}</strong>
+              </p>
+            )}
           </div>
 
           {!calculation.isLate ? (

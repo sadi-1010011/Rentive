@@ -35,26 +35,26 @@ const FEATURE_TABS: FeatureTab[] = [
     label: 'Bookings & Deposits',
     icon: CalendarCheck2,
     eyebrow: '4-Step Booking Wizard',
-    title: 'From draft quote to handover in under 60 seconds.',
+    title: 'From draft quote to handover in 4 guided steps.',
     description:
       'Pick a customer, add single or multiple assets, choose pickup or delivery, apply protection plans or discounts, and track advance vs. refundable deposits automatically.',
     bullets: [
       'Real-time status flow: Draft → Upcoming → Active → Completed',
       'Built-in advance payment & security deposit math',
-      'Instant overdue payment & return alerts',
+      'In-app overdue payment & return alerts',
     ],
   },
   {
     id: 'inventory',
     label: 'Inventory & QR',
     icon: Package,
-    eyebrow: 'Conflict-Free Fleet Control',
+    eyebrow: 'Date-Overlap Protection',
     title: 'Know what is free, rented, or under repair at a glance.',
     description:
       'Organize assets into categories with SKUs, daily rates, replacement values, and health scores. Check date-range availability before confirming or scan QR codes at the counter.',
     bullets: [
-      'Zero double-bookings with date-overlap protection',
-      'QR code scanning for rapid counter lookup & checkout',
+      'Date-overlap checks to help prevent double-bookings',
+      'QR code scanning for counter lookup & checkout',
       'Availability, Rented & Maintenance live health tracking',
     ],
   },
@@ -62,13 +62,13 @@ const FEATURE_TABS: FeatureTab[] = [
     id: 'invoices',
     label: 'Invoices & WhatsApp',
     icon: FileText,
-    eyebrow: 'Automated Client Communication',
-    title: 'Send GST-ready PDF invoices & WhatsApp reminders effortlessly.',
+    eyebrow: 'Billing & Client Sharing',
+    title: 'Generate GST-ready PDF invoices & share updates on WhatsApp.',
     description:
-      'Give every client a polished billing experience. Automatically generate itemized PDF invoices and fire off confirmations, receipts, and return reminders on WhatsApp.',
+      'Give every client a clear billing experience. Generate itemized PDF invoices and open pre-filled confirmations, receipts, and return messages directly in WhatsApp (automated WhatsApp API is not live yet).',
     bullets: [
       'Itemized GST-ready PDF invoices with taxes & discounts',
-      'Automated WhatsApp confirmations & return reminders',
+      'One-tap pre-filled WhatsApp sharing links',
       'Clear breakdown of advance paid & pending balance due',
     ],
   },
@@ -94,9 +94,9 @@ function BookingMockup() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-ink-muted font-mono text-[10px] font-semibold uppercase">
-            Booking #RN-1048
+            Sample Preview · #RN-1048
           </p>
-          <p className="font-display text-ink text-base font-bold">Vikram Nair · VIP Gold</p>
+          <p className="font-display text-ink text-base font-bold">Vikram Nair (Sample)</p>
         </div>
         <span className="bg-brand-tint text-brand rounded-full px-2.5 py-1 text-[11px] font-bold">
           Ready for Pickup
@@ -207,8 +207,8 @@ function InvoicesMockup() {
     <div className="bg-surface border-edge space-y-4 rounded-2xl border p-5 shadow-lg sm:p-6">
       <div className="border-edge flex items-start justify-between border-b pb-3.5">
         <div>
-          <p className="font-display text-brand text-base font-bold">Lumiere Rentals</p>
-          <p className="text-ink-muted text-[10.5px]">GST-Ready Rental Invoice</p>
+          <p className="font-display text-brand text-base font-bold">Lumiere Rentals (Sample)</p>
+          <p className="text-ink-muted text-[10.5px]">Sample GST-Ready Rental Invoice</p>
         </div>
         <div className="text-right">
           <p className="text-ink font-mono text-xs font-bold">INV-2026-084</p>
@@ -254,19 +254,19 @@ function AnalyticsMockup() {
     <div className="bg-surface border-edge space-y-5 rounded-2xl border p-5 shadow-lg sm:p-6">
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-surface-field border-edge rounded-xl border p-3.5">
-          <p className="text-ink-muted text-[10px] font-semibold uppercase">YTD Revenue</p>
+          <p className="text-ink-muted text-[10px] font-semibold uppercase">Sample YTD Revenue</p>
           <p className="font-display text-ink tabular-nums mt-1 text-xl font-bold">₹54.1L</p>
-          <p className="text-success text-[10.5px] font-semibold">+41.6% YoY</p>
+          <p className="text-success text-[10.5px] font-semibold">+41.6% YoY (sample)</p>
         </div>
         <div className="bg-surface-field border-edge rounded-xl border p-3.5">
-          <p className="text-ink-muted text-[10px] font-semibold uppercase">Top Payment</p>
+          <p className="text-ink-muted text-[10px] font-semibold uppercase">Sample Payment Split</p>
           <p className="font-display text-ink mt-1 text-xl font-bold">UPI · 64%</p>
           <p className="text-ink-muted text-[10.5px]">Card 21% · Cash 15%</p>
         </div>
       </div>
 
       <div>
-        <p className="text-ink-muted mb-3 text-[11px] font-semibold">Monthly Revenue Trend</p>
+        <p className="text-ink-muted mb-3 text-[11px] font-semibold">Sample Monthly Revenue Trend</p>
         <div className="flex h-32 items-end justify-between gap-2.5">
           {bars.map((bar) => (
             <div key={bar.label} className="flex flex-1 flex-col items-center gap-1.5">

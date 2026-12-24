@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import {
   formatCurrency,
   formatDate,
+  formatDateTime,
   calculateDaysBetween,
   generateId,
   cn,
@@ -184,6 +185,16 @@ describe('booking date and status helpers', () => {
     expect(isBookingFuture('2026-12-26', refToday)).toBe(true);
     expect(isBookingFuture('2026-12-17', refToday)).toBe(false);
     expect(isBookingFuture('2026-12-10', refToday)).toBe(false);
+
+    // Same-day timestamp check: earlier than pickup time => true, after pickup time => false
+    const morningRef = new Date('2026-12-25T05:00:00.000Z');
+    const eveningRef = new Date('2026-12-25T15:00:00.000Z');
+    expect(isBookingFuture('2026-12-25T12:00:00.000Z', morningRef)).toBe(true);
+    expect(isBookingFuture('2026-12-25T12:00:00.000Z', eveningRef)).toBe(false);
+
+    // Unambiguous Indian datetime display
+    expect(formatDateTime(new Date(2026, 11, 25, 17, 30, 0))).toBe('25 Dec 2026, 5:30 PM');
+    expect(formatDateTime(new Date(2026, 0, 5, 9, 5, 0))).toBe('5 Jan 2026, 9:05 AM');
 
     expect(isBookingCurrentlyActive('Active', '2026-12-26', refToday)).toBe(false);
     expect(isBookingCurrentlyActive('Active', '2028-09-01', refToday)).toBe(false);

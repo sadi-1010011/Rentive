@@ -636,6 +636,13 @@ export const profileApi = {
     insuranceBasicRate?: number;
     insurancePremiumRate?: number;
   }) => api.put('/auth/profile', payload),
+  exportData: async (format: 'json' | 'csv'): Promise<Blob> => {
+    const response = await api.get<Blob>(`/auth/export`, {
+      params: { format },
+      responseType: 'blob',
+    });
+    return response.data;
+  },
   deleteAccount: (confirmation: 'DELETE') =>
     api.delete('/auth/account', { data: { confirmation } }),
   saveOnboardingStep: async (params: {

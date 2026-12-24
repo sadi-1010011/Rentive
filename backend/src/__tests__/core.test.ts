@@ -27,6 +27,7 @@ import {
   resolveGstState,
   validateCanonicalIndianState,
   validateSacCode,
+  validateTaxId,
 } from '../utils/gst';
 import {
   evaluateBookingAssetsForTransition,
@@ -748,5 +749,15 @@ describe('GST backend validation utils', () => {
     assert.equal(resolveGstState(null, '99AAAAA0000A1Z5'), null);
     assert.equal(resolveGstState(null, '25AAAAA0000A1Z5'), null);
     assert.equal(resolveGstState(null, '28AAAAA0000A1Z5'), null);
+
+    // Server-side taxId validation rejects invalid 15-char GSTIN state prefixes, uppercases valid ones,
+    // keeps blank as null, and leaves non-GSTIN tax IDs untouched.
+    assert.equal(validateTaxId('32aaaaa0000a1z5'), '32AAAAA0000A1Z5');
+    assert.equal(validateTaxId(''), null);
+    assert.equal(validateTaxId('   '), null);
+    assert.equal(validateTaxId('VAT-998877'), 'VAT-998877');
+    assert.throws(() => validateTaxId('99AAAAA0000A1Z5'), /not a recognized Indian GST state code/i);
+    assert.throws(() => validateTaxId('00AAAAA0000A1Z5'), /not a recognized Indian GST state code/i);
+    assert.throws(() => validateTaxId('28AAAAA0000A1Z5'), /not a recognized Indian GST state code/i);
   });
 });

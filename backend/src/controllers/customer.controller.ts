@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
+import { recordAuditLog } from '../services/audit.service';
 import { getAdminClient } from '../services/supabase';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
@@ -199,14 +200,34 @@ export const deleteCustomer = asyncHandler(async (req: AuthRequest, res: Respons
 
 const VERIFICATION_STATUSES = ['Pending', 'Verified', 'Rejected'] as const;
 
+const SIGNED_DOCUMENT_URL_TTL_SECONDS = 60 * 5; // 5-minute expiring access
+
 function isStoragePath(urlOrPath: string): boolean {
   return !/^https?:\/\//i.test(urlOrPath);
+}
+
+function isTenantOwnedStoragePath(urlOrPath: string, tenantId: string): boolean {
+  return (
+    urlOrPath.startsWith(`${tenantId}/`) &&
+    !urlOrPath.includes('..') &&
+    !urlOrPath.includes('\\')
+  );
 }
 
 export const getCustomerDocuments = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const customerId = requireUuid(req.params.id, 'customer id');
   const supabase = getAdminClient();
+
+  const { data: customer, error: custErr } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('id', customerId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (custErr) throw custErr;
+  if (!customer) throw new HttpError(404, 'Customer not found');
 
   const { data: docs, error } = await supabase
     .from('customer_documents')
@@ -222,12 +243,26 @@ export const getCustomerDocuments = asyncHandler(async (req: AuthRequest, res: R
       if (!doc.document_url || !isStoragePath(doc.document_url)) {
         return { ...doc, signed_url: doc.document_url };
       }
+      if (!isTenantOwnedStoragePath(doc.document_url, tenantId)) {
+        return { ...doc, signed_url: null };
+      }
       const { data: signed } = await supabase.storage
         .from('customer-documents')
-        .createSignedUrl(doc.document_url, 60 * 30);
+        .createSignedUrl(doc.document_url, SIGNED_DOCUMENT_URL_TTL_SECONDS);
       return { ...doc, signed_url: signed?.signedUrl ?? null };
     }),
   );
+
+  if (enriched.length > 0 && !req.isDemo) {
+    await recordAuditLog(supabase as never, {
+      tenantId,
+      actorUserId: tenantId,
+      action: 'document_view',
+      resourceType: 'customer_document',
+      resourceId: customerId,
+      metadata: { count: enriched.length },
+    });
+  }
 
   res.json(enriched);
 });
@@ -238,6 +273,9 @@ export const addCustomerDocument = asyncHandler(async (req: AuthRequest, res: Re
   const { document_type, document_url } = req.body;
 
   const validUrl = requireString(document_url, 'document_url');
+  if (isStoragePath(validUrl) && !isTenantOwnedStoragePath(validUrl, tenantId)) {
+    throw new HttpError(403, 'Document path does not belong to this workspace.');
+  }
   const validType = optionalString(document_type) || 'Identity Document';
 
   const supabase = getAdminClient();
@@ -335,5 +373,15 @@ export const deleteCustomerDocument = asyncHandler(async (req: AuthRequest, res:
     .eq('tenant_id', tenantId);
 
   if (error) throw error;
+
+  await recordAuditLog(supabase as never, {
+    tenantId,
+    actorUserId: tenantId,
+    action: 'document_delete',
+    resourceType: 'customer_document',
+    resourceId: docId,
+    metadata: { customerId },
+  });
+
   res.json({ message: 'Document deleted successfully' });
 });
