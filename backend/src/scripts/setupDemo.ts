@@ -51,7 +51,7 @@ async function main() {
       password: randomPassword,
       email_confirm: true,
       ban_duration: BAN_DURATION_PERMANENT,
-      user_metadata: { is_demo: true },
+      user_metadata: { is_demo: true, full_name: DEMO_BUSINESS_NAME },
     });
     if (error || !data.user) {
       throw new Error(`Failed to create demo auth user: ${error?.message || 'unknown error'}`);
