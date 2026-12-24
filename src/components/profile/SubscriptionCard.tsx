@@ -78,6 +78,7 @@ export function SubscriptionCard() {
   const { user } = useAppStore();
   const [data, setData] = useState<BillingSubscriptionResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
   const [checkingOutPlan, setCheckingOutPlan] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<'idle' | 'confirming' | 'delayed'>('idle');
@@ -105,9 +106,10 @@ export function SubscriptionCard() {
     try {
       const res = await billingApi.getSubscription();
       setData(res);
+      setLoadError(null);
       return res;
-    } catch {
-      // Silently ignore if billing table/route is unavailable offline
+    } catch (err) {
+      setLoadError(getErrorMessage(err, 'Unable to load subscription details right now.'));
       return null;
     } finally {
       setLoading(false);
@@ -215,6 +217,7 @@ export function SubscriptionCard() {
             }
 
             setConfirmState('confirming');
+            toast.info('Payment received, activating your plan...');
             pollForWebhookActivation(resp.razorpay_order_id, resp.razorpay_payment_id, planName);
           } catch (err) {
             toast.error(
@@ -246,6 +249,11 @@ export function SubscriptionCard() {
     const latest = await loadSubscription();
     if (latest?.subscription.status === 'active' && confirmState === 'delayed') {
       setConfirmState('idle');
+      const activePlanName =
+        latest.subscription.plan_id === 'trial'
+          ? 'Trial'
+          : latest.plans[latest.subscription.plan_id]?.name || latest.subscription.plan_id;
+      toast.success(`Your ${activePlanName} plan is now active!`);
     }
   };
 
@@ -260,7 +268,27 @@ export function SubscriptionCard() {
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <Card>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-5 text-xs">
+          <div className="flex items-center gap-2 text-ink-secondary">
+            <AlertCircle className="text-ink-muted h-4 w-4 shrink-0" />
+            <span>{loadError || 'Unable to load subscription details right now.'}</span>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={<RefreshCw className="h-3.5 w-3.5" />}
+            onClick={() => void loadSubscription()}
+          >
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const { subscription, usage, razorpayConfigured, plans } = data;
   const currentPlanLabel =
@@ -316,10 +344,38 @@ export function SubscriptionCard() {
                     : 'Your plan has expired. Choose a plan below to continue.'
                 : subscription.plan_id === 'trial' && subscription.trial_ends_at
                   ? `Trial ends ${formatDate(subscription.trial_ends_at)}`
-                  : subscription.current_period_end
-                    ? `Renews / active through ${formatDate(subscription.current_period_end)} (${subscription.billing_cycle})`
-                    : 'Manage or upgrade your plan below.'}
+                  : subscription.current_period_start && subscription.current_period_end
+                    ? `Active ${formatDate(subscription.current_period_start)} – ${formatDate(subscription.current_period_end)} (${subscription.billing_cycle})`
+                    : subscription.current_period_end
+                      ? `Renews / active through ${formatDate(subscription.current_period_end)} (${subscription.billing_cycle})`
+                      : 'Manage or upgrade your plan below.'}
             </p>
+            {subscription.plan_id !== 'trial' &&
+              (subscription.last_receipt_reference ||
+                subscription.razorpay_payment_id ||
+                subscription.last_payment_amount_paise) && (
+                <p className="text-ink-subtle mt-1 text-[11px] tabular-nums">
+                  {[
+                    subscription.last_receipt_reference
+                      ? `Receipt: ${subscription.last_receipt_reference}`
+                      : null,
+                    subscription.last_payment_amount_paise
+                      ? `${formatCurrency(
+                          subscription.last_payment_amount_paise / 100,
+                          subscription.last_payment_currency === 'INR' ||
+                            !subscription.last_payment_currency
+                            ? '₹'
+                            : `${subscription.last_payment_currency} `,
+                        )}`
+                      : null,
+                    subscription.razorpay_payment_id
+                      ? `Payment ID: ${subscription.razorpay_payment_id}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
           </div>
           <div className="w-full sm:w-48">
             <div className="mb-1 flex justify-between text-[11px] font-semibold">
@@ -356,13 +412,13 @@ export function SubscriptionCard() {
         {confirmState === 'confirming' && (
           <div className="bg-brand-tint/60 border-edge-strong/60 text-ink flex items-center gap-2.5 rounded-xl border p-3 text-xs">
             <Loader2 className="text-brand h-4 w-4 shrink-0 animate-spin" />
-            <span>Confirming your payment... Your plan will update automatically.</span>
+            <span>Payment received, activating your plan... This will update automatically.</span>
           </div>
         )}
 
         {confirmState === 'delayed' && (
           <div className="bg-brand-tint/60 border-edge-strong/60 text-ink flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs">
-            <span>Payment received — your plan will activate shortly.</span>
+            <span>Payment received, activating shortly. Refresh to check your plan status.</span>
             <Button
               type="button"
               variant="secondary"

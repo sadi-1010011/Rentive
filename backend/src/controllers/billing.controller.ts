@@ -9,11 +9,13 @@ import {
   PLAN_CATALOG,
   buildWebhookEventKey,
   computeNextPeriodEnd,
+  computePeriodStart,
   createRazorpayOrder,
   getPlanAmountPaise,
   isRazorpayConfigured,
   isRazorpayWebhookConfigured,
   resolveEffectiveSubscriptionStatus,
+  resolveReceiptReference,
   sanitizePaymentFailureReason,
   validateCapturedPayment,
   verifyRazorpayPaymentSignature,
@@ -21,14 +23,28 @@ import {
   type BillingCycle,
   type CapturedPaymentEntity,
   type PaidPlanId,
+  type RazorpayNotes,
 } from '../services/razorpay.service';
 import { asyncHandler, HttpError } from '../utils/httpError';
-import { requireString, validateEnum } from '../utils/validation';
+import { isValidUuid, requireString, validateEnum } from '../utils/validation';
 
 interface RefundEntity {
   id?: string;
   payment_id?: string;
-  notes?: { tenant_id?: string };
+  notes?: RazorpayNotes;
+}
+
+interface OrderEntity {
+  id?: string;
+  receipt?: string | null;
+  notes?: RazorpayNotes;
+}
+
+export interface BillingWebhookDeps {
+  getClient?: () => ReturnType<typeof getAdminClient>;
+  isWebhookConfigured?: () => boolean;
+  webhookSecret?: string;
+  now?: () => Date;
 }
 
 function getAssetLimitForPlan(planId: string): number | null {
@@ -66,6 +82,7 @@ async function ensureSubscriptionRow(tenantId: string) {
 }
 
 async function updateWebhookEvent(
+  supabase: ReturnType<typeof getAdminClient>,
   eventKey: string,
   patch: {
     status: 'processing' | 'processed' | 'ignored' | 'failed';
@@ -76,7 +93,6 @@ async function updateWebhookEvent(
     processed_at?: string | null;
   },
 ) {
-  const supabase = getAdminClient();
   const { error } = await supabase
     .from('billing_webhook_events')
     .update(patch)
@@ -87,6 +103,11 @@ async function updateWebhookEvent(
       `[Billing Webhook] Failed to update event ${eventKey} status=${patch.status}: ${error.message}\n`,
     );
   }
+}
+
+function getSafeTenantUuid(candidate?: string | null): string | null {
+  const trimmed = candidate?.trim() || '';
+  return isValidUuid(trimmed) ? trimmed : null;
 }
 
 export const getSubscription = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -170,6 +191,7 @@ export const createCheckoutOrder = asyncHandler(async (req: AuthRequest, res: Re
       pending_plan_id: planId,
       pending_billing_cycle: billingCycle,
       pending_amount_paise: order.amount,
+      pending_receipt_reference: order.receipt,
       last_payment_status: 'pending',
       last_payment_error: null,
       last_payment_failed_at: null,
@@ -237,319 +259,396 @@ export const verifyPayment = asyncHandler(async (req: AuthRequest, res: Response
   });
 });
 
-export const handleRazorpayWebhook = asyncHandler(async (req: Request, res: Response) => {
-  if (!isRazorpayWebhookConfigured()) {
-    process.stderr.write(
-      '[Billing Webhook] Webhook received, but webhook signing secret is not configured. Returning 503 for retry.\n',
-    );
-    res.status(503).json({ error: PAYMENTS_UNAVAILABLE_MESSAGE });
-    return;
-  }
+export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
+  const getClient = deps.getClient ?? getAdminClient;
+  const checkWebhookConfigured = deps.isWebhookConfigured ?? isRazorpayWebhookConfigured;
+  const getNow = deps.now ?? (() => new Date());
 
-  const signature = String(req.headers['x-razorpay-signature'] || '');
-  const rawBody = (req as Request & { rawBody?: string }).rawBody || '';
-
-  if (!verifyRazorpayWebhookSignature(rawBody, signature)) {
-    throw new HttpError(401, 'Invalid webhook signature.');
-  }
-
-  const eventType = String(req.body?.event || '');
-  const payment = req.body?.payload?.payment?.entity as CapturedPaymentEntity | undefined;
-  const order = req.body?.payload?.order?.entity as { id?: string } | undefined;
-  const refund = req.body?.payload?.refund?.entity as RefundEntity | undefined;
-  const eventIdHeader = req.headers['x-razorpay-event-id'];
-  const entityId = payment?.id || refund?.id || order?.id || null;
-  const eventKey = buildWebhookEventKey(
-    typeof eventIdHeader === 'string' ? eventIdHeader : undefined,
-    eventType,
-    entityId,
-  );
-
-  const supabase = getAdminClient();
-
-  // Atomically claim event key for idempotency
-  const { error: claimErr } = await supabase.from('billing_webhook_events').insert({
-    event_key: eventKey,
-    event_type: eventType,
-    razorpay_payment_id: payment?.id ?? refund?.payment_id ?? null,
-    razorpay_order_id: payment?.order_id ?? order?.id ?? null,
-    tenant_id: payment?.notes?.tenant_id ?? refund?.notes?.tenant_id ?? null,
-    status: 'processing',
-  });
-
-  if (claimErr) {
-    if (claimErr.code === '23505') {
-      const { data: existingEvent, error: lookupErr } = await supabase
-        .from('billing_webhook_events')
-        .select('status')
-        .eq('event_key', eventKey)
-        .maybeSingle();
-
-      if (lookupErr) throw lookupErr;
-
-      if (existingEvent && existingEvent.status === 'failed') {
-        const { error: retryErr } = await supabase
-          .from('billing_webhook_events')
-          .update({
-            status: 'processing',
-            error_message: null,
-          })
-          .eq('event_key', eventKey);
-        if (retryErr) throw retryErr;
-      } else {
-        res.json({ received: true, verified: true, duplicate: true });
-        return;
-      }
-    } else {
-      throw claimErr;
+  return asyncHandler(async (req: Request, res: Response) => {
+    if (!checkWebhookConfigured()) {
+      process.stderr.write(
+        '[Billing Webhook] Webhook received, but webhook verification is not configured. Returning 503 for retry.\n',
+      );
+      res.status(503).json({ error: PAYMENTS_UNAVAILABLE_MESSAGE });
+      return;
     }
-  }
 
-  try {
-    if (eventType === 'payment.captured' || eventType === 'order.paid') {
-      const noteTenantId = payment?.notes?.tenant_id?.trim() || null;
-      let existingSub = null;
+    const signature = String(req.headers['x-razorpay-signature'] || '');
+    const rawBody = (req as Request & { rawBody?: string }).rawBody || '';
 
-      if (noteTenantId) {
-        const { data, error } = await supabase
-          .from('subscriptions')
-          .select('*')
-          .eq('tenant_id', noteTenantId)
+    if (!verifyRazorpayWebhookSignature(rawBody, signature, deps.webhookSecret)) {
+      process.stderr.write(
+        '[Billing Webhook] Rejected webhook request due to invalid signature.\n',
+      );
+      throw new HttpError(401, 'Invalid webhook signature.');
+    }
+
+    const eventType = String(req.body?.event || '');
+    const payment = req.body?.payload?.payment?.entity as CapturedPaymentEntity | undefined;
+    const order = req.body?.payload?.order?.entity as OrderEntity | undefined;
+    const refund = req.body?.payload?.refund?.entity as RefundEntity | undefined;
+    const eventIdHeader = req.headers['x-razorpay-event-id'];
+    const entityId = payment?.id || refund?.id || order?.id || null;
+    const eventKey = buildWebhookEventKey(
+      typeof eventIdHeader === 'string' ? eventIdHeader : undefined,
+      eventType,
+      entityId,
+    );
+    const resolvedOrderId = payment?.order_id ?? order?.id ?? null;
+    const safeInitialTenantId = getSafeTenantUuid(
+      payment?.notes?.tenant_id ?? order?.notes?.tenant_id ?? refund?.notes?.tenant_id ?? null,
+    );
+
+    const supabase = getClient();
+
+    // Atomically claim event key for idempotency
+    const { error: claimErr } = await supabase.from('billing_webhook_events').insert({
+      event_key: eventKey,
+      event_type: eventType,
+      razorpay_payment_id: payment?.id ?? refund?.payment_id ?? null,
+      razorpay_order_id: resolvedOrderId,
+      tenant_id: safeInitialTenantId,
+      status: 'processing',
+    });
+
+    if (claimErr) {
+      if (claimErr.code === '23505') {
+        const { data: existingEvent, error: lookupErr } = await supabase
+          .from('billing_webhook_events')
+          .select('status')
+          .eq('event_key', eventKey)
           .maybeSingle();
-        if (error) throw error;
-        existingSub = data;
-      }
 
-      const validation = validateCapturedPayment(payment, existingSub);
-      if (!validation.valid) {
-        process.stderr.write(
-          `[Billing Webhook] Ignoring ${eventType} (${eventKey}): ${validation.reason}\n`,
+        if (lookupErr) throw lookupErr;
+
+        if (existingEvent && existingEvent.status === 'failed') {
+          const { error: retryErr } = await supabase
+            .from('billing_webhook_events')
+            .update({
+              status: 'processing',
+              error_message: null,
+            })
+            .eq('event_key', eventKey);
+          if (retryErr) throw retryErr;
+        } else {
+          res.json({ received: true, verified: true, duplicate: true });
+          return;
+        }
+      } else {
+        throw claimErr;
+      }
+    }
+
+    try {
+      const now = getNow();
+      const nowIso = now.toISOString();
+
+      if (eventType === 'payment.captured' || eventType === 'order.paid') {
+        const rawNoteTenantId =
+          payment?.notes?.tenant_id?.trim() || order?.notes?.tenant_id?.trim() || null;
+        const noteTenantId = getSafeTenantUuid(rawNoteTenantId);
+
+        if (rawNoteTenantId && !noteTenantId) {
+          process.stderr.write(
+            `[Billing Webhook] Ignoring ${eventType} (${eventKey}): invalid tenant_id format\n`,
+          );
+          await updateWebhookEvent(supabase, eventKey, {
+            status: 'ignored',
+            error_message: 'Invalid tenant_id format in payment notes',
+            processed_at: nowIso,
+          });
+          res.json({ received: true, verified: true, ignored: true });
+          return;
+        }
+
+        let existingSub = null;
+
+        if (noteTenantId) {
+          const { data, error } = await supabase
+            .from('subscriptions')
+            .select('*')
+            .eq('tenant_id', noteTenantId)
+            .maybeSingle();
+          if (error) throw error;
+          existingSub = data;
+        } else if (resolvedOrderId) {
+          const { data, error } = await supabase
+            .from('subscriptions')
+            .select('*')
+            .eq('pending_order_id', resolvedOrderId)
+            .maybeSingle();
+          if (error) throw error;
+          existingSub = data;
+        }
+
+        // Guard against cross-tenant order replay when a note tenant differs from the pending order owner
+        if (resolvedOrderId && noteTenantId) {
+          const { data: orderOwnerSub, error: ownerErr } = await supabase
+            .from('subscriptions')
+            .select('tenant_id')
+            .eq('pending_order_id', resolvedOrderId)
+            .maybeSingle();
+          if (ownerErr) throw ownerErr;
+          if (orderOwnerSub && orderOwnerSub.tenant_id !== noteTenantId) {
+            process.stderr.write(
+              `[Billing Webhook] Ignoring ${eventType} (${eventKey}): order belongs to a different tenant\n`,
+            );
+            await updateWebhookEvent(supabase, eventKey, {
+              status: 'ignored',
+              error_message: 'Order does not belong to the specified tenant',
+              tenant_id: noteTenantId,
+              processed_at: nowIso,
+            });
+            res.json({ received: true, verified: true, ignored: true });
+            return;
+          }
+        }
+
+        const validation = validateCapturedPayment(payment, existingSub, order?.notes);
+        if (!validation.valid) {
+          process.stderr.write(
+            `[Billing Webhook] Ignoring ${eventType} (${eventKey}): ${validation.reason}\n`,
+          );
+          await updateWebhookEvent(supabase, eventKey, {
+            status: 'ignored',
+            error_message: validation.reason.slice(0, 240),
+            tenant_id: existingSub?.tenant_id ?? noteTenantId,
+            processed_at: nowIso,
+          });
+          res.json({ received: true, verified: true, ignored: true });
+          return;
+        }
+
+        // Payment-level idempotency (protects against order.paid + payment.captured both arriving)
+        if (
+          existingSub &&
+          existingSub.status === 'active' &&
+          payment?.id &&
+          existingSub.razorpay_payment_id === payment.id
+        ) {
+          await updateWebhookEvent(supabase, eventKey, {
+            status: 'processed',
+            tenant_id: validation.tenantId,
+            razorpay_payment_id: payment.id,
+            razorpay_order_id: resolvedOrderId,
+            processed_at: nowIso,
+          });
+          res.json({ received: true, verified: true, duplicate: true });
+          return;
+        }
+
+        const periodStart = computePeriodStart(existingSub, now);
+        const periodEnd = computeNextPeriodEnd(
+          validation.billingCycle,
+          existingSub?.status === 'active' ? existingSub.current_period_end : null,
+          now,
         );
-        await updateWebhookEvent(eventKey, {
-          status: 'ignored',
-          error_message: validation.reason.slice(0, 240),
-          tenant_id: noteTenantId,
-          processed_at: new Date().toISOString(),
+        const receiptReference = resolveReceiptReference({
+          orderReceipt: order?.receipt,
+          pendingReceipt: existingSub?.pending_receipt_reference,
+          orderId: resolvedOrderId,
+          pendingOrderId: existingSub?.pending_order_id,
         });
-        res.json({ received: true, verified: true, ignored: true });
-        return;
-      }
 
-      // Payment-level idempotency (protects against order.paid + payment.captured both arriving)
-      if (
-        existingSub &&
-        existingSub.status === 'active' &&
-        payment?.id &&
-        existingSub.razorpay_payment_id === payment.id
-      ) {
-        await updateWebhookEvent(eventKey, {
+        const { error: upsertErr } = await supabase.from('subscriptions').upsert(
+          {
+            tenant_id: validation.tenantId,
+            plan_id: validation.planId,
+            billing_cycle: validation.billingCycle,
+            status: 'active',
+            current_period_start: periodStart,
+            current_period_end: periodEnd,
+            razorpay_order_id: resolvedOrderId,
+            razorpay_payment_id: payment?.id ?? null,
+            last_payment_amount_paise: validation.amountPaise,
+            last_payment_currency: validation.currency,
+            last_receipt_reference: receiptReference,
+            pending_order_id: null,
+            pending_plan_id: null,
+            pending_billing_cycle: null,
+            pending_amount_paise: null,
+            pending_receipt_reference: null,
+            last_payment_status: 'captured',
+            last_payment_error: null,
+            last_payment_failed_at: null,
+            updated_at: nowIso,
+          },
+          { onConflict: 'tenant_id' },
+        );
+
+        if (upsertErr) throw upsertErr;
+
+        const { error: notifErr } = await supabase.from('notifications').insert({
+          tenant_id: validation.tenantId,
+          title: `Upgraded to ${PLAN_CATALOG[validation.planId].name} Plan`,
+          message: `Your ${validation.billingCycle} subscription is now active through ${formatDate(periodEnd)}.`,
+          type: 'success',
+          link: '/profile',
+          is_read: false,
+        });
+
+        if (notifErr) {
+          process.stderr.write(
+            `[Billing Webhook] Notification insert failed for tenant=${validation.tenantId}: ${notifErr.message}\n`,
+          );
+        }
+
+        await updateWebhookEvent(supabase, eventKey, {
           status: 'processed',
           tenant_id: validation.tenantId,
-          razorpay_payment_id: payment.id,
-          razorpay_order_id: payment.order_id ?? null,
-          processed_at: new Date().toISOString(),
-        });
-        res.json({ received: true, verified: true, duplicate: true });
-        return;
-      }
-
-      const periodEnd = computeNextPeriodEnd(
-        validation.billingCycle,
-        existingSub?.status === 'active' ? existingSub.current_period_end : null,
-      );
-      const nowIso = new Date().toISOString();
-
-      const { error: upsertErr } = await supabase.from('subscriptions').upsert(
-        {
-          tenant_id: validation.tenantId,
-          plan_id: validation.planId,
-          billing_cycle: validation.billingCycle,
-          status: 'active',
-          current_period_end: periodEnd,
-          razorpay_order_id: payment?.order_id ?? order?.id ?? null,
           razorpay_payment_id: payment?.id ?? null,
-          pending_order_id: null,
-          pending_plan_id: null,
-          pending_billing_cycle: null,
-          pending_amount_paise: null,
-          last_payment_status: 'captured',
-          last_payment_error: null,
-          last_payment_failed_at: null,
-          updated_at: nowIso,
-        },
-        { onConflict: 'tenant_id' },
-      );
-
-      if (upsertErr) throw upsertErr;
-
-      const { error: notifErr } = await supabase.from('notifications').insert({
-        tenant_id: validation.tenantId,
-        title: `Upgraded to ${PLAN_CATALOG[validation.planId].name} Plan`,
-        message: `Your ${validation.billingCycle} subscription is now active through ${formatDate(periodEnd)}.`,
-        type: 'success',
-        link: '/profile',
-        is_read: false,
-      });
-
-      if (notifErr) {
-        process.stderr.write(
-          `[Billing Webhook] Notification insert failed for tenant=${validation.tenantId}: ${notifErr.message}\n`,
-        );
-      }
-
-      await updateWebhookEvent(eventKey, {
-        status: 'processed',
-        tenant_id: validation.tenantId,
-        razorpay_payment_id: payment?.id ?? null,
-        razorpay_order_id: payment?.order_id ?? order?.id ?? null,
-        processed_at: nowIso,
-      });
-
-      res.json({ received: true, verified: true });
-      return;
-    }
-
-    if (eventType === 'payment.failed') {
-      let tenantId = payment?.notes?.tenant_id?.trim() || null;
-
-      if (!tenantId && payment?.order_id) {
-        const { data: matchedSub, error: lookupErr } = await supabase
-          .from('subscriptions')
-          .select('tenant_id')
-          .eq('pending_order_id', payment.order_id)
-          .maybeSingle();
-        if (lookupErr) throw lookupErr;
-        tenantId = matchedSub?.tenant_id ?? null;
-      }
-
-      if (!tenantId) {
-        await updateWebhookEvent(eventKey, {
-          status: 'ignored',
-          error_message: 'Unable to match failed payment to tenant',
-          processed_at: new Date().toISOString(),
+          razorpay_order_id: resolvedOrderId,
+          processed_at: nowIso,
         });
-        res.json({ received: true, verified: true, ignored: true });
+
+        res.json({ received: true, verified: true });
         return;
       }
 
-      const safeReason = sanitizePaymentFailureReason(payment?.error_description);
-      const nowIso = new Date().toISOString();
-
-      // Never activate or wipe out an existing plan/trial on a failed payment.
-      const { error: updateErr } = await supabase
-        .from('subscriptions')
-        .update({
-          last_payment_status: 'failed',
-          last_payment_error: safeReason,
-          last_payment_failed_at: nowIso,
-          updated_at: nowIso,
-        })
-        .eq('tenant_id', tenantId);
-
-      if (updateErr) throw updateErr;
-
-      const { error: notifErr } = await supabase.from('notifications').insert({
-        tenant_id: tenantId,
-        title: 'Subscription payment failed',
-        message: safeReason,
-        type: 'warning',
-        link: '/profile',
-        is_read: false,
-      });
-
-      if (notifErr) {
-        process.stderr.write(
-          `[Billing Webhook] Failure notification insert failed for tenant=${tenantId}: ${notifErr.message}\n`,
+      if (eventType === 'payment.failed') {
+        let tenantId = getSafeTenantUuid(
+          payment?.notes?.tenant_id ?? order?.notes?.tenant_id ?? null,
         );
-      }
 
-      await updateWebhookEvent(eventKey, {
-        status: 'processed',
-        tenant_id: tenantId,
-        razorpay_payment_id: payment?.id ?? null,
-        razorpay_order_id: payment?.order_id ?? null,
-        processed_at: nowIso,
-      });
+        if (!tenantId && resolvedOrderId) {
+          const { data: matchedSub, error: lookupErr } = await supabase
+            .from('subscriptions')
+            .select('tenant_id')
+            .eq('pending_order_id', resolvedOrderId)
+            .maybeSingle();
+          if (lookupErr) throw lookupErr;
+          tenantId = matchedSub?.tenant_id ?? null;
+        }
 
-      res.json({ received: true, verified: true });
-      return;
-    }
+        if (!tenantId) {
+          await updateWebhookEvent(supabase, eventKey, {
+            status: 'ignored',
+            error_message: 'Unable to match failed payment to tenant',
+            processed_at: nowIso,
+          });
+          res.json({ received: true, verified: true, ignored: true });
+          return;
+        }
 
-    if (eventType === 'refund.processed') {
-      const refundedPaymentId = refund?.payment_id || payment?.id || null;
-      let tenantId =
-        refund?.notes?.tenant_id?.trim() || payment?.notes?.tenant_id?.trim() || null;
+        const safeReason = sanitizePaymentFailureReason(payment?.error_description);
 
-      if (!tenantId && refundedPaymentId) {
-        const { data: matchedSub, error: lookupErr } = await supabase
+        // Never activate or wipe out an existing plan/trial on a failed payment.
+        const { error: updateErr } = await supabase
           .from('subscriptions')
-          .select('tenant_id')
-          .eq('razorpay_payment_id', refundedPaymentId)
-          .maybeSingle();
-        if (lookupErr) throw lookupErr;
-        tenantId = matchedSub?.tenant_id ?? null;
-      }
+          .update({
+            last_payment_status: 'failed',
+            last_payment_error: safeReason,
+            last_payment_failed_at: nowIso,
+            updated_at: nowIso,
+          })
+          .eq('tenant_id', tenantId);
 
-      if (!tenantId) {
-        await updateWebhookEvent(eventKey, {
-          status: 'ignored',
-          error_message: 'Unable to match refund to tenant',
-          processed_at: new Date().toISOString(),
+        if (updateErr) throw updateErr;
+
+        const { error: notifErr } = await supabase.from('notifications').insert({
+          tenant_id: tenantId,
+          title: 'Subscription payment failed',
+          message: safeReason,
+          type: 'warning',
+          link: '/profile',
+          is_read: false,
         });
-        res.json({ received: true, verified: true, ignored: true });
+
+        if (notifErr) {
+          process.stderr.write(
+            `[Billing Webhook] Failure notification insert failed for tenant=${tenantId}: ${notifErr.message}\n`,
+          );
+        }
+
+        await updateWebhookEvent(supabase, eventKey, {
+          status: 'processed',
+          tenant_id: tenantId,
+          razorpay_payment_id: payment?.id ?? null,
+          razorpay_order_id: resolvedOrderId,
+          processed_at: nowIso,
+        });
+
+        res.json({ received: true, verified: true });
         return;
       }
 
-      const nowIso = new Date().toISOString();
-
-      // Record refund status without altering subscription status (per approved plan).
-      const { error: updateErr } = await supabase
-        .from('subscriptions')
-        .update({
-          last_payment_status: 'refunded',
-          updated_at: nowIso,
-        })
-        .eq('tenant_id', tenantId);
-
-      if (updateErr) throw updateErr;
-
-      const { error: notifErr } = await supabase.from('notifications').insert({
-        tenant_id: tenantId,
-        title: 'Payment refunded',
-        message: 'A recent subscription payment refund has been processed.',
-        type: 'info',
-        link: '/profile',
-        is_read: false,
-      });
-
-      if (notifErr) {
-        process.stderr.write(
-          `[Billing Webhook] Refund notification insert failed for tenant=${tenantId}: ${notifErr.message}\n`,
+      if (eventType === 'refund.processed') {
+        const refundedPaymentId = refund?.payment_id || payment?.id || null;
+        let tenantId = getSafeTenantUuid(
+          refund?.notes?.tenant_id ?? payment?.notes?.tenant_id ?? null,
         );
+
+        if (!tenantId && refundedPaymentId) {
+          const { data: matchedSub, error: lookupErr } = await supabase
+            .from('subscriptions')
+            .select('tenant_id')
+            .eq('razorpay_payment_id', refundedPaymentId)
+            .maybeSingle();
+          if (lookupErr) throw lookupErr;
+          tenantId = matchedSub?.tenant_id ?? null;
+        }
+
+        if (!tenantId) {
+          await updateWebhookEvent(supabase, eventKey, {
+            status: 'ignored',
+            error_message: 'Unable to match refund to tenant',
+            processed_at: nowIso,
+          });
+          res.json({ received: true, verified: true, ignored: true });
+          return;
+        }
+
+        // Record refund status without altering subscription status (per approved plan).
+        const { error: updateErr } = await supabase
+          .from('subscriptions')
+          .update({
+            last_payment_status: 'refunded',
+            updated_at: nowIso,
+          })
+          .eq('tenant_id', tenantId);
+
+        if (updateErr) throw updateErr;
+
+        const { error: notifErr } = await supabase.from('notifications').insert({
+          tenant_id: tenantId,
+          title: 'Payment refunded',
+          message: 'A recent subscription payment refund has been processed.',
+          type: 'info',
+          link: '/profile',
+          is_read: false,
+        });
+
+        if (notifErr) {
+          process.stderr.write(
+            `[Billing Webhook] Refund notification insert failed for tenant=${tenantId}: ${notifErr.message}\n`,
+          );
+        }
+
+        await updateWebhookEvent(supabase, eventKey, {
+          status: 'processed',
+          tenant_id: tenantId,
+          razorpay_payment_id: refundedPaymentId,
+          processed_at: nowIso,
+        });
+
+        res.json({ received: true, verified: true });
+        return;
       }
 
-      await updateWebhookEvent(eventKey, {
-        status: 'processed',
-        tenant_id: tenantId,
-        razorpay_payment_id: refundedPaymentId,
+      await updateWebhookEvent(supabase, eventKey, {
+        status: 'ignored',
         processed_at: nowIso,
       });
-
-      res.json({ received: true, verified: true });
-      return;
+      res.json({ received: true, verified: true, ignored: true });
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      await updateWebhookEvent(supabase, eventKey, {
+        status: 'failed',
+        error_message: errMsg.slice(0, 240),
+      });
+      throw err;
     }
+  });
+}
 
-    await updateWebhookEvent(eventKey, {
-      status: 'ignored',
-      processed_at: new Date().toISOString(),
-    });
-    res.json({ received: true, verified: true, ignored: true });
-  } catch (err) {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    await updateWebhookEvent(eventKey, {
-      status: 'failed',
-      error_message: errMsg.slice(0, 240),
-    });
-    throw err;
-  }
-});
+export const handleRazorpayWebhook = createRazorpayWebhookHandler();

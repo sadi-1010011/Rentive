@@ -159,6 +159,7 @@ describe('razorpay service', () => {
       planId: 'growth',
       billingCycle: 'monthly',
       amountPaise: 2499 * 100,
+      currency: 'INR',
     });
 
     assert.equal(

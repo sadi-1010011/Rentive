@@ -203,6 +203,7 @@ export interface BillingSubscriptionResponse {
     billing_cycle: 'monthly' | 'annual';
     status: string;
     trial_ends_at: string | null;
+    current_period_start?: string | null;
     current_period_end: string | null;
     razorpay_order_id?: string | null;
     razorpay_payment_id?: string | null;
@@ -210,6 +211,9 @@ export interface BillingSubscriptionResponse {
     pending_plan_id?: 'starter' | 'growth' | 'business' | null;
     pending_billing_cycle?: 'monthly' | 'annual' | null;
     last_payment_status?: 'pending' | 'captured' | 'failed' | 'refunded' | null;
+    last_payment_amount_paise?: number | null;
+    last_payment_currency?: string | null;
+    last_receipt_reference?: string | null;
     last_payment_error?: string | null;
     last_payment_failed_at?: string | null;
   };

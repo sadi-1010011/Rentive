@@ -68,11 +68,12 @@ export async function createRazorpayOrder(params: {
   billingCycle: BillingCycle;
   tenantId: string;
   receipt: string;
-}): Promise<{ id: string; amount: number; currency: string; keyId: string }> {
+}): Promise<{ id: string; amount: number; currency: string; receipt: string; keyId: string }> {
   const keyId = process.env.RAZORPAY_KEY_ID!;
   const keySecret = process.env.RAZORPAY_KEY_SECRET!;
   const amount = getPlanAmountPaise(params.planId, params.billingCycle);
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+  const receipt = params.receipt.slice(0, 40);
 
   const response = await fetch('https://api.razorpay.com/v1/orders', {
     method: 'POST',
@@ -83,7 +84,7 @@ export async function createRazorpayOrder(params: {
     body: JSON.stringify({
       amount,
       currency: 'INR',
-      receipt: params.receipt.slice(0, 40),
+      receipt,
       notes: {
         tenant_id: params.tenantId,
         plan_id: params.planId,
@@ -97,8 +98,19 @@ export async function createRazorpayOrder(params: {
     throw new Error(`Razorpay order creation failed (${response.status}): ${errText.slice(0, 200)}`);
   }
 
-  const order = (await response.json()) as { id: string; amount: number; currency: string };
-  return { id: order.id, amount: order.amount, currency: order.currency, keyId };
+  const order = (await response.json()) as {
+    id: string;
+    amount: number;
+    currency: string;
+    receipt?: string;
+  };
+  return {
+    id: order.id,
+    amount: order.amount,
+    currency: order.currency,
+    receipt: (order.receipt || receipt).slice(0, 40),
+    keyId,
+  };
 }
 
 export function verifyRazorpayPaymentSignature(
@@ -146,24 +158,29 @@ export function buildWebhookEventKey(
   return `${safeType}:${safeEntity}`;
 }
 
+export interface RazorpayNotes {
+  tenant_id?: string;
+  plan_id?: string;
+  billing_cycle?: string;
+}
+
 export interface CapturedPaymentEntity {
   id?: string;
   order_id?: string;
   amount?: number;
   currency?: string;
+  status?: string;
   error_description?: string | null;
-  notes?: {
-    tenant_id?: string;
-    plan_id?: string;
-    billing_cycle?: string;
-  };
+  notes?: RazorpayNotes;
 }
 
 export interface PendingSubscriptionExpectation {
+  tenant_id?: string | null;
   pending_order_id?: string | null;
   pending_plan_id?: string | null;
   pending_billing_cycle?: string | null;
   pending_amount_paise?: number | null;
+  pending_receipt_reference?: string | null;
 }
 
 export type CapturedPaymentValidationResult =
@@ -173,30 +190,48 @@ export type CapturedPaymentValidationResult =
       planId: PaidPlanId;
       billingCycle: BillingCycle;
       amountPaise: number;
+      currency: string;
     }
   | { valid: false; reason: string };
 
 export function validateCapturedPayment(
   payment: CapturedPaymentEntity | undefined,
   expected?: PendingSubscriptionExpectation | null,
+  orderNotes?: RazorpayNotes | null,
 ): CapturedPaymentValidationResult {
   if (!payment) {
     return { valid: false, reason: 'Missing payment entity' };
   }
 
-  const tenantId = payment.notes?.tenant_id?.trim() || '';
+  if (payment.status && payment.status !== 'captured') {
+    return { valid: false, reason: `Payment status is not captured: ${payment.status}` };
+  }
+
+  const noteTenantId = payment.notes?.tenant_id?.trim() || orderNotes?.tenant_id?.trim() || '';
+  const tenantId = noteTenantId || expected?.tenant_id?.trim() || '';
   if (!tenantId) {
     return { valid: false, reason: 'Missing tenant_id in payment notes' };
   }
 
-  const rawPlanId = payment.notes?.plan_id?.trim() || expected?.pending_plan_id?.trim() || '';
+  if (noteTenantId && expected?.tenant_id && noteTenantId !== expected.tenant_id) {
+    return { valid: false, reason: 'Tenant mismatch against matched subscription order' };
+  }
+
+  const rawPlanId =
+    payment.notes?.plan_id?.trim() ||
+    orderNotes?.plan_id?.trim() ||
+    expected?.pending_plan_id?.trim() ||
+    '';
   if (!(PAID_PLANS as readonly string[]).includes(rawPlanId)) {
     return { valid: false, reason: `Unsupported plan_id: ${rawPlanId || 'empty'}` };
   }
   const planId = rawPlanId as PaidPlanId;
 
   const rawCycle =
-    payment.notes?.billing_cycle?.trim() || expected?.pending_billing_cycle?.trim() || 'monthly';
+    payment.notes?.billing_cycle?.trim() ||
+    orderNotes?.billing_cycle?.trim() ||
+    expected?.pending_billing_cycle?.trim() ||
+    'monthly';
   if (!(BILLING_CYCLES as readonly string[]).includes(rawCycle)) {
     return { valid: false, reason: `Unsupported billing_cycle: ${rawCycle}` };
   }
@@ -234,7 +269,55 @@ export function validateCapturedPayment(
     }
   }
 
-  return { valid: true, tenantId, planId, billingCycle, amountPaise: expectedAmount };
+  return {
+    valid: true,
+    tenantId,
+    planId,
+    billingCycle,
+    amountPaise: expectedAmount,
+    currency: payment.currency,
+  };
+}
+
+export function resolveReceiptReference(params: {
+  orderReceipt?: string | null;
+  pendingReceipt?: string | null;
+  orderId?: string | null;
+  pendingOrderId?: string | null;
+}): string | null {
+  const fromOrder = params.orderReceipt?.trim();
+  if (fromOrder) return fromOrder.slice(0, 80);
+
+  if (
+    params.pendingReceipt?.trim() &&
+    params.orderId &&
+    params.pendingOrderId &&
+    params.orderId === params.pendingOrderId
+  ) {
+    return params.pendingReceipt.trim().slice(0, 80);
+  }
+
+  return null;
+}
+
+export function computePeriodStart(
+  existing?: {
+    status?: string | null;
+    current_period_start?: string | null;
+    current_period_end?: string | null;
+  } | null,
+  now = new Date(),
+): string {
+  const endMs = existing?.current_period_end ? Date.parse(existing.current_period_end) : Number.NaN;
+  if (
+    existing?.status === 'active' &&
+    existing.current_period_start &&
+    Number.isFinite(endMs) &&
+    endMs > now.getTime()
+  ) {
+    return existing.current_period_start;
+  }
+  return now.toISOString();
 }
 
 export function computeNextPeriodEnd(
