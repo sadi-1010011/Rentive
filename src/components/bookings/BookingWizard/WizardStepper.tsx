@@ -35,7 +35,7 @@ export function WizardStepper({
           type="button"
           aria-label={currentStep > 1 ? 'Previous step' : 'Close wizard'}
           onClick={onBackOrClose}
-          className="hover:bg-surface-subtle text-brand -ml-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors"
+          className="hover:bg-surface-subtle text-brand -ml-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -51,7 +51,7 @@ export function WizardStepper({
           type="button"
           aria-label="Cancel booking"
           onClick={onCancel}
-          className="hover:bg-surface-subtle text-ink-subtle -mr-2 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors"
+          className="hover:bg-surface-subtle text-ink-subtle -mr-2 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors"
         >
           <X className="h-5 w-5" />
         </button>

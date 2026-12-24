@@ -58,7 +58,7 @@ export function DesktopSidebar({
   ];
 
   return (
-    <aside className="bg-surface-alt border-edge sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r md:flex md:w-52 md:p-3.5 lg:w-56 lg:p-4 xl:w-60 xl:p-5">
+    <aside className="bg-surface-alt border-edge sticky top-0 hidden h-screen shrink-0 flex-col justify-between overflow-y-auto border-r md:flex md:w-52 md:p-3.5 lg:w-56 lg:p-4 xl:w-60 xl:p-5">
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -104,11 +104,11 @@ export function DesktopSidebar({
                     className="bg-surface border-edge absolute inset-0 rounded-xl border shadow-sm"
                   />
                 )}
-                <div className="relative z-10 flex items-center gap-3">
+                <div className="relative z-10 flex min-w-0 items-center gap-3">
                   <Icon
-                    className={`h-4 w-4 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
+                    className={`h-4 w-4 shrink-0 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
                   />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </div>
                 {isActive && (
                   <span className="bg-brand-accent relative z-10 h-1.5 w-1.5 rounded-full" />
@@ -142,11 +142,11 @@ export function DesktopSidebar({
                       className="bg-surface border-edge absolute inset-0 rounded-xl border shadow-sm"
                     />
                   )}
-                  <div className="relative z-10 flex items-center gap-3">
+                  <div className="relative z-10 flex min-w-0 items-center gap-3">
                     <Icon
-                      className={`h-4 w-4 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
+                      className={`h-4 w-4 shrink-0 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
                     />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge > 0 ? (
                     <span className="relative z-10 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -171,7 +171,7 @@ export function DesktopSidebar({
             onFocus={() => prefetchRoute(ROUTES.PROFILE)}
             onPointerDown={() => prefetchRoute(ROUTES.PROFILE)}
             onClick={() => navigate(ROUTES.PROFILE)}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl p-2.5 text-left transition-[padding] duration-150 group-focus-within:pr-11 group-hover:pr-11 lg:p-3"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl p-2.5 text-left transition-[padding] duration-150 group-focus-within:pr-11 group-hover:pr-11 lg:p-3 [@media(hover:none)]:pr-11"
           >
             <div className="bg-surface-subtle text-ink flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold shadow-inner lg:h-9 lg:w-9">
               {user?.avatar ? (
@@ -193,7 +193,7 @@ export function DesktopSidebar({
             onClick={() => setShowLogoutConfirm(true)}
             aria-label="Log out"
             title="Log out"
-            className="text-ink-muted hover:text-danger bg-surface-muted pointer-events-none absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-red-50 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-red-400/40 focus-visible:outline-none dark:hover:bg-red-950/50"
+            className="text-ink-muted hover:text-danger bg-surface-muted pointer-events-none absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-red-50 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-red-400/40 focus-visible:outline-none dark:hover:bg-red-950/50 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
           >
             <LogOut className="h-4 w-4" />
           </button>

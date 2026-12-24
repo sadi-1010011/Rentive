@@ -167,7 +167,7 @@ export default function CalendarView() {
       />
 
       <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-3">
-        <div className="bg-surface border-edge rounded-2xl border p-6 shadow-sm md:p-5 lg:col-span-2 lg:p-6">
+        <div className="bg-surface border-edge rounded-2xl border p-4 shadow-sm md:p-5 lg:col-span-2 lg:p-6">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-ink text-lg font-bold">
               {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
@@ -192,7 +192,7 @@ export default function CalendarView() {
             </div>
           </div>
 
-          <div className="text-ink-muted mb-2 grid grid-cols-7 gap-2 text-center text-xs font-semibold">
+          <div className="text-ink-muted mb-2 grid grid-cols-7 gap-1 text-center text-xs font-semibold sm:gap-2">
             {WEEKDAYS.map((day) => (
               <div key={day} className="py-2">
                 {day}
@@ -200,7 +200,7 @@ export default function CalendarView() {
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
             {days.map((date, index) => {
               if (!date) return <div key={`empty-${index}`} className="aspect-square" />;
 
@@ -215,7 +215,7 @@ export default function CalendarView() {
                   type="button"
                   whileTap={{ scale: 0.92 }}
                   onClick={() => setSelectedDate(date)}
-                  className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border text-sm font-bold transition-colors ${
+                  className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border text-xs font-bold transition-colors sm:text-sm ${
                     isSelected
                       ? 'bg-brand text-brand-contrast border-brand shadow-md'
                       : isToday
@@ -227,7 +227,7 @@ export default function CalendarView() {
                 >
                   <span>{parseInt(date.split('-')[2], 10)}</span>
                   {dayItems.length > 0 && (
-                    <div className="absolute bottom-1.5 flex gap-0.5">
+                    <div className="absolute bottom-1 flex gap-0.5">
                       {dayItems.slice(0, 3).map((item) => (
                         <div
                           key={item.id}
@@ -245,7 +245,7 @@ export default function CalendarView() {
         <div className="bg-surface border-edge h-fit rounded-2xl border p-6 shadow-sm">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h3 className="text-ink flex items-center gap-2 text-sm font-bold">
-              <CalendarIcon className="text-brand h-4 w-4" />
+              <CalendarIcon className="text-brand h-4 w-4 shrink-0" />
               Agenda for {formatDate(selectedDate)}
             </h3>
             <button
@@ -288,8 +288,8 @@ export default function CalendarView() {
                       type="booking"
                     />
                   </div>
-                  <h4 className="text-ink mb-1 text-sm font-bold">{item.assetName}</h4>
-                  <p className="text-ink-secondary mb-3 text-xs">Renter: {item.renter}</p>
+                  <h4 className="text-ink mb-1 text-sm font-bold break-words">{item.assetName}</h4>
+                  <p className="text-ink-secondary mb-3 text-xs break-words">Renter: {item.renter}</p>
 
                   <div className="space-y-1.5">
                     <div className="flex gap-2">
@@ -302,7 +302,7 @@ export default function CalendarView() {
                             ? `cal-reason-${item.id}`
                             : undefined
                         }
-                        className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition-all ${
+                        className={`min-h-10 flex-1 rounded-lg py-2 text-xs font-bold transition-all ${
                           item.isDisabled
                             ? 'bg-surface-subtle text-ink-subtle cursor-not-allowed'
                             : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] hover:bg-[#222222]'
@@ -313,7 +313,7 @@ export default function CalendarView() {
                       <button
                         type="button"
                         onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${item.bookingId}`)}
-                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
+                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors"
                         title="View Booking"
                         aria-label="View Booking"
                       >
@@ -323,7 +323,7 @@ export default function CalendarView() {
                         <button
                           type="button"
                           onClick={() => navigate(getAssetDetailsRoute(item.assetId!))}
-                          className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex cursor-pointer items-center justify-center rounded-lg border px-2 transition-colors"
+                          className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors"
                           title="View Asset"
                           aria-label="View Asset"
                         >

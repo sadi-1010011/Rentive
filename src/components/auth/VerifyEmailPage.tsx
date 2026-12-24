@@ -87,29 +87,28 @@ export default function VerifyEmailPage() {
   const isExpired = expiryLeft <= 0;
 
   return (
-    <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
-      <div className="absolute top-4 left-4 z-20">
+    <div className="bg-canvas text-ink relative flex min-h-screen flex-col overflow-hidden p-4 font-sans">
+      <div className="z-20 mb-4 flex w-full shrink-0 items-center justify-between gap-2">
         <Link
           to={ROUTES.LANDING}
           className="text-ink-secondary hover:text-ink inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           Back to home
         </Link>
-      </div>
-      <div className="absolute top-4 right-4 z-20">
         <ThemeSwitcher compact layoutId="verifyEmailThemeSwitcher" />
       </div>
 
       <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
       <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
 
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
-        className="bg-surface shadow-ink/5 border-edge z-10 w-full max-w-md space-y-6 rounded-2xl border p-6 shadow-xl md:p-9"
-      >
+      <div className="z-10 flex flex-1 items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+          className="bg-surface shadow-ink/5 border-edge w-full max-w-md space-y-6 rounded-2xl border p-6 shadow-xl md:p-9"
+        >
         <div className="flex flex-col items-center text-center">
           <div className="bg-brand-tint text-brand mb-4 flex h-14 w-14 items-center justify-center rounded-2xl">
             <Mail className="h-7 w-7" />
@@ -120,7 +119,7 @@ export default function VerifyEmailPage() {
           <p className="text-ink-muted mt-2 text-sm leading-relaxed">
             We sent a verification link to{' '}
             {email ? (
-              <span className="text-ink font-semibold">{email}</span>
+              <span className="text-ink font-semibold break-all">{email}</span>
             ) : (
               'your email address'
             )}
@@ -130,7 +129,7 @@ export default function VerifyEmailPage() {
 
         {/* Expiry Timer Banner */}
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs ${
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
             isExpired
               ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
               : 'border-edge bg-surface-field text-ink-secondary'
@@ -204,6 +203,7 @@ export default function VerifyEmailPage() {
           </Link>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }

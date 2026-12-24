@@ -72,11 +72,12 @@ export default function Analytics() {
         subtitle="Deep insights into revenue performance and asset yield ratios."
         hideTitleOnMobile
         actions={
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
             <Button
               variant="secondary"
               size="md"
               onClick={handleExport}
+              className="whitespace-nowrap"
               icon={
                 downloadSuccess ? (
                   <CheckCircle2 className="h-4 w-4 text-green-600" />

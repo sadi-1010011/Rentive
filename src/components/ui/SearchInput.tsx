@@ -82,7 +82,7 @@ export function SearchInput({
         placeholder={placeholder}
         aria-label={ariaLabel || placeholder}
         className={cn(
-          'bg-surface border-edge text-ink placeholder-ink-faint w-full rounded-xl border py-2.5 pr-9 pl-10 text-sm',
+          'bg-surface border-edge text-ink placeholder-ink-faint w-full rounded-xl border py-2.5 pr-10 pl-10 text-sm',
           'focus:ring-brand-accent/30 focus:border-brand-accent shadow-xs transition-colors focus:ring-2 focus:outline-none',
         )}
       />
@@ -90,7 +90,7 @@ export function SearchInput({
         <button
           type="button"
           onClick={handleClear}
-          className="hover:bg-surface-subtle text-ink-muted absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-md p-0.5"
+          className="hover:bg-surface-subtle text-ink-muted absolute top-1/2 right-1.5 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg"
           aria-label="Clear search"
         >
           <X className="h-3.5 w-3.5" />

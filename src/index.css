@@ -94,6 +94,7 @@ body {
   background-color: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  overflow-x: clip;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;

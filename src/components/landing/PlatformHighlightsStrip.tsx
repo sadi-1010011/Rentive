@@ -10,7 +10,7 @@ const HIGHLIGHTS = [
 export function PlatformHighlightsStrip() {
   return (
     <section className="border-edge bg-surface border-y py-6 sm:py-7">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-5 px-4 sm:px-6 lg:grid-cols-4 lg:gap-6 lg:px-8">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-4 px-4 min-[420px]:grid-cols-2 sm:gap-5 sm:px-6 lg:grid-cols-4 lg:gap-6 lg:px-8">
         {HIGHLIGHTS.map((item) => {
           const Icon = item.icon;
           return (
@@ -19,8 +19,8 @@ export function PlatformHighlightsStrip() {
                 <Icon className="h-4.5 w-4.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-ink truncate text-xs font-bold sm:text-[13px]">{item.label}</p>
-                <p className="text-ink-muted truncate text-[11px]">{item.sub}</p>
+                <p className="text-ink text-xs font-bold sm:text-[13px]">{item.label}</p>
+                <p className="text-ink-muted text-[11px]">{item.sub}</p>
               </div>
             </div>
           );

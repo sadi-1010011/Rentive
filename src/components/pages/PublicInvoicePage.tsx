@@ -105,12 +105,12 @@ export default function PublicInvoicePage() {
 
       {/* Top Action Bar (hidden when printing) */}
       <header className="border-edge bg-canvas/85 sticky top-0 z-20 border-b backdrop-blur-xl print:hidden">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
-          <div className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="Rentive logo" className="h-7 w-7 rounded-lg" />
-            <span className="font-display text-sm font-bold">{business.name}</span>
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <img src="/favicon.svg" alt="Rentive logo" className="h-7 w-7 shrink-0 rounded-lg" />
+            <span className="font-display truncate text-sm font-bold">{business.name}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <ThemeSwitcher compact layoutId="publicInvoiceTheme" />
             <Button
               variant="primary"
@@ -136,11 +136,11 @@ export default function PublicInvoicePage() {
                   className="mb-2.5 max-h-11 max-w-[160px] object-contain"
                 />
               )}
-              <h1 className="font-display text-brand dark:text-brand-accent text-2xl font-bold tracking-tight">
+              <h1 className="font-display text-brand dark:text-brand-accent text-2xl font-bold tracking-tight break-words">
                 {business.name}
               </h1>
               {business.address && (
-                <p className="text-ink-muted mt-1 text-xs">{business.address}</p>
+                <p className="text-ink-muted mt-1 text-xs break-words">{business.address}</p>
               )}
               {shopStateLabel && (
                 <p className="text-ink-muted mt-0.5 text-xs">State: {shopStateLabel}</p>
@@ -178,11 +178,11 @@ export default function PublicInvoicePage() {
               <p className="text-ink-muted mb-1.5 text-[11px] font-bold tracking-widest uppercase">
                 Billed To
               </p>
-              <p className="text-ink text-base font-bold">
+              <p className="text-ink text-base font-bold break-words">
                 {booking.customers?.name || 'Customer'}
               </p>
               {booking.customers?.email && (
-                <p className="text-ink-secondary text-xs">{booking.customers.email}</p>
+                <p className="text-ink-secondary text-xs break-all">{booking.customers.email}</p>
               )}
               {booking.customers?.phone && (
                 <p className="text-ink-secondary text-xs">{booking.customers.phone}</p>

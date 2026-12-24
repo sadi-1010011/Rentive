@@ -135,7 +135,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
                       <MessageCircle className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-display text-ink group-hover:text-brand text-base font-bold transition-colors">
                         Chat on WhatsApp
                       </p>
@@ -153,7 +153,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                     <div className="bg-brand-tint text-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                       <Phone className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-display text-ink group-hover:text-brand text-base font-bold transition-colors">
                         Call Us Directly
                       </p>
@@ -171,14 +171,16 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                     <div className="bg-brand-tint text-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                       <Mail className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-display text-ink group-hover:text-brand text-base font-bold transition-colors">
                         Email Support
                       </p>
                       <p className="text-ink-secondary mt-0.5 text-xs">
                         For detailed inquiries, billing, or data requests.
                       </p>
-                      <p className="text-ink mt-2 text-sm font-semibold">{SUPPORT_CONTACT.email}</p>
+                      <p className="text-ink mt-2 text-sm font-semibold break-all">
+                        {SUPPORT_CONTACT.email}
+                      </p>
                     </div>
                   </a>
 

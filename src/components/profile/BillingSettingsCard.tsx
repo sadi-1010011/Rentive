@@ -119,7 +119,7 @@ export function BillingSettingsCard() {
             </h3>
           </div>
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
               taxEnabled
                 ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
                 : 'bg-surface-muted text-ink-muted'

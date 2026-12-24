@@ -276,7 +276,7 @@ export function BookingPaymentsLedger({
                 'UPI',
               )
             }
-            className="text-brand inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold hover:underline"
+            className="text-brand inline-flex min-h-8 cursor-pointer items-center gap-1 py-1 text-[11px] font-bold hover:underline"
           >
             <Plus className="h-3 w-3" />
             Add Entry
@@ -300,35 +300,35 @@ export function BookingPaymentsLedger({
 
       {/* Summary Pills */}
       {summary && (
-        <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3 lg:grid-cols-5">
-          <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
-            <span className="text-ink-muted block">Amount Due</span>
+        <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-3">
+          <div className="bg-surface-field border-edge min-w-0 rounded-lg border px-2.5 py-1.5">
+            <span className="text-ink-muted block truncate">Amount Due</span>
             <span
               className={`font-bold tabular-nums ${summary.amountDue > 0 ? 'text-danger' : 'text-success'}`}
             >
               {formatCurrency(summary.amountDue, currencySymbol)}
             </span>
           </div>
-          <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
-            <span className="text-ink-muted block">Collected</span>
+          <div className="bg-surface-field border-edge min-w-0 rounded-lg border px-2.5 py-1.5">
+            <span className="text-ink-muted block truncate">Collected</span>
             <span className="text-success font-bold tabular-nums">
               {formatCurrency(summary.collected, currencySymbol)}
             </span>
           </div>
-          <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
-            <span className="text-ink-muted block">Deposit Refundable</span>
+          <div className="bg-surface-field border-edge min-w-0 rounded-lg border px-2.5 py-1.5">
+            <span className="text-ink-muted block truncate">Deposit Refundable</span>
             <span className="text-brand font-bold tabular-nums">
               {formatCurrency(summary.depositBalance, currencySymbol)}
             </span>
           </div>
-          <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
-            <span className="text-ink-muted block">Late/Damage Fees</span>
+          <div className="bg-surface-field border-edge min-w-0 rounded-lg border px-2.5 py-1.5">
+            <span className="text-ink-muted block truncate">Late/Damage Fees</span>
             <span className="text-danger font-bold tabular-nums">
               {formatCurrency(summary.extraFees, currencySymbol)}
             </span>
           </div>
-          <div className="bg-surface-field border-edge rounded-lg border px-2.5 py-1.5">
-            <span className="text-ink-muted block">Deposit Held</span>
+          <div className="bg-surface-field border-edge min-w-0 rounded-lg border px-2.5 py-1.5">
+            <span className="text-ink-muted block truncate">Deposit Held</span>
             <span className="text-ink font-bold tabular-nums">
               {formatCurrency(summary.depositHeld, currencySymbol)}
             </span>
@@ -365,7 +365,7 @@ export function BookingPaymentsLedger({
                   'Deposit applied to balance at settlement',
                 )
               }
-              className="border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200 inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
+              className="border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
             >
               <ShieldCheck className="h-3 w-3" />
               Apply Deposit to Balance ({formatCurrency(applyDepositAmount, currencySymbol)})
@@ -375,7 +375,7 @@ export function BookingPaymentsLedger({
             <button
               type="button"
               onClick={() => handleOpenPreset('deposit_hold', defaultDepositAmount, 'UPI')}
-              className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold"
+              className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
             >
               <ShieldCheck className="h-3 w-3 text-blue-600" />
               Hold Deposit ({formatCurrency(defaultDepositAmount, currencySymbol)})
@@ -385,7 +385,7 @@ export function BookingPaymentsLedger({
             <button
               type="button"
               onClick={() => handleOpenPreset('deposit_refund', summary.depositBalance, 'UPI')}
-              className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold"
+              className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
             >
               Refund Deposit ({formatCurrency(summary.depositBalance, currencySymbol)})
             </button>
@@ -556,7 +556,7 @@ export function BookingPaymentsLedger({
                           setReversingId(isConfirmingReverse ? null : entry.id);
                           setReversalReason('');
                         }}
-                        className="text-ink-muted hover:text-amber-700 dark:hover:text-amber-400 cursor-pointer rounded-md p-1 transition-colors"
+                        className="text-ink-muted flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors hover:text-amber-700 dark:hover:text-amber-400"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>

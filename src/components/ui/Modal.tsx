@@ -145,7 +145,7 @@ export function Modal({
             transition={SPRING_SHEET}
             className={cn(
               'bg-surface border-edge relative w-full rounded-t-3xl border shadow-2xl md:rounded-2xl',
-              'flex max-h-[92vh] flex-col overflow-hidden md:max-h-[90vh]',
+              'flex max-h-[92dvh] flex-col overflow-hidden md:max-h-[90dvh]',
               sizeStyles[size],
               className,
             )}
@@ -158,15 +158,17 @@ export function Modal({
             {/* Header */}
             {(title || showCloseButton) && (
               <div className="border-edge bg-surface-field flex shrink-0 items-center justify-between border-b px-5 py-4 md:p-5">
-                <div>
-                  {title && <h2 className="text-ink text-lg font-bold">{title}</h2>}
-                  {subtitle && <p className="text-brand mt-0.5 font-mono text-xs">{subtitle}</p>}
+                <div className="min-w-0 flex-1 pr-2">
+                  {title && <h2 className="text-ink truncate text-lg font-bold">{title}</h2>}
+                  {subtitle && (
+                    <p className="text-brand mt-0.5 truncate font-mono text-xs">{subtitle}</p>
+                  )}
                 </div>
                 {showCloseButton && (
                   <button
                     type="button"
                     onClick={onClose}
-                    className="hover:bg-surface-subtle text-ink-muted flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl p-2 transition-colors"
+                    className="hover:bg-surface-subtle text-ink-muted flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl p-2 transition-colors"
                     aria-label="Close dialog"
                   >
                     <X className="h-5 w-5" />
@@ -182,7 +184,7 @@ export function Modal({
 
             {/* Footer */}
             {footer && (
-              <div className="pb-safe border-edge bg-surface-field flex shrink-0 items-center justify-end gap-3 border-t p-4 md:pb-4">
+              <div className="border-edge bg-surface-field flex shrink-0 items-center justify-end gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
                 {footer}
               </div>
             )}

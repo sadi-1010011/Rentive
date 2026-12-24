@@ -269,12 +269,12 @@ export function ItemsStep({
 
                 <div className="relative z-20 shrink-0 sm:absolute sm:top-2.5 sm:right-2.5">
                   {isSelected ? (
-                    <div className="bg-surface border-brand flex h-9 items-center overflow-hidden rounded-xl border shadow-sm">
+                    <div className="bg-surface border-brand flex h-10 items-center overflow-hidden rounded-xl border shadow-sm sm:h-9">
                       <button
                         type="button"
                         aria-label={`Remove one ${group.name}`}
                         onClick={removeOne}
-                        className="hover:bg-surface-subtle text-brand flex h-full w-8 cursor-pointer items-center justify-center text-base font-bold transition-colors"
+                        className="hover:bg-surface-subtle text-brand flex h-full w-9 cursor-pointer items-center justify-center text-base font-bold transition-colors sm:w-8"
                       >
                         -
                       </button>
@@ -286,7 +286,7 @@ export function ItemsStep({
                         aria-label={`Add one ${group.name}`}
                         onClick={addOne}
                         disabled={selectedCount >= group.quantity}
-                        className="hover:bg-surface-subtle text-brand flex h-full w-8 cursor-pointer items-center justify-center text-base font-bold transition-colors disabled:opacity-40"
+                        className="hover:bg-surface-subtle text-brand flex h-full w-9 cursor-pointer items-center justify-center text-base font-bold transition-colors disabled:opacity-40 sm:w-8"
                       >
                         +
                       </button>

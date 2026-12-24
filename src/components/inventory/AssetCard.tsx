@@ -58,7 +58,7 @@ export function AssetCard({
               type="button"
               onClick={() => onOpenActions(asset)}
               aria-label={`Actions for ${asset.name}`}
-              className="text-ink-subtle hover:text-ink hover:bg-surface-muted pointer-events-auto relative z-20 -mt-1 -mr-1.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors"
+              className="text-ink-subtle hover:text-ink hover:bg-surface-muted pointer-events-auto relative z-20 -mt-1 -mr-1.5 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors sm:h-8 sm:w-8"
             >
               <MoreVertical className="h-4 w-4" />
             </button>
@@ -80,8 +80,8 @@ export function AssetCard({
           </div>
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             <StatusBadge status={asset.status} type="asset" />
             {asset.healthScore < 75 && (
               <span className="text-warning text-[10px] font-bold tabular-nums">
@@ -89,7 +89,7 @@ export function AssetCard({
               </span>
             )}
           </div>
-          <span className="text-brand text-sm font-extrabold tabular-nums">
+          <span className="text-brand shrink-0 text-sm font-extrabold whitespace-nowrap tabular-nums">
             {currencySymbol}
             {asset.rate.toLocaleString('en-IN')}
             <span className="text-ink-muted text-[11px] font-medium">/day</span>

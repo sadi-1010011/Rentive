@@ -323,7 +323,7 @@ export function SubscriptionCard() {
             </h3>
           </div>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-bold capitalize ${getStatusBadgeClasses(
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap capitalize ${getStatusBadgeClasses(
               subscription.status,
             )}`}
           >
@@ -354,7 +354,7 @@ export function SubscriptionCard() {
               (subscription.last_receipt_reference ||
                 subscription.razorpay_payment_id ||
                 subscription.last_payment_amount_paise) && (
-                <p className="text-ink-subtle mt-1 text-[11px] tabular-nums">
+                <p className="text-ink-subtle mt-1 text-[11px] break-all tabular-nums">
                   {[
                     subscription.last_receipt_reference
                       ? `Receipt: ${subscription.last_receipt_reference}`

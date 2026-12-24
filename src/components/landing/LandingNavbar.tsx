@@ -105,7 +105,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="border-edge bg-surface text-ink inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border lg:hidden"
+            className="border-edge bg-surface text-ink inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border lg:hidden"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
           >

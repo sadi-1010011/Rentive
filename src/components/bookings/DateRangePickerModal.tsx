@@ -90,8 +90,8 @@ export function DateRangePickerModal({
         </header>
 
         <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6">
-          <div className="mb-5 flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center justify-between gap-2.5 sm:justify-start sm:gap-4">
               <h2 className="text-ink truncate text-lg font-bold sm:text-2xl">
                 {currentMonthView.toLocaleDateString('en-US', {
                   month: 'long',

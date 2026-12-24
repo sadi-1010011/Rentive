@@ -22,7 +22,7 @@ export function AssetOverviewTab({
 }: AssetOverviewTabProps) {
   return (
     <div className="space-y-6">
-      <div className="bg-surface border-edge text-ink-secondary space-y-4 rounded-2xl border p-6 text-sm shadow-sm">
+      <div className="bg-surface border-edge text-ink-secondary space-y-4 rounded-2xl border p-4 text-sm shadow-sm sm:p-6">
         <h3 className="text-ink border-edge border-b pb-2 text-base font-semibold">
           Asset Overview
         </h3>
@@ -31,21 +31,21 @@ export function AssetOverviewTab({
           It is highly demanded across high-end production environments, retaining a continuous{' '}
           {asset.healthScore}% optimal metric index score.
         </p>
-        <div className="grid grid-cols-2 gap-4 pt-2">
-          <div className="bg-surface-muted rounded-lg p-3">
+        <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 sm:gap-4">
+          <div className="bg-surface-muted min-w-0 rounded-lg p-3">
             <span className="text-ink-subtle block text-xs">Replacement Value</span>
-            <strong className="text-ink text-sm tabular-nums">
+            <strong className="text-ink block text-sm break-words tabular-nums">
               {formatCurrency(asset.replacementValue, currencySymbol)} {currencyCode}
             </strong>
           </div>
-          <div className="bg-surface-muted rounded-lg p-3">
+          <div className="bg-surface-muted min-w-0 rounded-lg p-3">
             <span className="text-ink-subtle block text-xs">Primary Category</span>
-            <strong className="text-ink text-sm">{asset.category}</strong>
+            <strong className="text-ink block text-sm break-words">{asset.category}</strong>
           </div>
         </div>
       </div>
 
-      <div className="bg-surface border-edge text-ink-secondary space-y-4 rounded-2xl border p-6 text-sm shadow-sm">
+      <div className="bg-surface border-edge text-ink-secondary space-y-4 rounded-2xl border p-4 text-sm shadow-sm sm:p-6">
         <h3 className="text-ink border-edge border-b pb-2 text-base font-semibold">
           Current Status
         </h3>

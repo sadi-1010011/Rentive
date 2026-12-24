@@ -136,6 +136,9 @@ export default function Categories() {
               <SkeletonCard />
               <SkeletonCard />
               <SkeletonCard />
+              <div className="hidden xl:block">
+                <SkeletonCard />
+              </div>
             </div>
           ) : categories.length === 0 ? (
             <EmptyState

@@ -261,13 +261,13 @@ export default function CustomerDetails() {
       {/* Profile Header Card + KPIs */}
       <Card>
         <CardContent className="flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             <img
               src={customer.avatar || DEFAULT_AVATAR}
               alt={customer.name}
               className="border-edge h-16 w-16 shrink-0 rounded-full border object-cover"
             />
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tierStyle.bg} ${tierStyle.text}`}
@@ -283,13 +283,16 @@ export default function CustomerDetails() {
               <div className="text-ink-secondary flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                 {customer.phone && (
                   <a href={`tel:${customer.phone}`} className="inline-flex items-center gap-1 hover:text-ink">
-                    <Phone className="h-3.5 w-3.5" />
+                    <Phone className="h-3.5 w-3.5 shrink-0" />
                     {customer.phone}
                   </a>
                 )}
                 {customer.email && (
-                  <a href={`mailto:${customer.email}`} className="inline-flex items-center gap-1 hover:text-ink">
-                    <Mail className="h-3.5 w-3.5" />
+                  <a
+                    href={`mailto:${customer.email}`}
+                    className="inline-flex min-w-0 items-center gap-1 break-all hover:text-ink"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" />
                     {customer.email}
                   </a>
                 )}
@@ -298,23 +301,26 @@ export default function CustomerDetails() {
           </div>
 
           <div className="grid grid-cols-3 gap-3 sm:gap-5">
-            <div title={`Total Billed: ${currencySymbol}${Math.round(lifetimeStats.totalBilled).toLocaleString()}`}>
+            <div
+              className="min-w-0"
+              title={`Total Billed: ${currencySymbol}${Math.round(lifetimeStats.totalBilled).toLocaleString()}`}
+            >
               <p className="text-ink-muted text-[10px] font-bold uppercase">Collected</p>
-              <p className="text-ink text-base font-bold tabular-nums md:text-lg">
+              <p className="text-ink truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
                 {currencySymbol}
                 {Math.round(lifetimeStats.collected).toLocaleString()}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-ink-muted text-[10px] font-bold uppercase">Outstanding</p>
-              <p className="text-danger text-base font-bold tabular-nums md:text-lg">
+              <p className="text-danger truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
                 {currencySymbol}
                 {Math.round(lifetimeStats.outstanding).toLocaleString()}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-ink-muted text-[10px] font-bold uppercase">Rentals</p>
-              <p className="text-brand dark:text-brand-accent text-base font-bold tabular-nums md:text-lg">
+              <p className="text-brand dark:text-brand-accent truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
                 {lifetimeStats.totalBookings}
               </p>
             </div>
@@ -365,9 +371,11 @@ export default function CustomerDetails() {
                   onClick={() => navigate(`${ROUTES.BOOKINGS}?bookingId=${booking.id}`)}
                   className="bg-surface border-edge hover:border-brand/40 flex cursor-pointer flex-col gap-3 rounded-2xl border p-4 shadow-xs transition-all sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-ink text-sm font-bold">{booking.assetName}</span>
+                      <span className="text-ink truncate text-sm font-bold">
+                        {booking.assetName}
+                      </span>
                       <StatusBadge status={booking.status} type="booking" />
                     </div>
                     <p className="text-ink-muted text-xs">
@@ -423,12 +431,12 @@ export default function CustomerDetails() {
                     onChange={(e) => setDocType(e.target.value)}
                     options={DOC_TYPE_OPTIONS}
                   />
-                  <div className="flex items-end gap-2 sm:col-span-2">
+                  <div className="flex flex-wrap items-end gap-2 sm:col-span-2 sm:flex-nowrap">
                     <Input
                       label="Private Upload or URL"
                       type="text"
                       placeholder="Upload file or paste URL..."
-                      className="flex-1"
+                      className="min-w-0 flex-1"
                       value={docUrl}
                       onChange={(e) => setDocUrl(e.target.value)}
                     />
@@ -597,11 +605,11 @@ export default function CustomerDetails() {
                   />
                 </div>
 
-                <div className="flex items-end gap-2.5">
+                <div className="flex flex-wrap items-end gap-2.5 sm:flex-nowrap">
                   <Input
                     label="Avatar URL"
                     type="url"
-                    className="flex-1"
+                    className="min-w-0 flex-1"
                     value={editAvatar}
                     onChange={(e) => setEditAvatar(e.target.value)}
                   />

@@ -94,7 +94,7 @@ export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
           onLogout={onLogout}
         />
 
-        <main className="mx-auto min-h-screen w-full max-w-7xl flex-1 px-4 pb-28 md:px-5 md:py-5 md:pb-6 lg:px-7 lg:py-6 xl:px-8">
+        <main className="mx-auto min-h-screen w-full min-w-0 max-w-7xl flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:px-5 md:py-5 md:pb-6 lg:px-7 lg:py-6 xl:px-8">
           <MobileHeader user={user} unreadCount={unreadCount} />
           {user?.isDemo && <DemoBanner onCreateAccount={handleExitDemoToSignup} />}
 

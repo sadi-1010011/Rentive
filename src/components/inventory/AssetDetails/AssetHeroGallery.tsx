@@ -50,24 +50,24 @@ export function AssetHeroGallery({
       </section>
 
       <section className="grid grid-cols-3 gap-2.5 md:gap-3" data-purpose="stats-summary">
-        <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
-          <span className="text-brand text-xl font-bold tabular-nums md:text-2xl">
+        <div className="bg-surface border-edge flex min-w-0 flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
+          <span className="text-brand max-w-full truncate text-base font-bold tabular-nums sm:text-xl md:text-2xl">
             {formatCurrency(asset.rate, currencySymbol)}
           </span>
           <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">
             Daily Rate
           </span>
         </div>
-        <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
-          <span className="text-ink text-xl font-bold tabular-nums md:text-2xl">
+        <div className="bg-surface border-edge flex min-w-0 flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
+          <span className="text-ink max-w-full truncate text-base font-bold tabular-nums sm:text-xl md:text-2xl">
             {calculatedUtilization}%
           </span>
           <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">
             Utilization
           </span>
         </div>
-        <div className="bg-surface border-edge flex flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
-          <span className="text-ink text-xl font-bold tabular-nums md:text-2xl">
+        <div className="bg-surface border-edge flex min-w-0 flex-col items-center justify-center rounded-xl border p-3 text-center shadow-sm md:p-4">
+          <span className="text-ink max-w-full truncate text-base font-bold tabular-nums sm:text-xl md:text-2xl">
             {asset.healthScore}%
           </span>
           <span className="text-ink-muted mt-1 text-[10px] font-bold tracking-wider uppercase">

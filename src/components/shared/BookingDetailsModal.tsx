@@ -147,7 +147,7 @@ export function BookingDetailsModal({
               Action disabled: {assetIssue.message}
             </p>
           )}
-        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
           {onRequestCancel &&
             ['Draft', 'Upcoming', 'Ready for Pickup', 'Overdue Payment'].includes(
               booking.status,
@@ -294,7 +294,7 @@ export function BookingDetailsModal({
                 <>
                   <a
                     href={`tel:${booking.customerPhone.replace(/[^\d+]/g, '')}`}
-                    className="border-edge bg-surface text-ink-secondary hover:text-brand flex h-8 w-8 items-center justify-center rounded-xl border transition-colors"
+                    className="border-edge bg-surface text-ink-secondary hover:text-brand flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-8 sm:w-8"
                     title={`Call ${booking.customerName}`}
                     aria-label={`Call ${booking.customerName}`}
                   >
@@ -308,7 +308,7 @@ export function BookingDetailsModal({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 sm:h-8 sm:w-8 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
                     title={`WhatsApp ${booking.customerName}`}
                     aria-label={`WhatsApp ${booking.customerName}`}
                   >
@@ -373,21 +373,21 @@ export function BookingDetailsModal({
               )}
             </div>
 
-            <div className="bg-brand-tint border-brand/20 dark:border-brand-accent/30 grid grid-cols-2 gap-4 rounded-xl border p-4">
-              <div>
+            <div className="bg-brand-tint border-brand/20 dark:border-brand-accent/30 grid grid-cols-2 gap-3 rounded-xl border p-4 sm:gap-4">
+              <div className="min-w-0">
                 <p className="text-brand mb-1 block text-[10px] font-bold tracking-widest uppercase">
                   Start Date
                 </p>
                 <div className="text-ink flex items-center gap-1.5 text-sm font-bold">
-                  <CalendarDays className="text-brand h-4 w-4" /> {booking.startDate}
+                  <CalendarDays className="text-brand h-4 w-4 shrink-0" /> {booking.startDate}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-brand mb-1 block text-[10px] font-bold tracking-widest uppercase">
                   End Date
                 </p>
                 <div className="text-ink flex items-center gap-1.5 text-sm font-bold">
-                  <CalendarDays className="text-brand h-4 w-4" /> {booking.endDate}
+                  <CalendarDays className="text-brand h-4 w-4 shrink-0" /> {booking.endDate}
                 </div>
               </div>
               {(booking.actualHandoverAt || booking.actualReturnAt) && (

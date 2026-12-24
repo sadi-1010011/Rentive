@@ -78,7 +78,7 @@ export function AssetAvailabilityCalendar({
   };
 
   return (
-    <div className="bg-surface border-edge space-y-6 rounded-2xl border p-6 shadow-sm">
+    <div className="bg-surface border-edge space-y-6 rounded-2xl border p-4 shadow-sm sm:p-6">
       <div className="border-edge flex items-center justify-between border-b pb-4">
         <h3 className="text-ink text-lg font-bold">
           {calendarDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
@@ -132,7 +132,7 @@ export function AssetAvailabilityCalendar({
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
           {Array.from({ length: firstDayOffset }).map((_, i) => (
             <div key={`empty-${i}`} className="aspect-square" />
           ))}
@@ -170,7 +170,7 @@ export function AssetAvailabilityCalendar({
                 type="button"
                 disabled={isUnavailable}
                 onClick={() => handleDateClick(date)}
-                className={`flex aspect-square items-center justify-center rounded-lg text-sm transition-all ${
+                className={`flex aspect-square items-center justify-center rounded-lg text-xs transition-all sm:text-sm ${
                   !isUnavailable
                     ? 'hover:bg-surface-muted dark:hover:bg-surface-subtle cursor-pointer'
                     : ''
@@ -194,8 +194,8 @@ export function AssetAvailabilityCalendar({
 
       {selectedDates.length > 0 && (
         <div className="border-edge animate-slideUp border-t pt-4">
-          <div className="bg-surface-muted border-edge-strong flex items-center justify-between rounded-xl border p-4">
-            <div>
+          <div className="bg-surface-muted border-edge-strong flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+            <div className="min-w-0">
               <span className="text-ink-subtle block text-xs font-semibold tracking-wider uppercase">
                 Selected Duration
               </span>
@@ -213,7 +213,7 @@ export function AssetAvailabilityCalendar({
                 onBookSelectedRange(toLocalDateKey(startObj), toLocalDateKey(endObj));
                 setSelectedDates([]);
               }}
-              className="dark:bg-brand dark:hover:bg-brand-hover bg-[#111111] hover:bg-black"
+              className="dark:bg-brand dark:hover:bg-brand-hover shrink-0 bg-[#111111] hover:bg-black"
             >
               Book Selected
             </Button>

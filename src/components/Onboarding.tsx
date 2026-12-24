@@ -190,7 +190,7 @@ export default function Onboarding() {
                   placeholder="e.g. Sony A7 III Camera"
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Input
                     label={`Daily Rate (${getCurrencySymbol(user?.currency)})`}
                     type="number"
@@ -209,7 +209,7 @@ export default function Onboarding() {
                   />
                 </div>
 
-                <div className="mt-8 flex gap-3">
+                <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row">
                   <Button
                     type="button"
                     variant="secondary"

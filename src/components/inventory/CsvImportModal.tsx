@@ -228,26 +228,28 @@ export function CsvImportModal({
             </div>
 
             <div className="border-edge max-h-60 overflow-auto rounded-xl border">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full min-w-[460px] border-collapse text-left text-xs">
                 <thead className="bg-surface-field text-ink-muted sticky top-0 border-b text-[10px] uppercase">
                   <tr>
-                    <th className="px-3 py-2">Line</th>
+                    <th className="px-3 py-2 whitespace-nowrap">Line</th>
                     <th className="px-3 py-2">Name</th>
                     <th className="px-3 py-2">SKU</th>
-                    <th className="px-3 py-2 text-right">Rate</th>
-                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2 text-right whitespace-nowrap">Rate</th>
+                    <th className="px-3 py-2 whitespace-nowrap">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-edge divide-y">
                   {rows.map((r) => (
                     <tr key={`${r.line}-${r.sku}`}>
-                      <td className="text-ink-muted px-3 py-2 tabular-nums">{r.line}</td>
+                      <td className="text-ink-muted px-3 py-2 whitespace-nowrap tabular-nums">
+                        {r.line}
+                      </td>
                       <td className="text-ink px-3 py-2 font-medium">{r.name || '—'}</td>
                       <td className="text-ink-secondary px-3 py-2 font-mono">{r.sku || '—'}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
                         {Number.isFinite(r.dailyRate) ? r.dailyRate : '—'}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2 whitespace-nowrap">
                         {r.error ? (
                           <span className="text-danger font-semibold">{r.error}</span>
                         ) : (

@@ -161,9 +161,9 @@ export function ReviewStep({
             </button>
           </div>
           <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-ink-muted block text-[10px] font-bold uppercase">Pickup</span>
-              <span className="text-ink block text-base font-bold whitespace-nowrap tabular-nums sm:text-xl">
+              <span className="text-ink block text-sm font-bold tabular-nums sm:text-xl">
                 {startDate}
               </span>
               <span className="text-ink-subtle block text-xs">10:00 AM</span>
@@ -173,7 +173,7 @@ export function ReviewStep({
             </div>
             <div className="min-w-0 text-right">
               <span className="text-ink-muted block text-[10px] font-bold uppercase">Return</span>
-              <span className="text-ink block text-base font-bold whitespace-nowrap tabular-nums sm:text-xl">
+              <span className="text-ink block text-sm font-bold tabular-nums sm:text-xl">
                 {endDate}
               </span>
               <span className="text-ink-subtle block text-xs">12:00 PM</span>
@@ -254,39 +254,39 @@ export function ReviewStep({
           </h3>
 
           <div className="text-ink-subtle flex items-center justify-between gap-2 text-sm tabular-nums">
-            <span>
+            <span className="min-w-0">
               Rent ({selectedAssets.length} item{selectedAssets.length !== 1 ? 's' : ''} &times;{' '}
               {durationDays}d)
             </span>
-            <span>{formatCurrency(rentSubtotal, currencySymbol)}</span>
+            <span className="shrink-0">{formatCurrency(rentSubtotal, currencySymbol)}</span>
           </div>
 
           {deliveryType === 'Delivery' && (
-            <div className="text-ink-subtle flex items-center justify-between text-sm tabular-nums">
-              <span>Delivery Courier Fee</span>
-              <span>{formatCurrency(deliveryFee, currencySymbol)}</span>
+            <div className="text-ink-subtle flex items-center justify-between gap-2 text-sm tabular-nums">
+              <span className="min-w-0">Delivery Courier Fee</span>
+              <span className="shrink-0">{formatCurrency(deliveryFee, currencySymbol)}</span>
             </div>
           )}
 
           {parseFloat(discountValue) > 0 && (
-            <div className="flex items-center justify-between text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
-              <span>
+            <div className="flex items-center justify-between gap-2 text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+              <span className="min-w-0">
                 Discount (
                 {discountType === 'Percentage'
                   ? `${discountValue}%`
                   : `${currencySymbol}${discountValue}`}
                 )
               </span>
-              <span>-{formatCurrency(discountAmount, currencySymbol)}</span>
+              <span className="shrink-0">-{formatCurrency(discountAmount, currencySymbol)}</span>
             </div>
           )}
 
           {taxAmount > 0 && (
             <>
               {gstSplit.placeOfSupply && (
-                <div className="text-ink-muted flex items-center justify-between text-xs">
-                  <span>Place of Supply</span>
-                  <span className="text-ink font-medium">
+                <div className="text-ink-muted flex items-center justify-between gap-2 text-xs">
+                  <span className="min-w-0">Place of Supply</span>
+                  <span className="text-ink text-right font-medium">
                     {gstSplit.placeOfSupply.name} ({gstSplit.placeOfSupply.code})
                   </span>
                 </div>
@@ -294,46 +294,46 @@ export function ReviewStep({
               {gstSplit.lines.map((line) => (
                 <div
                   key={line.label}
-                  className="text-ink-subtle flex items-center justify-between text-sm tabular-nums"
+                  className="text-ink-subtle flex items-center justify-between gap-2 text-sm tabular-nums"
                 >
-                  <span>{line.label}</span>
-                  <span>{formatCurrency(line.amount, currencySymbol)}</span>
+                  <span className="min-w-0">{line.label}</span>
+                  <span className="shrink-0">{formatCurrency(line.amount, currencySymbol)}</span>
                 </div>
               ))}
             </>
           )}
 
-          <div className="text-ink border-edge-strong flex items-center justify-between border-t pt-2.5 text-sm font-bold tabular-nums">
-            <span>Net Rent Payable</span>
-            <span>{formatCurrency(netTotal, currencySymbol)}</span>
+          <div className="text-ink border-edge-strong flex items-center justify-between gap-2 border-t pt-2.5 text-sm font-bold tabular-nums">
+            <span className="min-w-0">Net Rent Payable</span>
+            <span className="shrink-0">{formatCurrency(netTotal, currencySymbol)}</span>
           </div>
 
           {advanceNum > 0 && (
-            <div className="text-ink-subtle flex items-center justify-between text-sm tabular-nums">
-              <span>Advance Collected</span>
-              <span>-{formatCurrency(advanceNum, currencySymbol)}</span>
+            <div className="text-ink-subtle flex items-center justify-between gap-2 text-sm tabular-nums">
+              <span className="min-w-0">Advance Collected</span>
+              <span className="shrink-0">-{formatCurrency(advanceNum, currencySymbol)}</span>
             </div>
           )}
 
-          <div className="border-edge-strong text-danger flex items-center justify-between border-b pb-2.5 text-sm font-bold tabular-nums">
-            <span>Balance Rent Pending</span>
-            <span>{formatCurrency(balanceDue, currencySymbol)}</span>
+          <div className="border-edge-strong text-danger flex items-center justify-between gap-2 border-b pb-2.5 text-sm font-bold tabular-nums">
+            <span className="min-w-0">Balance Rent Pending</span>
+            <span className="shrink-0">{formatCurrency(balanceDue, currencySymbol)}</span>
           </div>
 
-          <div className="text-ink-subtle flex items-center justify-between pt-0.5 text-sm tabular-nums">
-            <div className="flex items-center gap-1">
+          <div className="text-ink-subtle flex items-center justify-between gap-2 pt-0.5 text-sm tabular-nums">
+            <div className="flex min-w-0 items-center gap-1">
               <span>Refundable Security Deposit</span>
-              <Info className="text-ink-subtle h-3.5 w-3.5" />
+              <Info className="text-ink-subtle h-3.5 w-3.5 shrink-0" />
             </div>
-            <span>{formatCurrency(depositNum, currencySymbol)}</span>
+            <span className="shrink-0">{formatCurrency(depositNum, currencySymbol)}</span>
           </div>
 
-          <div className="border-edge-strong mt-2 flex items-end justify-between border-t border-dashed pt-2.5">
-            <div className="flex flex-col">
+          <div className="border-edge-strong mt-2 flex items-end justify-between gap-2 border-t border-dashed pt-2.5">
+            <div className="flex min-w-0 flex-col">
               <span className="text-ink text-sm font-semibold">Total Paying Now</span>
               <span className="text-ink-subtle text-[10px]">Advance + Security Deposit</span>
             </div>
-            <span className="text-brand text-2xl font-bold tabular-nums">
+            <span className="text-brand shrink-0 text-2xl font-bold tabular-nums">
               {formatCurrency(payingNow, currencySymbol)}
             </span>
           </div>

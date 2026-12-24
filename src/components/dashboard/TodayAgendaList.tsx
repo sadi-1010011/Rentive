@@ -55,15 +55,15 @@ export function TodayAgendaList({
                   />
                 </div>
 
-                <div className="flex w-full flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-4">
-                  <div>
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 lg:flex-row lg:items-center lg:gap-4">
+                  <div className="min-w-0">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <h4 className="text-ink text-sm font-bold">{item.assetName}</h4>
+                      <h4 className="text-ink text-sm font-bold break-words">{item.assetName}</h4>
                       <span className="text-brand bg-brand-tint border-edge-strong/30 dark:border-brand-accent/30 hidden rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-widest whitespace-nowrap uppercase md:block">
                         {item.type}
                       </span>
                     </div>
-                    <p className="text-ink-secondary text-xs font-medium">
+                    <p className="text-ink-secondary text-xs font-medium break-words">
                       Renter: <span className="text-ink font-semibold">{item.renter}</span>
                     </p>
                   </div>
@@ -73,7 +73,7 @@ export function TodayAgendaList({
                       <button
                         type="button"
                         onClick={() => onViewDetails(item)}
-                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle hover:border-edge-strong text-ink group shrink-0 cursor-pointer rounded-lg border p-2 transition-all"
+                        className="border-edge hover:bg-surface-muted dark:hover:bg-surface-subtle hover:border-edge-strong text-ink group flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border p-2 transition-all"
                         title="View Details"
                         aria-label={`View details for ${item.assetName}`}
                       >
@@ -88,7 +88,7 @@ export function TodayAgendaList({
                             : undefined
                         }
                         onClick={() => onTriggerAction(item)}
-                        className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all lg:flex-none ${
+                        className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all lg:flex-none ${
                           item.isDisabled
                             ? 'bg-surface-subtle text-ink-subtle cursor-not-allowed'
                             : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'

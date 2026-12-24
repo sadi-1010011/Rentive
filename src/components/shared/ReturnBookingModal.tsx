@@ -213,7 +213,7 @@ export function ReturnBookingModal({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="late-fee-amount"
                     className="text-ink text-[11px] font-bold tracking-wider uppercase"
@@ -227,7 +227,7 @@ export function ReturnBookingModal({
                         setIsFeeEdited(false);
                         setFeeInput(String(calculation.calculatedFee));
                       }}
-                      className="text-brand inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold hover:underline"
+                      className="text-brand inline-flex min-h-8 cursor-pointer items-center gap-1 py-1 text-[11px] font-bold hover:underline"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Reset ({currencySymbol}

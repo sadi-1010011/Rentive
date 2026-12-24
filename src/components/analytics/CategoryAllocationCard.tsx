@@ -33,9 +33,11 @@ export function CategoryAllocationCard({
         ) : (
           categoryUtilization.map((cat) => (
             <div key={cat.name} className="space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-ink-secondary font-bold">{cat.name}</span>
-                <span className="text-brand font-bold">{cat.percentage}%</span>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-ink-secondary min-w-0 truncate font-bold">{cat.name}</span>
+                <span className="text-brand shrink-0 font-bold tabular-nums">
+                  {cat.percentage}%
+                </span>
               </div>
               <div className="bg-surface-subtle h-2 w-full overflow-hidden rounded-full">
                 <motion.div

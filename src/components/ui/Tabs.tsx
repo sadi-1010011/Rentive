@@ -28,7 +28,10 @@ export function Tabs<T extends string>({
   if (variant === 'underline') {
     return (
       <nav className={cn('border-edge border-b', className)}>
-        <ul role="tablist" className="no-scrollbar flex justify-between gap-1 overflow-x-auto px-1">
+        <ul
+          role="tablist"
+          className="no-scrollbar flex justify-between gap-1 overflow-x-auto px-1 md:justify-start md:gap-2"
+        >
           {options.map((tab) => {
             const isActive = value === tab.value;
             return (

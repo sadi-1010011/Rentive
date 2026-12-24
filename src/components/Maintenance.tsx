@@ -244,12 +244,12 @@ export default function Maintenance() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-3.5 md:p-4">
+          <CardContent className="min-w-0 p-3.5 md:p-4">
             <div className="text-ink-muted flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase">
-              <Wrench className="text-brand h-3.5 w-3.5" />
+              <Wrench className="text-brand h-3.5 w-3.5 shrink-0" />
               Total Spend
             </div>
-            <p className="text-ink mt-1.5 text-2xl font-bold tabular-nums">
+            <p className="text-ink mt-1.5 text-xl font-bold break-words tabular-nums sm:text-2xl">
               {currencySymbol}
               {(summary?.totalSpend ?? 0).toLocaleString('en-IN')}
             </p>
@@ -371,13 +371,13 @@ export default function Maintenance() {
                           <button
                             type="button"
                             onClick={() => navigate(getAssetDetailsRoute(log.asset!.id))}
-                            className="text-brand inline-flex cursor-pointer items-center gap-1 font-semibold hover:underline"
+                            className="text-brand inline-flex max-w-full cursor-pointer flex-wrap items-center gap-1 text-left font-semibold hover:underline"
                           >
                             {log.asset.name}
                             <span className="text-ink-muted font-mono text-[10.5px]">
                               ({log.asset.sku})
                             </span>
-                            <ExternalLink className="h-3 w-3" />
+                            <ExternalLink className="h-3 w-3 shrink-0" />
                           </button>
                         )}
                         <span className="inline-flex items-center gap-1">

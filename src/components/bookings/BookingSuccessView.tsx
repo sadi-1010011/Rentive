@@ -82,24 +82,24 @@ export function BookingSuccessView({
             </div>
           ))}
           {advancePaid > 0 && (
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-ink text-sm font-semibold">Amount Paid</span>
-              <span className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-ink min-w-0 text-sm font-semibold">Amount Paid</span>
+              <span className="shrink-0 text-sm font-bold text-emerald-700 dark:text-emerald-400">
                 {formatCurrency(advancePaid, currencySymbol)}
               </span>
             </div>
           )}
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-ink text-sm font-semibold">
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-ink min-w-0 text-sm font-semibold">
               Security Deposit (held, refundable)
             </span>
-            <span className="text-brand text-sm font-bold">
+            <span className="text-brand shrink-0 text-sm font-bold">
               {formatCurrency(securityDeposit, currencySymbol)}
             </span>
           </div>
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-ink text-sm font-semibold">Total Balance Due</span>
-            <span className="text-danger text-sm font-bold">
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <span className="text-ink min-w-0 text-sm font-semibold">Total Balance Due</span>
+            <span className="text-danger shrink-0 text-sm font-bold">
               {formatCurrency(balanceDue, currencySymbol)}
             </span>
           </div>

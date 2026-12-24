@@ -30,7 +30,7 @@ export function RoiCalculatorSection() {
   return (
     <section className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="bg-surface border-edge grid grid-cols-1 items-center gap-8 rounded-3xl border p-6 shadow-sm sm:p-8 lg:grid-cols-12 lg:p-10">
+        <div className="bg-surface border-edge grid grid-cols-1 items-center gap-8 rounded-3xl border p-4 shadow-sm sm:p-8 lg:grid-cols-12 lg:p-10">
           {/* Sliders */}
           <div className="space-y-6 lg:col-span-7">
             <div>
@@ -103,7 +103,7 @@ export function RoiCalculatorSection() {
           </div>
 
           {/* Output Card */}
-          <div className="rounded-2xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] to-[#111110] p-6 text-[#f5f4f0] shadow-lg lg:col-span-5">
+          <div className="rounded-2xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] to-[#111110] p-5 text-[#f5f4f0] shadow-lg sm:p-6 lg:col-span-5">
             <p className="text-[10.5px] font-bold tracking-widest text-[#d4af37] uppercase">
               Illustrative Monthly Estimate
             </p>
@@ -111,16 +111,16 @@ export function RoiCalculatorSection() {
             <div className="mt-5 space-y-4">
               <div>
                 <p className="text-xs text-[#c8c2b4]">Est. Admin Time Saved</p>
-                <p className="font-display tabular-nums text-3xl font-bold text-white">
+                <p className="font-display flex flex-wrap items-baseline gap-x-1.5 text-2xl font-bold text-white tabular-nums sm:text-3xl">
                   {stats.hoursSavedMonthly} hrs
-                  <span className="ml-1 text-xs font-medium text-[#948d7e]">/ month</span>
+                  <span className="text-xs font-medium text-[#948d7e]">/ month</span>
                 </p>
               </div>
               <div className="border-t border-white/10 pt-4">
                 <p className="text-xs text-[#c8c2b4]">Est. Revenue Protected</p>
-                <p className="font-display tabular-nums text-3xl font-bold text-[#d4af37]">
+                <p className="font-display flex flex-wrap items-baseline gap-x-1.5 text-2xl font-bold text-[#d4af37] tabular-nums sm:text-3xl">
                   {stats.monthlyProtectedFormatted}
-                  <span className="ml-1 text-xs font-medium text-[#948d7e]">/ month</span>
+                  <span className="text-xs font-medium text-[#948d7e]">/ month</span>
                 </p>
                 <p className="mt-1 text-[10.5px] text-[#948d7e]">
                   Illustrative estimate only (assumes ~12 min/booking, ₹1,500 avg ticket, 3% slip

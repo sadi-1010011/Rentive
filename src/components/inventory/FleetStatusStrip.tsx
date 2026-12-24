@@ -26,8 +26,8 @@ export function FleetStatusStrip({ statusFilter, counts, onChange }: FleetStatus
 
   return (
     <div
-      className={`bg-surface border-edge grid items-center gap-1 rounded-2xl border p-1 shadow-xs ${
-        showArchived ? 'grid-cols-5' : 'grid-cols-4'
+      className={`bg-surface border-edge no-scrollbar flex items-center gap-1 overflow-x-auto rounded-2xl border p-1 shadow-xs sm:grid ${
+        showArchived ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
       }`}
     >
       {segments.map((seg) => {
@@ -37,7 +37,7 @@ export function FleetStatusStrip({ statusFilter, counts, onChange }: FleetStatus
             key={seg.key}
             type="button"
             onClick={() => onChange(seg.key)}
-            className={`flex cursor-pointer items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] font-bold transition-colors sm:px-2 ${
+            className={`flex shrink-0 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold whitespace-nowrap transition-colors sm:px-2 ${
               active ? 'bg-brand-tint text-brand shadow-2xs' : 'text-ink-muted hover:text-ink'
             }`}
           >

@@ -29,7 +29,7 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
           <button
             type="button"
             onClick={onClose}
-            className="dark:text-ink-muted dark:hover:text-ink absolute top-4 right-4 z-10 cursor-pointer text-gray-400 transition-colors hover:text-gray-600"
+            className="hover:bg-surface-muted dark:text-ink-muted dark:hover:text-ink absolute top-3 right-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:text-gray-600"
             title="Close"
             aria-label="Close availability filter"
           >
@@ -48,17 +48,19 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
             </div>
           </div>
 
-          <div className="bg-surface dark:bg-surface-muted border-edge hover:border-brand relative z-10 flex gap-4 rounded-2xl border p-4 shadow-sm transition-colors">
-            <div className="relative flex flex-1 flex-col gap-1">
+          <div className="bg-surface dark:bg-surface-muted border-edge hover:border-brand relative z-10 flex flex-col gap-3 rounded-2xl border p-4 shadow-sm transition-colors sm:flex-row sm:gap-4">
+            <div className="relative flex min-w-0 flex-1 flex-col gap-1">
               <label
                 htmlFor="avail-start-date"
                 className="text-ink-subtle text-[10px] font-bold tracking-wider uppercase"
               >
                 Start Date
               </label>
-              <div className="text-ink flex items-center gap-2 text-sm font-semibold">
-                <Calendar className="text-brand h-4 w-4" />
-                <span className={from ? '' : 'dark:text-ink-muted font-normal text-gray-400'}>
+              <div className="text-ink flex min-w-0 items-center gap-2 text-sm font-semibold">
+                <Calendar className="text-brand h-4 w-4 shrink-0" />
+                <span
+                  className={`truncate ${from ? '' : 'dark:text-ink-muted font-normal text-gray-400'}`}
+                >
                   {from ? formatDate(parseLocalDate(from)) : 'Select Date'}
                 </span>
               </div>
@@ -70,17 +72,19 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
               />
             </div>
-            <div className="bg-edge w-px" />
-            <div className="relative flex flex-1 flex-col gap-1">
+            <div className="bg-edge h-px w-full sm:h-auto sm:w-px" />
+            <div className="relative flex min-w-0 flex-1 flex-col gap-1">
               <label
                 htmlFor="avail-end-date"
                 className="text-ink-subtle text-[10px] font-bold tracking-wider uppercase"
               >
                 End Date
               </label>
-              <div className="text-ink flex items-center gap-2 text-sm font-semibold">
-                <Calendar className="text-brand h-4 w-4" />
-                <span className={to ? '' : 'dark:text-ink-muted font-normal text-gray-400'}>
+              <div className="text-ink flex min-w-0 items-center gap-2 text-sm font-semibold">
+                <Calendar className="text-brand h-4 w-4 shrink-0" />
+                <span
+                  className={`truncate ${to ? '' : 'dark:text-ink-muted font-normal text-gray-400'}`}
+                >
                   {to ? formatDate(parseLocalDate(to)) : 'Select Date'}
                 </span>
               </div>

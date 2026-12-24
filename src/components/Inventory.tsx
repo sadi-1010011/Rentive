@@ -268,7 +268,7 @@ export default function Inventory() {
                 onSearch={setSearchQuery}
                 onPendingChange={setIsSearchPending}
                 placeholder="Search equipment, IDs, SKUs..."
-                className="flex-1"
+                className="min-w-0 flex-1"
               />
               <button
                 type="button"
@@ -337,6 +337,9 @@ export default function Inventory() {
                 <SkeletonCard />
                 <SkeletonCard />
                 <SkeletonCard />
+                <div className="hidden xl:block">
+                  <SkeletonCard />
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">

@@ -125,7 +125,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
           </div>
         </div>
 
-        <div className="border-edge text-ink-muted mt-12 flex flex-col items-center justify-between gap-2 border-t pt-6 text-xs sm:flex-row">
+        <div className="border-edge text-ink-muted mt-12 flex flex-col items-center justify-between gap-2 border-t pt-6 text-center text-xs sm:flex-row sm:text-left">
           <p>
             &copy; {BRAND_META.year} {BRAND_META.name}. All rights reserved.
           </p>

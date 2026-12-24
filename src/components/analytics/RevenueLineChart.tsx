@@ -39,19 +39,19 @@ export function RevenueLineChart({
       : 'M 0 200 L 500 200';
 
   return (
-    <div className="bg-surface border-edge space-y-6 rounded-2xl border p-6 shadow-sm lg:col-span-2">
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="bg-surface border-edge space-y-6 rounded-2xl border p-4 shadow-sm sm:p-6 lg:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
           <h3 className="text-ink text-lg font-bold">Revenue Stream Index</h3>
           <p className="text-ink-subtle mt-0.5 text-xs">Gross collections monthly timeline</p>
         </div>
-        <span className="bg-brand-tint text-brand border-brand/10 dark:border-brand-accent/30 rounded-full border px-3 py-1 text-xs font-bold">
+        <span className="bg-brand-tint text-brand border-brand/10 dark:border-brand-accent/30 shrink-0 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap">
           {ytdRevenue || `YTD ${currencySymbol}0`}
         </span>
       </div>
 
-      <div className="relative h-64 w-full pt-4">
-        <svg viewBox="0 0 500 200" className="h-full w-full overflow-visible">
+      <div className="relative aspect-[5/2] w-full overflow-hidden pt-4">
+        <svg viewBox="-10 -10 520 220" className="h-full w-full">
           <defs>
             <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--color-brand)" stopOpacity="0.18" />
@@ -128,9 +128,14 @@ export function RevenueLineChart({
         </div>
       </div>
 
-      <div className="dark:text-ink-muted flex justify-between px-1 text-[10px] font-bold tracking-wider text-gray-400 uppercase">
-        {revenueData.map((d) => (
-          <span key={d.month}>{d.month}</span>
+      <div className="dark:text-ink-muted flex justify-between gap-1 px-1 text-[10px] font-bold tracking-normal text-gray-400 uppercase sm:tracking-wider">
+        {revenueData.map((d, idx) => (
+          <span
+            key={d.month}
+            className={revenueData.length > 6 && idx % 2 === 1 ? 'hidden sm:inline' : undefined}
+          >
+            {d.month}
+          </span>
         ))}
       </div>
     </div>

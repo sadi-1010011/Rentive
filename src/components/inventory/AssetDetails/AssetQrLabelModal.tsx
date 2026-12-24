@@ -105,7 +105,7 @@ export function AssetQrLabelModal({
     >
       <div className="space-y-5">
         <div className="mx-auto max-w-[260px] rounded-2xl border-2 border-[#1a1c1a] bg-white p-5 text-center text-[#1a1c1a] shadow-sm">
-          <p className="mb-2 text-[10px] font-extrabold tracking-[0.14em] text-[#735c00] uppercase">
+          <p className="mb-2 truncate text-[10px] font-extrabold tracking-[0.14em] text-[#735c00] uppercase">
             {businessName || 'Rentive'}
           </p>
           {dataUrl ? (
@@ -118,7 +118,7 @@ export function AssetQrLabelModal({
             <div className="mx-auto mb-2.5 h-44 w-44 animate-pulse rounded-xl bg-gray-100" />
           )}
           <p className="truncate text-sm font-bold">{asset.name}</p>
-          <p className="font-mono text-xs font-semibold text-gray-500">{asset.sku}</p>
+          <p className="font-mono text-xs font-semibold break-all text-gray-500">{asset.sku}</p>
           <p className="mt-1 text-[11px] text-gray-500 tabular-nums">
             {formatCurrency(asset.rate, currencySymbol)}/day
           </p>

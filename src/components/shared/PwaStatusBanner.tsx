@@ -44,9 +44,9 @@ export function PwaStatusBanner() {
     return (
       <div
         role="status"
-        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-amber-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm"
+        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-amber-600 px-4 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 text-center text-xs font-bold text-white shadow-sm"
       >
-        <WifiOff className="h-3.5 w-3.5" />
+        <WifiOff className="h-3.5 w-3.5 shrink-0" />
         You&apos;re offline — showing cached data where available.
       </div>
     );
@@ -72,7 +72,7 @@ export function PwaStatusBanner() {
   };
 
   return (
-    <div className="bg-surface border-edge-strong fixed right-4 bottom-20 z-40 flex max-w-xs items-center gap-3 rounded-2xl border p-3 shadow-xl md:bottom-5">
+    <div className="bg-surface border-edge-strong fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-45 flex items-center gap-3 rounded-2xl border p-3 shadow-xl md:inset-x-auto md:right-4 md:bottom-5 md:w-full md:max-w-xs">
       <img src="/favicon.svg" alt="" className="h-9 w-9 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <p className="text-ink truncate text-xs font-bold">Install Rentive App</p>
@@ -81,16 +81,16 @@ export function PwaStatusBanner() {
       <button
         type="button"
         onClick={handleInstall}
-        className="bg-brand text-brand-contrast inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
+        className="bg-brand text-brand-contrast inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-bold"
       >
-        <Download className="h-3 w-3" />
+        <Download className="h-3 w-3 shrink-0" />
         Install
       </button>
       <button
         type="button"
         onClick={handleDismiss}
         aria-label="Dismiss install prompt"
-        className="text-ink-muted hover:text-ink cursor-pointer p-0.5"
+        className="text-ink-muted hover:text-ink flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5"
       >
         <X className="h-3.5 w-3.5" />
       </button>

@@ -162,7 +162,7 @@ export function HeroSection({
                       key={p.id}
                       type="button"
                       onClick={() => setPeriod(p.id)}
-                      className={`relative cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      className={`relative cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:py-1 ${
                         isActive ? 'text-[#111111]' : 'text-[#c8c2b4] hover:text-white'
                       }`}
                     >
@@ -210,7 +210,7 @@ export function HeroSection({
 
             {/* Mini Inventory Health Bar */}
             <div className="relative mt-6 space-y-2 border-t border-white/10 pt-4">
-              <div className="flex justify-between text-[11px] font-medium text-[#c8c2b4]">
+              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] font-medium text-[#c8c2b4]">
                 <span>Inventory Health</span>
                 <span className="tabular-nums">42 Available · 26 Rented · 3 Service</span>
               </div>
@@ -236,7 +236,7 @@ export function HeroSection({
                 </span>
               </div>
               <div className="space-y-2.5">
-                <div className="bg-surface-field border-edge flex items-center justify-between rounded-xl border px-3 py-2">
+                <div className="bg-surface-field border-edge flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
                   <div className="min-w-0">
                     <p className="text-ink truncate text-xs font-semibold">Sony A7 IV Kit</p>
                     <p className="text-ink-muted truncate text-[10.5px]">Arjun M. · Pickup 11:00</p>
@@ -245,7 +245,7 @@ export function HeroSection({
                     Handover
                   </span>
                 </div>
-                <div className="bg-surface-field border-edge flex items-center justify-between rounded-xl border px-3 py-2">
+                <div className="bg-surface-field border-edge flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
                   <div className="min-w-0">
                     <p className="text-ink truncate text-xs font-semibold">PS5 Dual Bundle</p>
                     <p className="text-ink-muted truncate text-[10.5px]">Priya S. · Return 17:30</p>

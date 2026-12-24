@@ -127,7 +127,13 @@ export function QRScannerModal({ isOpen, onClose, assets }: QRScannerModalProps)
 
       await instance.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
+        {
+          fps: 10,
+          qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const size = Math.min(220, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+            return { width: size, height: size };
+          },
+        },
         (decodedText) => {
           if (handledScanRef.current) return;
           resolveAndNavigate(decodedText);
@@ -237,7 +243,7 @@ export function QRScannerModal({ isOpen, onClose, assets }: QRScannerModalProps)
               ) : (
                 <ShieldAlert className="h-4 w-4 shrink-0" />
               )}
-              <span>{scannedResult.message}</span>
+              <span className="min-w-0 break-words">{scannedResult.message}</span>
             </div>
           )}
 

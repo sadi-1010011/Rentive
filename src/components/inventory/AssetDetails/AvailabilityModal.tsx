@@ -79,15 +79,17 @@ export function AvailabilityModal({
               upcomingBookings.map((b) => (
                 <div
                   key={b.id}
-                  className="border-edge flex items-center justify-between border-b py-3 text-sm last:border-b-0"
+                  className="border-edge flex items-center justify-between gap-3 border-b py-3 text-sm last:border-b-0"
                 >
-                  <div>
-                    <span className="text-ink block font-semibold">{b.customerName}</span>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-ink block truncate font-semibold">{b.customerName}</span>
                     <span className="text-ink-subtle text-xs">
                       {b.startDate} → {b.endDate}
                     </span>
                   </div>
-                  <StatusBadge status={b.status} type="booking" />
+                  <div className="shrink-0">
+                    <StatusBadge status={b.status} type="booking" />
+                  </div>
                 </div>
               ))
             )}

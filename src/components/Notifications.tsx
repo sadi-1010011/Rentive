@@ -173,7 +173,7 @@ export default function Notifications() {
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex items-start justify-between gap-2">
                     <h3
-                      className={`text-sm font-bold ${notification.isRead ? 'text-ink-secondary' : 'text-ink'}`}
+                      className={`min-w-0 text-sm font-bold break-words ${notification.isRead ? 'text-ink-secondary' : 'text-ink'}`}
                     >
                       {notification.title}
                     </h3>
@@ -185,7 +185,7 @@ export default function Notifications() {
                     </span>
                   </div>
                   <p
-                    className={`text-sm leading-snug ${notification.isRead ? 'text-ink-muted' : 'text-ink-secondary'}`}
+                    className={`text-sm leading-snug break-words ${notification.isRead ? 'text-ink-muted' : 'text-ink-secondary'}`}
                   >
                     {notification.message}
                   </p>

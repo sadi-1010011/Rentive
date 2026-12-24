@@ -20,14 +20,14 @@ export function MomGrowthBarChart({
   );
 
   return (
-    <div className="bg-surface border-edge flex h-full flex-col rounded-2xl border p-6 shadow-sm transition-shadow hover:shadow-md">
-      <div className="flex items-start justify-between">
-        <div>
+    <div className="bg-surface border-edge flex h-full flex-col rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
           <h3 className="text-ink text-lg font-bold">Period over Period</h3>
           <p className="text-ink-subtle mt-0.5 text-xs">Month-over-month revenue growth</p>
         </div>
         <div
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-sm ${
+          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold whitespace-nowrap shadow-sm ${
             avgMomGrowth?.includes('-')
               ? 'text-danger border-danger/20 bg-red-50 dark:bg-red-950/60 dark:text-red-400'
               : 'bg-brand-tint text-brand border-brand/20 dark:border-brand-accent/30'
@@ -40,7 +40,7 @@ export function MomGrowthBarChart({
         </div>
       </div>
 
-      <div className="mt-8 flex h-44 items-end justify-between gap-3">
+      <div className="no-scrollbar mt-8 flex h-44 items-end justify-between gap-1.5 overflow-x-auto sm:gap-3">
         {momRevenueData.map((item, idx) => {
           const height = maxRevenue > 0 ? (item.revenue / maxRevenue) * 100 : 0;
           const isCurrent = idx === momRevenueData.length - 1;
@@ -64,7 +64,7 @@ export function MomGrowthBarChart({
                 />
               </div>
               <span
-                className={`mt-3 text-[10px] font-bold tracking-widest uppercase ${
+                className={`mt-3 text-[10px] font-bold tracking-normal uppercase sm:tracking-widest ${
                   isCurrent ? 'text-brand' : 'dark:text-ink-muted text-gray-400'
                 }`}
               >

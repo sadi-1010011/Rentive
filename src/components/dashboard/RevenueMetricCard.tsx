@@ -71,13 +71,13 @@ export function RevenueMetricCard({
           <p className="text-sm font-medium tracking-wide text-gray-400">Collected Revenue</p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 md:flex-wrap lg:flex-nowrap">
+        <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-nowrap">
           <motion.p
             key={period}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
-            className="bg-linear-to-r from-white to-gray-300 bg-clip-text text-4xl font-extrabold tracking-tight text-transparent tabular-nums drop-shadow-sm md:text-3xl lg:text-[2.25rem] xl:text-[2.5rem]"
+            className="min-w-0 bg-linear-to-r from-white to-gray-300 bg-clip-text text-[1.75rem] font-extrabold tracking-tight text-transparent break-words tabular-nums drop-shadow-sm sm:text-4xl md:text-3xl lg:text-[2.25rem] xl:text-[2.5rem]"
           >
             {active.amount}
           </motion.p>
@@ -97,7 +97,7 @@ export function RevenueMetricCard({
           <button
             type="button"
             onClick={onClickReceivables}
-            className="flex w-full cursor-pointer items-center justify-between rounded-lg text-left text-xs transition-colors hover:text-amber-300"
+            className="flex min-h-9 w-full cursor-pointer items-center justify-between rounded-lg py-1.5 text-left text-xs transition-colors hover:text-amber-300"
           >
             <span className="text-gray-400">
               Receivables{openBalancesCount > 0 ? ` (${openBalancesCount} open)` : ''}

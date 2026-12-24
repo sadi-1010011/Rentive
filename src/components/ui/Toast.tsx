@@ -97,14 +97,14 @@ function ToastItem({ toast, onDismiss }: ToastItemProps) {
       )}
     >
       <Icon className={cn('h-5 w-5 shrink-0', toastIconColor[toast.type])} />
-      <p className={cn('flex-1 text-sm font-medium', toastTextColor[toast.type])}>
+      <p className={cn('min-w-0 flex-1 text-sm font-medium break-words', toastTextColor[toast.type])}>
         {toast.message}
       </p>
       <button
         type="button"
         onClick={triggerDismiss}
         className={cn(
-          'cursor-pointer rounded-lg p-1 transition-colors hover:bg-black/5',
+          'flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-black/5',
           toastTextColor[toast.type],
         )}
         aria-label="Dismiss notification"
@@ -124,7 +124,7 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed top-4 right-4 z-100 flex w-full max-w-sm flex-col gap-2">
+    <div className="pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] right-4 left-4 z-100 flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm">
       {toasts.map((toast) => (
         <div key={toast.id} className="pointer-events-auto">
           <ToastItem toast={toast} onDismiss={onDismiss} />

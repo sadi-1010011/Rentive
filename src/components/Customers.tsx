@@ -210,22 +210,24 @@ export default function Customers() {
 
       {/* Compact Summary Strip (server-side accurate across all pages) */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
-          <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">
+        <div className="bg-surface border-edge flex flex-col justify-between rounded-2xl border p-3.5 shadow-xs md:p-4">
+          <p className="text-ink-muted text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
             Total Clients
           </p>
           <p className="text-ink mt-1 text-xl font-bold tabular-nums md:text-2xl">
             {summary.total}
           </p>
         </div>
-        <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
-          <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">VIP Gold</p>
+        <div className="bg-surface border-edge flex flex-col justify-between rounded-2xl border p-3.5 shadow-xs md:p-4">
+          <p className="text-ink-muted text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
+            VIP Gold
+          </p>
           <p className="text-brand dark:text-brand-accent mt-1 text-xl font-bold tabular-nums md:text-2xl">
             {summary.vipCount}
           </p>
         </div>
-        <div className="bg-surface border-edge rounded-2xl border p-3.5 shadow-xs md:p-4">
-          <p className="text-ink-muted text-[10px] font-bold tracking-wider uppercase">
+        <div className="bg-surface border-edge flex flex-col justify-between rounded-2xl border p-3.5 shadow-xs md:p-4">
+          <p className="text-ink-muted text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
             KYC Verified
           </p>
           <p className="text-success mt-1 text-xl font-bold tabular-nums md:text-2xl">
@@ -269,6 +271,9 @@ export default function Customers() {
           <SkeletonCard />
           <SkeletonCard />
           <SkeletonCard />
+          <div className="hidden xl:block">
+            <SkeletonCard />
+          </div>
         </div>
       ) : activeQuery.isError ? (
         <EmptyState
@@ -370,13 +375,13 @@ export default function Customers() {
                     </div>
                   </div>
 
-                  <div className="border-edge mt-4 flex items-center justify-between border-t pt-3">
+                  <div className="border-edge mt-4 flex items-center justify-between gap-2 border-t pt-3">
                     <div
-                      className="text-xs"
+                      className="min-w-0 text-xs"
                       title={`Total Billed: ${currencySymbol}${Math.round(stats.totalBilled).toLocaleString()} · ${stats.count} booking${stats.count === 1 ? '' : 's'}`}
                     >
                       <span className="text-ink-muted block text-[10px] uppercase">Collected</span>
-                      <div className="flex items-baseline gap-2">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <span className="text-ink font-bold tabular-nums">
                           {currencySymbol}
                           {Math.round(stats.collected).toLocaleString()}
@@ -389,13 +394,16 @@ export default function Customers() {
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <div
+                      className="flex shrink-0 items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       {phoneDigits && (
                         <>
                           <a
                             href={`tel:${customer.phone}`}
                             aria-label={`Call ${customer.name}`}
-                            className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
+                            className="border-edge hover:bg-surface-muted text-ink-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors sm:h-8 sm:w-8"
                           >
                             <Phone className="h-3.5 w-3.5" />
                           </a>
@@ -404,7 +412,7 @@ export default function Customers() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`WhatsApp ${customer.name}`}
-                            className="border-edge flex h-8 w-8 items-center justify-center rounded-lg border text-emerald-600 transition-colors hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                            className="border-edge flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-emerald-600 transition-colors hover:bg-emerald-50 sm:h-8 sm:w-8 dark:hover:bg-emerald-950/40"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                           </a>
@@ -414,7 +422,7 @@ export default function Customers() {
                         <a
                           href={`mailto:${customer.email}`}
                           aria-label={`Email ${customer.name}`}
-                          className="border-edge hover:bg-surface-muted text-ink-secondary flex h-8 w-8 items-center justify-center rounded-lg border transition-colors"
+                          className="border-edge hover:bg-surface-muted text-ink-secondary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors sm:h-8 sm:w-8"
                         >
                           <Mail className="h-3.5 w-3.5" />
                         </a>
@@ -506,24 +514,24 @@ export default function Customers() {
             />
           </div>
 
-          <div className="flex items-end gap-2.5">
+          <div className="flex flex-wrap items-end gap-2.5 sm:flex-nowrap">
             <Input
               label="Profile Photo (Optional)"
               type="url"
               placeholder="Upload or paste URL..."
-              className="flex-1"
+              className="min-w-0 flex-1"
               value={avatarUrl}
               onChange={(e) => setAvatarUrl(e.target.value)}
             />
             <FileUploadButton bucket="avatars" label="Upload" onUploaded={setAvatarUrl} />
           </div>
 
-          <div className="flex items-end gap-2.5">
+          <div className="flex flex-wrap items-end gap-2.5 sm:flex-nowrap">
             <Input
               label="ID Proof / KYC Document (Optional)"
               type="text"
               placeholder="Upload private ID or paste URL..."
-              className="flex-1"
+              className="min-w-0 flex-1"
               value={idDocUrl}
               onChange={(e) => setIdDocUrl(e.target.value)}
             />

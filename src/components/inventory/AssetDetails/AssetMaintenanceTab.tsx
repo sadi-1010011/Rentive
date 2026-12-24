@@ -69,8 +69,8 @@ export function AssetMaintenanceTab({
 
                 <div className="bg-surface border-edge hover:border-edge-strong space-y-2 rounded-xl border p-4 shadow-sm transition-all">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="text-ink font-semibold">{log.title}</h4>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-ink font-semibold break-words">{log.title}</h4>
                       <span
                         className={`mt-1 inline-block rounded px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
                           log.status === 'Completed'

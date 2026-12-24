@@ -155,12 +155,12 @@ export function CustomerRegistrationForm({
                 error={errors.dob}
               />
               <div className="space-y-1.5 sm:col-span-2">
-                <div className="flex items-end gap-2.5">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
                   <Input
                     label="ID Document URL / Upload (Optional)"
                     type="text"
                     placeholder="Upload a file or paste URL..."
-                    className="flex-1"
+                    className="min-w-0 flex-1"
                     registration={register('idUrl')}
                     error={errors.idUrl}
                   />

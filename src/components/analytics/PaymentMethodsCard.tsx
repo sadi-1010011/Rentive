@@ -21,12 +21,12 @@ export function PaymentMethodsCard({ paymentMethodsData }: PaymentMethodsCardPro
         ) : (
           paymentMethodsData.map((pm) => (
             <div key={pm.method} className="group cursor-default space-y-2">
-              <div className="flex items-end justify-between text-sm">
-                <span className="text-ink flex items-center gap-2 font-semibold">
-                  <span className={`h-2.5 w-2.5 rounded-full shadow-sm ${pm.color}`} />
-                  {pm.method}
+              <div className="flex items-end justify-between gap-2 text-sm">
+                <span className="text-ink flex min-w-0 items-center gap-2 font-semibold">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-sm ${pm.color}`} />
+                  <span className="truncate">{pm.method}</span>
                 </span>
-                <div className="flex items-baseline gap-3 text-right">
+                <div className="flex shrink-0 items-baseline gap-3 text-right">
                   <span className="text-ink font-bold tabular-nums">{pm.amount}</span>
                   <span className="dark:text-ink-muted inline-block w-8 text-right text-[11px] font-bold text-gray-400">
                     {pm.percentage}%

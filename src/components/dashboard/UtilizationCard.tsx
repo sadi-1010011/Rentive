@@ -18,11 +18,11 @@ export function UtilizationCard({
   return (
     <>
       <div className="text-ink flex items-center justify-between gap-4 rounded-2xl border border-[#a8c1ff]/50 bg-linear-to-br from-[#e8eeff] to-[#d6e2ff] p-4 shadow-sm md:hidden dark:border-[#2d4375] dark:from-[#162038] dark:to-[#11192d] dark:text-[#e8eeff]">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-[#1a43e5] shadow-xs dark:bg-[#1e2d4f] dark:text-[#7da2ff]">
             <TrendingUp className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[10px] font-bold tracking-widest text-[#1a43e5]/80 uppercase dark:text-[#9cb8ff]">
               Fleet Utilization
             </p>
@@ -36,7 +36,7 @@ export function UtilizationCard({
             </div>
           </div>
         </div>
-        <div className="w-24">
+        <div className="w-24 shrink-0">
           <div className="h-2 w-full overflow-hidden rounded-full bg-white/60 dark:bg-white/10">
             <motion.div
               initial={{ width: 0 }}
@@ -45,7 +45,7 @@ export function UtilizationCard({
               className="h-full rounded-full bg-[#1a43e5] dark:bg-[#7da2ff]"
             />
           </div>
-          <p className="mt-1 text-right text-[10px] font-semibold text-[#1a43e5]/80 dark:text-[#9cb8ff]">
+          <p className="mt-1 text-right text-[10px] font-semibold whitespace-nowrap text-[#1a43e5]/80 dark:text-[#9cb8ff]">
             {rentedCount}/{totalAssetsCount} booked
           </p>
         </div>

@@ -65,7 +65,7 @@ export function StoreBadgeModal({ platform, onClose }: StoreBadgeModalProps) {
           <div className="space-y-2">
             <p className="text-ink text-sm font-semibold">
               We&apos;ll send the direct {platform === 'ios' ? 'iOS' : 'Android'} download link to{' '}
-              <span className="text-brand">{email}</span> as soon as it goes live.
+              <span className="text-brand break-all">{email}</span> as soon as it goes live.
             </p>
             <p className="text-ink-muted text-xs leading-relaxed">
               In the meantime, you can use the full Rentive Web App (installable right to your home

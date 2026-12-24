@@ -90,24 +90,24 @@ const FEATURE_TABS: FeatureTab[] = [
 
 function BookingMockup() {
   return (
-    <div className="bg-surface border-edge space-y-4 rounded-2xl border p-5 shadow-lg sm:p-6">
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="bg-surface border-edge space-y-4 rounded-2xl border p-4 shadow-lg sm:p-6">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
           <p className="text-ink-muted font-mono text-[10px] font-semibold uppercase">
             Sample Preview · #RN-1048
           </p>
-          <p className="font-display text-ink text-base font-bold">Vikram Nair (Sample)</p>
+          <p className="font-display text-ink truncate text-base font-bold">Vikram Nair (Sample)</p>
         </div>
-        <span className="bg-brand-tint text-brand rounded-full px-2.5 py-1 text-[11px] font-bold">
+        <span className="bg-brand-tint text-brand shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold">
           Ready for Pickup
         </span>
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5 text-center text-[10px] font-bold">
+      <div className="grid grid-cols-2 gap-1.5 text-center text-[10px] font-bold sm:grid-cols-4">
         {['Customer', 'Items', 'Details', 'Review'].map((step, i) => (
           <div
             key={step}
-            className={`rounded-lg py-1.5 ${
+            className={`truncate rounded-lg px-1 py-1.5 ${
               i <= 3 ? 'bg-brand text-brand-contrast' : 'bg-surface-muted text-ink-muted'
             }`}
           >
@@ -154,13 +154,13 @@ function InventoryMockup() {
   ];
 
   return (
-    <div className="bg-surface border-edge space-y-4 rounded-2xl border p-5 shadow-lg sm:p-6">
+    <div className="bg-surface border-edge space-y-4 rounded-2xl border p-4 shadow-lg sm:p-6">
       <div className="flex items-center justify-between gap-2">
-        <div className="bg-surface-field border-edge flex flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-          <CalendarDays className="text-brand-accent h-4 w-4" />
-          <span className="text-ink font-medium">Check Dates: Dec 21 – Dec 24</span>
+        <div className="bg-surface-field border-edge flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs">
+          <CalendarDays className="text-brand-accent h-4 w-4 shrink-0" />
+          <span className="text-ink truncate font-medium">Check Dates: Dec 21 – Dec 24</span>
         </div>
-        <div className="bg-brand text-brand-contrast flex h-9 w-9 items-center justify-center rounded-xl">
+        <div className="bg-brand text-brand-contrast flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
           <QrCode className="h-4.5 w-4.5" />
         </div>
       </div>
@@ -169,16 +169,16 @@ function InventoryMockup() {
         {items.map((item) => (
           <div
             key={item.sku}
-            className="bg-surface-field border-edge flex items-center justify-between rounded-xl border p-3"
+            className="bg-surface-field border-edge flex items-center justify-between gap-2 rounded-xl border p-3"
           >
-            <div>
-              <p className="text-ink text-xs font-bold">{item.name}</p>
-              <p className="text-ink-muted font-mono text-[10px]">
+            <div className="min-w-0">
+              <p className="text-ink truncate text-xs font-bold">{item.name}</p>
+              <p className="text-ink-muted truncate font-mono text-[10px]">
                 {item.sku} · <span className="font-sans font-semibold">{item.rate}</span>
               </p>
             </div>
             <span
-              className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold ${
+              className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold ${
                 item.status === 'Available'
                   ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
                   : item.status === 'Rented'
@@ -204,22 +204,24 @@ function InventoryMockup() {
 
 function InvoicesMockup() {
   return (
-    <div className="bg-surface border-edge space-y-4 rounded-2xl border p-5 shadow-lg sm:p-6">
-      <div className="border-edge flex items-start justify-between border-b pb-3.5">
-        <div>
-          <p className="font-display text-brand text-base font-bold">Lumiere Rentals (Sample)</p>
+    <div className="bg-surface border-edge space-y-4 rounded-2xl border p-4 shadow-lg sm:p-6">
+      <div className="border-edge flex items-start justify-between gap-2 border-b pb-3.5">
+        <div className="min-w-0">
+          <p className="font-display text-brand truncate text-base font-bold">
+            Lumiere Rentals (Sample)
+          </p>
           <p className="text-ink-muted text-[10.5px]">Sample GST-Ready Rental Invoice</p>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           <p className="text-ink font-mono text-xs font-bold">INV-2026-084</p>
           <p className="text-success text-[10.5px] font-semibold">PDF Generated</p>
         </div>
       </div>
 
       <div className="bg-surface-field border-edge rounded-xl border p-3.5 text-xs">
-        <div className="mb-2 flex justify-between font-semibold">
-          <span className="text-ink">Billed to: Ananya Rao</span>
-          <span className="text-brand tabular-nums">₹8,490</span>
+        <div className="mb-2 flex justify-between gap-2 font-semibold">
+          <span className="text-ink min-w-0 truncate">Billed to: Ananya Rao</span>
+          <span className="text-brand shrink-0 tabular-nums">₹8,490</span>
         </div>
         <p className="text-ink-muted text-[11px]">
           Includes rental subtotal, GST breakdown, refundable deposit receipt, and balance due.
@@ -251,8 +253,8 @@ function AnalyticsMockup() {
   ];
 
   return (
-    <div className="bg-surface border-edge space-y-5 rounded-2xl border p-5 shadow-lg sm:p-6">
-      <div className="grid grid-cols-2 gap-3">
+    <div className="bg-surface border-edge space-y-5 rounded-2xl border p-4 shadow-lg sm:p-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="bg-surface-field border-edge rounded-xl border p-3.5">
           <p className="text-ink-muted text-[10px] font-semibold uppercase">Sample YTD Revenue</p>
           <p className="font-display text-ink tabular-nums mt-1 text-xl font-bold">₹54.1L</p>
@@ -362,7 +364,7 @@ export function FeatureShowcase() {
         </div>
 
         {/* Interactive Split Panel */}
-        <div className="bg-surface-alt border-edge rounded-3xl border p-6 sm:p-8 lg:p-10">
+        <div className="bg-surface-alt border-edge rounded-3xl border p-4 sm:p-8 lg:p-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={current.id}

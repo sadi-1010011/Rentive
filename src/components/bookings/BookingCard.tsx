@@ -138,17 +138,17 @@ export function BookingCard({
       </button>
 
       <div className="border-edge bg-surface-muted/60 space-y-1.5 border-t px-4 py-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-ink text-sm font-extrabold tabular-nums">
               {currencySymbol}
               {totalCharged.toLocaleString('en-IN')}
             </span>
             {(activeTab === 'Upcoming' || activeTab === 'Active') && booking.customerPhone && (
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <a
                   href={`tel:${booking.customerPhone.replace(/[^\d+]/g, '')}`}
-                  className="border-edge bg-surface text-ink-secondary hover:text-brand hover:border-brand/40 flex h-8 w-8 items-center justify-center rounded-xl border transition-colors"
+                  className="border-edge bg-surface text-ink-secondary hover:text-brand hover:border-brand/40 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-8 sm:w-8"
                   title={`Call ${booking.customerName}`}
                   aria-label={`Call ${booking.customerName}`}
                 >
@@ -158,7 +158,7 @@ export function BookingCard({
                   href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 sm:h-8 sm:w-8 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
                   title={`WhatsApp ${booking.customerName}`}
                   aria-label={`WhatsApp ${booking.customerName}`}
                 >
@@ -168,7 +168,7 @@ export function BookingCard({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {booking.status === 'Draft' && (
               <>
                 <Button size="sm" variant="secondary" onClick={(e) => onEditDraft(e, booking)}>

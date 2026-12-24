@@ -36,15 +36,15 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
 
   return (
     <div className="space-y-2.5">
-      <div className="grid grid-cols-2 gap-4 md:gap-3.5 lg:grid-cols-4 lg:gap-4">
-        <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
-          <div className="flex items-center justify-between">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-3.5 lg:grid-cols-4 lg:gap-4">
+        <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-1.5">
             <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
               Collected Revenue
             </span>
             <TrendBadge trend={summary?.trends?.profit} />
           </div>
-          <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
+          <p className="text-ink text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.grossRevenue || zero}
           </p>
           <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
@@ -54,18 +54,18 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
           </span>
         </div>
 
-        <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
-          <div className="flex items-center justify-between">
+        <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-1.5">
             <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
               Receivables
             </span>
             {typeof summary?.openBalancesCount === 'number' && summary.openBalancesCount > 0 && (
-              <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="shrink-0 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                 {summary.openBalancesCount} open
               </span>
             )}
           </div>
-          <p className="text-brand text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
+          <p className="text-brand text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.receivables || zero}
           </p>
           <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
@@ -73,14 +73,14 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
           </span>
         </div>
 
-        <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
-          <div className="flex items-center justify-between">
+        <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-1.5">
             <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
               Avg. Util
             </span>
             <TrendBadge trend={summary?.trends?.utilization} />
           </div>
-          <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
+          <p className="text-ink text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.avgUtil || '0%'}
           </p>
           <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
@@ -88,14 +88,14 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
           </span>
         </div>
 
-        <div className="bg-surface border-edge space-y-2 rounded-2xl border p-5 shadow-sm md:p-4 lg:p-5">
-          <div className="flex items-center justify-between">
+        <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-1.5">
             <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
               Avg. Rental Term
             </span>
             <TrendBadge trend={summary?.trends?.avgRentalTerm} />
           </div>
-          <p className="text-ink text-2xl font-bold tracking-tight tabular-nums md:text-[22px] lg:text-[26px]">
+          <p className="text-ink text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.avgRentalTerm || '0 Days'}
           </p>
           <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">

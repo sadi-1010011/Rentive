@@ -217,12 +217,12 @@ export default function Profile({ onLogout }: ProfileProps) {
                 registration={register('company')}
                 error={errors.company}
               />
-              <div className="flex items-end gap-2.5 md:col-span-2">
+              <div className="flex flex-wrap items-end gap-2.5 sm:flex-nowrap md:col-span-2">
                 <Input
                   label="Avatar URL (Optional)"
                   type="url"
                   placeholder="Upload or paste https://..."
-                  className="flex-1"
+                  className="min-w-0 flex-1"
                   registration={register('avatarUrl')}
                   error={errors.avatarUrl}
                 />

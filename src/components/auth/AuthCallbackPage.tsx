@@ -182,26 +182,25 @@ export default function AuthCallbackPage() {
   };
 
   return (
-    <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
-      <div className="absolute top-4 left-4 z-20">
+    <div className="bg-canvas text-ink relative flex min-h-screen flex-col overflow-hidden p-4 font-sans">
+      <div className="z-20 mb-4 flex w-full shrink-0 items-center justify-between gap-2">
         <Link
           to={ROUTES.LANDING}
           className="text-ink-secondary hover:text-ink inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           Back to home
         </Link>
-      </div>
-      <div className="absolute top-4 right-4 z-20">
         <ThemeSwitcher compact layoutId="authCallbackThemeSwitcher" />
       </div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
-        className="bg-surface shadow-ink/5 border-edge z-10 w-full max-w-md space-y-5 rounded-2xl border p-6 text-center shadow-xl md:p-9"
-      >
+      <div className="z-10 flex flex-1 items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+          className="bg-surface shadow-ink/5 border-edge w-full max-w-md space-y-5 rounded-2xl border p-6 text-center shadow-xl md:p-9"
+        >
         {state === 'verifying' && (
           <div className="space-y-4 py-4">
             <div className="bg-brand-tint text-brand mx-auto flex h-14 w-14 items-center justify-center rounded-2xl">
@@ -270,7 +269,7 @@ export default function AuthCallbackPage() {
               {resendSuccess && (
                 <div
                   role="status"
-                  className="rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-800 dark:border-green-900/50 dark:bg-green-950/40 dark:text-green-300"
+                  className="rounded-xl border border-green-200 bg-green-50 p-3 text-xs break-words text-green-800 dark:border-green-900/50 dark:bg-green-950/40 dark:text-green-300"
                 >
                   {resendSuccess}
                 </div>
@@ -314,6 +313,7 @@ export default function AuthCallbackPage() {
           </div>
         )}
       </motion.div>
+      </div>
     </div>
   );
 }

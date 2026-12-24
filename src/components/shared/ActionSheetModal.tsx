@@ -49,7 +49,7 @@ export function ActionSheetModal({
             >
               {opt.icon}
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <span className={opt.labelClassName || 'text-ink block text-sm font-bold'}>
                 {opt.label}
               </span>

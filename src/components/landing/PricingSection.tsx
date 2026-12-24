@@ -127,7 +127,7 @@ export function PricingSection() {
                   </p>
                 </div>
 
-                <div className="my-6 flex items-baseline gap-1.5">
+                <div className="my-6 flex flex-wrap items-baseline gap-1.5">
                   <span className="font-display text-ink tabular-nums text-4xl font-bold tracking-tight md:text-3xl lg:text-[2.1rem]">
                     {meta.symbol}
                     {formatPrice(price)}

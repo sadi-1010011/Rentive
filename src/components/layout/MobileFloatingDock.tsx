@@ -70,7 +70,7 @@ export function MobileFloatingDock({
                 navigate(item.path);
               }}
               aria-label={item.label}
-              className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl px-1.5 py-1.5 transition-colors"
+              className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl px-0.5 py-1.5 transition-colors"
             >
               {isActive && (
                 <motion.span
@@ -90,7 +90,7 @@ export function MobileFloatingDock({
                   marginTop: isCompact ? 0 : 3,
                 }}
                 transition={{ duration: 0.18 }}
-                className={`relative z-10 overflow-hidden text-[10.5px] leading-none font-semibold ${isActive ? 'text-brand' : 'text-ink-muted'}`}
+                className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isActive ? 'text-brand' : 'text-ink-muted'}`}
               >
                 {item.label}
               </motion.span>
@@ -133,7 +133,7 @@ export function MobileFloatingDock({
             navigate(RIGHT_TAB.path);
           }}
           aria-label={RIGHT_TAB.label}
-          className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl px-1.5 py-1.5 transition-colors"
+          className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl px-0.5 py-1.5 transition-colors"
         >
           {isRightActive && (
             <motion.span
@@ -153,7 +153,7 @@ export function MobileFloatingDock({
               marginTop: isCompact ? 0 : 3,
             }}
             transition={{ duration: 0.18 }}
-            className={`relative z-10 overflow-hidden text-[10.5px] leading-none font-semibold ${isRightActive ? 'text-brand' : 'text-ink-muted'}`}
+            className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isRightActive ? 'text-brand' : 'text-ink-muted'}`}
           >
             {RIGHT_TAB.label}
           </motion.span>
@@ -168,7 +168,7 @@ export function MobileFloatingDock({
             onOpenMoreMenu();
           }}
           aria-label="More"
-          className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl px-1.5 py-1.5 transition-colors"
+          className="relative flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-xl px-0.5 py-1.5 transition-colors"
         >
           {isMoreActive && (
             <motion.span
@@ -188,7 +188,7 @@ export function MobileFloatingDock({
               marginTop: isCompact ? 0 : 3,
             }}
             transition={{ duration: 0.18 }}
-            className={`relative z-10 overflow-hidden text-[10.5px] leading-none font-semibold ${isMoreActive ? 'text-brand' : 'text-ink-muted'}`}
+            className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isMoreActive ? 'text-brand' : 'text-ink-muted'}`}
           >
             More
           </motion.span>

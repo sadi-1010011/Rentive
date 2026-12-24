@@ -198,29 +198,28 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
   };
 
   return (
-    <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
-      <div className="absolute top-4 left-4 z-20">
+    <div className="bg-canvas text-ink relative flex min-h-screen flex-col overflow-hidden p-4 font-sans">
+      <div className="z-20 mb-4 flex w-full shrink-0 items-center justify-between gap-2">
         <Link
           to={ROUTES.LANDING}
           className="text-ink-secondary hover:text-ink inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           Back to home
         </Link>
-      </div>
-      <div className="absolute top-4 right-4 z-20">
         <ThemeSwitcher compact layoutId="authThemeSwitcher" />
       </div>
 
       <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
       <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
 
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
-        className="bg-surface shadow-ink/5 border-edge z-10 w-full max-w-md rounded-2xl border p-6 shadow-xl md:p-10"
-      >
+      <div className="z-10 flex flex-1 items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.35, ease: EASE_OUT_EXPO }}
+          className="bg-surface shadow-ink/5 border-edge w-full max-w-md rounded-2xl border p-6 shadow-xl md:p-10"
+        >
         <div className="mb-8 flex flex-col items-center">
           <img
             src="/favicon.svg"
@@ -275,7 +274,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
                   <button
                     type="button"
                     onClick={() => switchMode('forgotPassword')}
-                    className="text-brand hover:text-brand-accent cursor-pointer text-[11px] font-bold transition-colors"
+                    className="text-brand hover:text-brand-accent inline-flex min-h-[32px] cursor-pointer items-center px-1 py-1.5 text-[11px] font-bold transition-colors"
                   >
                     Forgot password?
                   </button>
@@ -435,6 +434,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
           </div>
         )}
       </motion.div>
+      </div>
     </div>
   );
 }

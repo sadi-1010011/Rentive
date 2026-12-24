@@ -70,7 +70,7 @@ export function CategoryForm({
           error={errors.title}
         />
 
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-3 sm:flex-nowrap">
           <div className="bg-surface-muted border-edge flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border md:h-12 md:w-12">
             {watchedImage ? (
               <img
@@ -87,7 +87,7 @@ export function CategoryForm({
             label="Cover Image URL (Optional)"
             type="url"
             placeholder="Upload or paste https://..."
-            className="flex-1"
+            className="min-w-0 flex-1"
             registration={register('image')}
             error={errors.image}
           />

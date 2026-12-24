@@ -45,8 +45,8 @@ export function ThemeSwitcher({
             aria-checked={isActive}
             onClick={() => setTheme(opt.value)}
             className={cn(
-              'relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg font-bold transition-colors',
-              compact ? 'px-2 py-1.5 text-[11px]' : 'min-h-9.5 px-3.5 py-2 text-xs',
+              'relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-lg font-bold transition-colors',
+              compact ? 'gap-1 px-1.5 py-1.5 text-[11px]' : 'min-h-9.5 gap-1.5 px-3.5 py-2 text-xs',
               isActive
                 ? 'text-brand dark:text-ink'
                 : 'text-ink-secondary dark:text-ink-muted hover:text-ink',
@@ -60,7 +60,7 @@ export function ThemeSwitcher({
               />
             )}
             <Icon className={cn('relative z-10 shrink-0', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} />
-            <span className="relative z-10">{opt.label}</span>
+            <span className="relative z-10 truncate">{opt.label}</span>
           </button>
         );
       })}

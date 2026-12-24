@@ -30,13 +30,15 @@ export class ErrorBoundary extends React.Component<
 
     return (
       <div className="bg-canvas text-ink flex min-h-screen flex-col items-center justify-center px-4 text-center">
-        <div className="bg-surface border-edge max-w-md space-y-5 rounded-3xl border p-8 shadow-lg">
+        <div className="bg-surface border-edge w-full max-w-md space-y-5 rounded-3xl border p-8 shadow-lg">
           <div className="bg-danger/10 text-danger mx-auto flex h-12 w-12 items-center justify-center rounded-2xl">
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div className="space-y-1.5">
             <h1 className="font-display text-xl font-bold">Something went wrong</h1>
-            <p className="text-ink-secondary text-xs leading-relaxed">{this.state.message}</p>
+            <p className="text-ink-secondary text-xs leading-relaxed break-words">
+              {this.state.message}
+            </p>
           </div>
           <button
             type="button"

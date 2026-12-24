@@ -193,7 +193,7 @@ export default function AssetDetails() {
 
   return (
     <>
-      <div className="animate-fadeIn space-y-4 pb-24 md:space-y-6">
+      <div className="animate-fadeIn space-y-4 pb-32 md:space-y-6 md:pb-28">
         <PageHeader
           title={asset.name}
           subtitle={`${asset.category} · ${asset.sku}`}

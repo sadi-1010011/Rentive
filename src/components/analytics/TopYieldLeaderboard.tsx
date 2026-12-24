@@ -67,19 +67,23 @@ export function TopYieldLeaderboard({
             <tbody className="divide-edge text-ink divide-y">
               {topYieldingAssetsData.map((asset) => (
                 <tr key={asset.id}>
-                  <td className="flex items-center gap-3 p-4 pl-6">
-                    <div className="dark:bg-surface-muted h-10 w-10 overflow-hidden rounded-lg bg-gray-50">
-                      <img
-                        src={asset.image}
-                        alt={asset.name}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div>
-                      <strong className="font-bold">{asset.name}</strong>
-                      <span className="dark:text-ink-muted block text-[10px] text-gray-400">
-                        {asset.id}
-                      </span>
+                  <td className="p-4 pl-6">
+                    <div className="flex items-center gap-3">
+                      <div className="dark:bg-surface-muted h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-gray-50">
+                        <img
+                          src={asset.image}
+                          alt={asset.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <strong className="block max-w-[260px] truncate font-bold">
+                          {asset.name}
+                        </strong>
+                        <span className="dark:text-ink-muted block text-[10px] text-gray-400">
+                          {asset.id}
+                        </span>
+                      </div>
                     </div>
                   </td>
                   <td className="p-4 font-semibold">{asset.utilization}</td>
