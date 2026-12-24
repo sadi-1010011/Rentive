@@ -58,7 +58,7 @@ export function DesktopSidebar({
   ];
 
   return (
-    <aside className="bg-surface-alt border-edge sticky top-0 hidden h-screen shrink-0 flex-col justify-between overflow-y-auto border-r md:flex md:w-52 md:p-3.5 lg:w-56 lg:p-4 xl:w-60 xl:p-5">
+    <aside className="bg-surface-alt border-edge sticky top-0 hidden h-screen shrink-0 flex-col justify-between overflow-y-auto border-r md:flex md:w-52 md:p-3.5 lg:w-56 lg:p-4 xl:w-64 xl:p-5">
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -163,7 +163,12 @@ export function DesktopSidebar({
       </div>
       
       <div className="space-y-2.5">
-        <ThemeSwitcher compact layoutId="sidebarThemeSwitcher" />
+        <ThemeSwitcher
+          compact
+          iconOnlyBelowXl
+          layoutId="sidebarThemeSwitcher"
+          className="w-full"
+        />
         <div className="bg-surface hover:bg-surface-muted border-edge group relative flex w-full items-center rounded-xl border shadow-sm transition-colors">
           <button
             type="button"

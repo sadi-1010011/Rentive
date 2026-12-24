@@ -333,16 +333,16 @@ export default function Inventory() {
             </div>
 
             {isLoadingAssets || isSearchPending || (isFetchingAssets && filteredAssets.length === 0) ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                 <SkeletonCard />
                 <SkeletonCard />
                 <SkeletonCard />
-                <div className="hidden xl:block">
+                <div className="hidden 2xl:block">
                   <SkeletonCard />
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
                 {filteredAssets.length === 0 ? (
                   <EmptyState
                     icon={Info}

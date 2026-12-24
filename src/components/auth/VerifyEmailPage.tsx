@@ -91,7 +91,7 @@ export default function VerifyEmailPage() {
       <div className="z-20 mb-4 flex w-full shrink-0 items-center justify-between gap-2">
         <Link
           to={ROUTES.LANDING}
-          className="text-ink-secondary hover:text-ink inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors"
+          className="text-ink-secondary hover:text-ink inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           Back to home

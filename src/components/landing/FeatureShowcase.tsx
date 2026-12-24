@@ -269,14 +269,16 @@ function AnalyticsMockup() {
 
       <div>
         <p className="text-ink-muted mb-3 text-[11px] font-semibold">Sample Monthly Revenue Trend</p>
-        <div className="flex h-32 items-end justify-between gap-2.5">
+        <div className="flex h-36 items-end justify-between gap-2.5">
           {bars.map((bar) => (
-            <div key={bar.label} className="flex flex-1 flex-col items-center gap-1.5">
-              <div
-                className="from-brand to-brand-accent w-full rounded-t-lg bg-gradient-to-t transition-all duration-500"
-                style={{ height: `${bar.pct}%` }}
-              />
-              <span className="text-ink-muted text-[10px] font-medium">{bar.label}</span>
+            <div key={bar.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
+              <div className="flex w-full flex-1 items-end">
+                <div
+                  className="from-brand to-brand-accent w-full rounded-t-lg bg-gradient-to-t transition-all duration-500"
+                  style={{ height: `${bar.pct}%` }}
+                />
+              </div>
+              <span className="text-ink-muted shrink-0 text-[10px] font-medium">{bar.label}</span>
             </div>
           ))}
         </div>
