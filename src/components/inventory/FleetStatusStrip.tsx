@@ -1,3 +1,5 @@
+import { Skeleton } from '@/components/ui';
+
 interface FleetCounts {
   all: number;
   available: number;
@@ -9,11 +11,19 @@ interface FleetCounts {
 interface FleetStatusStripProps {
   statusFilter: string;
   counts: FleetCounts;
+  isLoading?: boolean;
+  isError?: boolean;
   onChange: (status: string) => void;
 }
 
-export function FleetStatusStrip({ statusFilter, counts, onChange }: FleetStatusStripProps) {
-  const showArchived = (counts.archived ?? 0) > 0 || statusFilter === 'Archived';
+export function FleetStatusStrip({
+  statusFilter,
+  counts,
+  isLoading = false,
+  isError = false,
+  onChange,
+}: FleetStatusStripProps) {
+  const showArchived = !isLoading && !isError && ((counts.archived ?? 0) > 0 || statusFilter === 'Archived');
   const segments = [
     { key: 'All', label: 'All', count: counts.all },
     { key: 'Available', label: 'Avail', count: counts.available },
@@ -42,9 +52,13 @@ export function FleetStatusStrip({ statusFilter, counts, onChange }: FleetStatus
             }`}
           >
             <span>{seg.label}</span>
-            <span className={`tabular-nums ${active ? 'text-brand' : 'text-ink-secondary'}`}>
-              {seg.count}
-            </span>
+            {isLoading ? (
+              <Skeleton className="h-3 w-5 rounded" />
+            ) : (
+              <span className={`tabular-nums ${active ? 'text-brand' : 'text-ink-secondary'}`}>
+                {isError ? '—' : seg.count}
+              </span>
+            )}
           </button>
         );
       })}

@@ -1,3 +1,6 @@
+import { useAppStore } from '@/store/useAppStore';
+import type { UserProfile } from '@/types';
+
 export const queryKeys = {
   assets: ['assets'] as const,
   asset: (assetId?: string) => ['asset', assetId] as const,
@@ -16,3 +19,18 @@ export const queryKeys = {
   analyticsAll: ['analytics'] as const,
   dashboardMetrics: ['analytics', 'dashboard'] as const,
 } as const;
+
+export function getWorkspaceScope(
+  user: Pick<UserProfile, 'id' | 'isDemo'> | null | undefined,
+): string {
+  if (!user) return 'anon';
+  return user.isDemo ? `demo:${user.id}` : `user:${user.id}`;
+}
+
+export function useWorkspaceScope(): string {
+  return useAppStore((s) => getWorkspaceScope(s.user));
+}
+
+export function scopeQueryKey<T extends readonly unknown[]>(baseKey: T, scope: string) {
+  return [...baseKey, { scope }] as const;
+}

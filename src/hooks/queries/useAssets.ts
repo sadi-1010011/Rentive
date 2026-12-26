@@ -10,19 +10,21 @@ import {
   type CreateAssetPayload,
   type UpdateAssetPayload,
 } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export function useAssetsQuery() {
+  const scope = useWorkspaceScope();
   return useQuery<ApiAsset[], Error, Asset[]>({
-    queryKey: queryKeys.assets,
+    queryKey: scopeQueryKey(queryKeys.assets, scope),
     queryFn: assetsApi.list,
     select: (data) => data.map(mapApiAsset),
   });
 }
 
 export function useAssetQuery(assetId?: string) {
+  const scope = useWorkspaceScope();
   return useQuery<ApiAsset | null, Error, Asset | null>({
-    queryKey: queryKeys.asset(assetId),
+    queryKey: scopeQueryKey(queryKeys.asset(assetId), scope),
     queryFn: async () => {
       if (!assetId) return null;
       return assetsApi.getById(assetId);

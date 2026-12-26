@@ -32,6 +32,11 @@ app.use(
   }),
 );
 
+// Lightweight health check for uptime monitors (no DB work, no auth, no rate limit, no CORS block)
+app.get('/health', (_req, res) => {
+  res.status(200).json({ ok: true });
+});
+
 // Rate limiting (protects API from abuse and brute-force traffic)
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes

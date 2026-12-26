@@ -9,11 +9,12 @@ import {
   type ApiMaintenanceLog,
   type CreateMaintenancePayload,
 } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export function useMaintenanceLogsQuery(assetId?: string) {
+  const scope = useWorkspaceScope();
   return useQuery<ApiMaintenanceLog[], Error, MaintenanceLog[]>({
-    queryKey: queryKeys.maintenanceLogs(assetId),
+    queryKey: scopeQueryKey(queryKeys.maintenanceLogs(assetId), scope),
     queryFn: async () => {
       if (!assetId) return [];
       return maintenanceApi.listByAsset(assetId);
@@ -26,8 +27,9 @@ export function useMaintenanceLogsQuery(assetId?: string) {
 export const MAINTENANCE_PAGE_SIZE = 20;
 
 export function useInfiniteMaintenanceLogsQuery(assetId?: string, limit = MAINTENANCE_PAGE_SIZE) {
+  const scope = useWorkspaceScope();
   return useInfiniteQuery({
-    queryKey: [...queryKeys.maintenanceLogs(assetId), 'infinite', { limit }],
+    queryKey: scopeQueryKey([...queryKeys.maintenanceLogs(assetId), 'infinite', { limit }], scope),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       maintenanceApi.listByAssetPaginated({
@@ -53,8 +55,9 @@ export function useInfiniteMaintenanceLogsQuery(assetId?: string, limit = MAINTE
 }
 
 export function useMaintenanceSummaryQuery() {
+  const scope = useWorkspaceScope();
   return useQuery({
-    queryKey: queryKeys.maintenanceSummary,
+    queryKey: scopeQueryKey(queryKeys.maintenanceSummary, scope),
     queryFn: () => maintenanceApi.summary(),
   });
 }
@@ -62,9 +65,13 @@ export function useMaintenanceSummaryQuery() {
 export function useInfiniteMaintenanceQueueQuery(
   params: { status?: string; search?: string; limit?: number } = {},
 ) {
+  const scope = useWorkspaceScope();
   const limit = params.limit ?? MAINTENANCE_PAGE_SIZE;
   return useInfiniteQuery({
-    queryKey: [...queryKeys.maintenanceQueue, { status: params.status, search: params.search, limit }],
+    queryKey: scopeQueryKey(
+      [...queryKeys.maintenanceQueue, { status: params.status, search: params.search, limit }],
+      scope,
+    ),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       maintenanceApi.listAllPaginated({

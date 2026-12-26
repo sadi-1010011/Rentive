@@ -7,7 +7,7 @@ import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ROUTES, STORAGE_KEYS } from '@/constants';
 import { useAuthBootstrap } from '@/hooks/useAuthBootstrap';
-import { useUnreadNotificationCountQuery } from '@/hooks/queries';
+import { getWorkspaceScope, useUnreadNotificationCountQuery } from '@/hooks/queries';
 import { hasAuthCallbackParams } from '@/lib/authCallback';
 import { prefetchCoreRoutesOnIdle, workspaceRouteLoaders } from '@/lib/routePrefetch';
 import { AppShell } from '@/components/layout';
@@ -210,8 +210,9 @@ export default function App() {
   } else if (user && !user.hasCompletedOnboarding) {
     content = <Onboarding />;
   } else {
+    const workspaceScope = getWorkspaceScope(user);
     content = (
-      <AppShell unreadCount={unreadCount} onLogout={logout}>
+      <AppShell key={workspaceScope} unreadCount={unreadCount} onLogout={logout}>
         <Suspense fallback={<RouteProgressBar delayMs={150} />}>
           <Routes location={location}>
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />

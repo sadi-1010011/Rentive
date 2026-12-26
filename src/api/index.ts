@@ -1,4 +1,5 @@
 import api from '@/lib/api';
+import { isTransientError, MAX_QUERY_RETRIES, retryTransientRead } from '@/lib/queryClient';
 import {
   normalizePaginatedCustomersResponse,
   normalizePaginatedResponse,
@@ -499,8 +500,20 @@ export const analyticsApi = {
 };
 
 export const profileApi = {
-  hydrateFromDemoToken: async (): Promise<UserProfile> => {
-    const { data: profile } = await api.get<Record<string, unknown>>('/auth/profile');
+  hydrateFromDemoToken: async (options?: {
+    onRetry?: (attemptNumber: number, error: unknown) => void;
+    shouldAbort?: () => boolean;
+  }): Promise<UserProfile> => {
+    const { data: profile } = await retryTransientRead(
+      () => api.get<Record<string, unknown>>('/auth/profile'),
+      {
+        onRetry: options?.onRetry,
+        shouldRetry: (count, error) => {
+          if (options?.shouldAbort?.()) return false;
+          return count < MAX_QUERY_RETRIES && isTransientError(error);
+        },
+      },
+    );
     let prefs: NotificationPreferences = { ...DEFAULT_USER_NOTIFICATION_PREFS };
     if (profile?.preferences && typeof profile.preferences === 'object') {
       prefs = profile.preferences as NotificationPreferences;

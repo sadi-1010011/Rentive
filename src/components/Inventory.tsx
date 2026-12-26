@@ -20,7 +20,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ActionSheetModal } from '@/components/shared';
+import { ActionSheetModal, QueryErrorState, ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   EmptyState,
@@ -32,6 +32,7 @@ import {
 } from '@/components/ui';
 import { DEFAULT_PAGE_SIZE, getAssetDetailsRoute, ROUTES } from '@/constants';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import {
   useAssetsQuery,
   useBookingsQuery,
@@ -60,8 +61,15 @@ export default function Inventory() {
   const currencySymbol = getCurrencySymbol(user?.currency);
 
   const { data: categories = [] } = useCategoriesQuery();
-  const { data: bookings = [] } = useBookingsQuery();
-  const { data: assets = [], isLoading: isLoadingAssets, isFetching: isFetchingAssets } = useAssetsQuery();
+  const bookingsQuery = useBookingsQuery();
+  const assetsQuery = useAssetsQuery();
+  const { data: bookings = [] } = bookingsQuery;
+  const { data: assets = [] } = assetsQuery;
+  const isLoadingAssets = assetsQuery.isLoading;
+  const isFetchingAssets = assetsQuery.isFetching;
+  const isAssetsSlow = useSlowLoading(isLoadingAssets, {
+    isRetrying: assetsQuery.failureCount > 0,
+  });
   const [isSearchPending, setIsSearchPending] = useState(false);
 
   const createAssetMutation = useCreateAssetMutation();
@@ -300,6 +308,8 @@ export default function Inventory() {
             <FleetStatusStrip
               statusFilter={statusFilter}
               counts={fleetCounts}
+              isLoading={isLoadingAssets}
+              isError={assetsQuery.isError}
               onChange={setStatusFilter}
             />
 
@@ -332,15 +342,43 @@ export default function Inventory() {
               </div>
             </div>
 
+            {!isLoadingAssets && !assetsQuery.isError && bookingsQuery.isError && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/60 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200"
+              >
+                <span>Live booking availability could not be verified. Showing saved asset statuses.</span>
+                <button
+                  type="button"
+                  onClick={() => void bookingsQuery.refetch()}
+                  className="cursor-pointer font-bold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
             {isLoadingAssets || isSearchPending || (isFetchingAssets && filteredAssets.length === 0) ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                <SkeletonCard />
-                <SkeletonCard />
-                <SkeletonCard />
-                <div className="hidden 2xl:block">
+              <div className="space-y-4">
+                {isLoadingAssets && isAssetsSlow && (
+                  <ServerWakeBanner retryCount={assetsQuery.failureCount} />
+                )}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                   <SkeletonCard />
+                  <SkeletonCard />
+                  <SkeletonCard />
+                  <div className="hidden 2xl:block">
+                    <SkeletonCard />
+                  </div>
                 </div>
               </div>
+            ) : assetsQuery.isError ? (
+              <QueryErrorState
+                title="Could not load inventory"
+                description="We ran into a problem fetching your rental equipment. Please try again."
+                isRetrying={isFetchingAssets}
+                onRetry={() => void assetsQuery.refetch()}
+              />
             ) : (
               <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
                 {filteredAssets.length === 0 ? (
@@ -382,7 +420,7 @@ export default function Inventory() {
                 )}
               </div>
             )}
-            {!isLoadingAssets && filteredAssets.length > 0 && (
+            {!isLoadingAssets && !assetsQuery.isError && filteredAssets.length > 0 && (
               isMobile ? (
                 <LoadMoreFooter
                   loadedCount={Math.min(mobileVisibleCount, filteredAssets.length)}

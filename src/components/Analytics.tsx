@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download } from 'lucide-react';
+import { QueryErrorState, ServerWakeBanner } from '@/components/shared';
 import { Button, PageHeader, SkeletonCard, SkeletonMetric } from '@/components/ui';
 import { useAnalyticsReportQuery } from '@/hooks/queries';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { buildAnalyticsCsv, triggerCsvDownload } from '@/lib/domain';
 import { getCurrencySymbol } from '@/lib/utils';
@@ -26,7 +28,9 @@ export default function Analytics() {
     };
   }, []);
 
-  const { data, isLoading } = useAnalyticsReportQuery(timeframe);
+  const analyticsQuery = useAnalyticsReportQuery(timeframe);
+  const { data, isLoading, isError, isFetching, failureCount, refetch } = analyticsQuery;
+  const isSlow = useSlowLoading(isLoading, { isRetrying: failureCount > 0 });
 
   const revenueData = data?.revenueData || [];
   const categoryUtilization = data?.categoryUtilization || [];
@@ -51,6 +55,7 @@ export default function Analytics() {
           subtitle="Deep insights into revenue performance and asset yield ratios."
           hideTitleOnMobile
         />
+        {isSlow && <ServerWakeBanner retryCount={failureCount} />}
         <div className="grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">
           <SkeletonMetric />
           <SkeletonMetric />
@@ -61,6 +66,36 @@ export default function Analytics() {
           <SkeletonCard />
           <SkeletonCard />
         </div>
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="animate-fadeIn space-y-6">
+        <PageHeader
+          title="Analytics"
+          subtitle="Deep insights into revenue performance and asset yield ratios."
+          hideTitleOnMobile
+          actions={
+            <select
+              aria-label="Analytics timeframe"
+              value={timeframe}
+              onChange={(e) => setTimeframe(e.target.value as '7d' | '30d' | 'ytd')}
+              className="border-edge-strong bg-surface text-ink focus:border-brand h-10 rounded-xl border px-3.5 text-xs font-bold outline-none"
+            >
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="ytd">Year To Date</option>
+            </select>
+          }
+        />
+        <QueryErrorState
+          title="Could not load analytics"
+          description="We ran into a problem fetching your analytics report. Please try again."
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
       </div>
     );
   }

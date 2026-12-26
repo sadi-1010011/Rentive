@@ -1,0 +1,215 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import { AxiosError } from 'axios';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import {
+  getWorkspaceScope,
+  queryKeys,
+  scopeQueryKey,
+  useAnalyticsReportQuery,
+} from '@/hooks/queries';
+import { useAuthBootstrap } from '@/hooks/useAuthBootstrap';
+import {
+  DEMO_SESSION_STORAGE_KEY,
+  clearDemoSession,
+  getDemoSession,
+  saveDemoSession,
+} from '@/lib/demoSession';
+import { queryClient, resetWorkspaceCache } from '@/lib/queryClient';
+import { useAppStore } from '@/store/useAppStore';
+import type { AnalyticsReportDto } from '@/types/api';
+
+const mockGetReport = vi.fn<(timeframe: '7d' | '30d' | 'ytd') => Promise<AnalyticsReportDto>>();
+const mockHydrateFromDemoToken = vi.fn();
+const mockHydrateFromSession = vi.fn();
+const mockGetSession = vi.fn();
+const mockOnAuthStateChange = vi.fn();
+const mockSignOut = vi.fn();
+
+vi.mock('@/api', () => ({
+  analyticsApi: {
+    getReport: (tf: '7d' | '30d' | 'ytd') => mockGetReport(tf),
+    getDashboardMetrics: vi.fn(),
+  },
+  profileApi: {
+    hydrateFromDemoToken: (opts?: unknown) => mockHydrateFromDemoToken(opts),
+    hydrateFromSession: (session: unknown) => mockHydrateFromSession(session),
+  },
+}));
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    auth: {
+      getSession: () => mockGetSession(),
+      onAuthStateChange: (cb: unknown) => mockOnAuthStateChange(cb),
+      signOut: () => mockSignOut(),
+    },
+  },
+}));
+
+function makeReport(grossRevenue: string): AnalyticsReportDto {
+  return {
+    summary: {
+      grossRevenue,
+      totalProfit: grossRevenue,
+      totalExpenses: '₹0',
+      ytdRevenue: grossRevenue,
+      receivables: '₹0',
+      depositsHeld: '₹0',
+      openBalancesCount: 0,
+      avgUtil: '50%',
+      serviceTickets: '0 Active',
+      avgRentalTerm: '2 Days',
+      avgMomGrowth: '+0%',
+      trends: {
+        profit: { value: '+0%', positive: true },
+        utilization: { value: '+0%', positive: true },
+        avgRentalTerm: { value: '0%', positive: true },
+      },
+    },
+    revenueData: [],
+    categoryUtilization: [],
+    paymentMethodsData: [],
+    momRevenueData: [],
+    topYieldingAssetsData: [],
+    optimizationInsight: '',
+  };
+}
+
+function Wrapper({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+
+function AnalyticsProbe() {
+  const { data, isLoading } = useAnalyticsReportQuery('30d');
+  if (isLoading) return <div>loading</div>;
+  return <div>{data?.summary?.grossRevenue}</div>;
+}
+
+describe('workspace cache isolation & demo hydration retry', () => {
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    queryClient.clear();
+    useAppStore.getState().setUser(null);
+    mockGetReport.mockReset();
+    mockHydrateFromDemoToken.mockReset();
+    mockHydrateFromSession.mockReset();
+    mockGetSession.mockReset().mockResolvedValue({ data: { session: null } });
+    mockOnAuthStateChange.mockReset().mockReturnValue({
+      data: { subscription: { unsubscribe: vi.fn() } },
+    });
+    mockSignOut.mockReset().mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    clearDemoSession();
+    queryClient.clear();
+    useAppStore.getState().setUser(null);
+  });
+
+  it('scopes query keys by workspace while preserving prefix invalidation', async () => {
+    expect(getWorkspaceScope(null)).toBe('anon');
+    expect(getWorkspaceScope({ id: 'd1', isDemo: true })).toBe('demo:d1');
+    expect(getWorkspaceScope({ id: 'u1', isDemo: false })).toBe('user:u1');
+
+    const demoKey = scopeQueryKey(queryKeys.analytics('30d'), 'demo:d1');
+    const realKey = scopeQueryKey(queryKeys.analytics('30d'), 'user:u1');
+    expect(demoKey).not.toEqual(realKey);
+
+    queryClient.setQueryData(demoKey, makeReport('₹1,23,456'));
+    queryClient.setQueryData(realKey, makeReport('₹4,000'));
+
+    await queryClient.invalidateQueries({ queryKey: queryKeys.analyticsAll });
+    expect(queryClient.getQueryState(demoKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(realKey)?.isInvalidated).toBe(true);
+  });
+
+  it('never shows demo analytics inside signed-in account after exiting demo', async () => {
+    // 1. Render in demo workspace and populate cache
+    useAppStore.getState().setUser({
+      id: 'demo-id',
+      name: 'Demo User',
+      email: '',
+      businessName: 'Demo Biz',
+      avatar: '',
+      hasCompletedOnboarding: true,
+      isDemo: true,
+    });
+    mockGetReport.mockResolvedValueOnce(makeReport('₹8,88,888'));
+
+    const { rerender } = render(<AnalyticsProbe />, { wrapper: Wrapper });
+    await waitFor(() => expect(screen.getByText('₹8,88,888')).toBeInTheDocument());
+
+    // 2. Exit demo -> reset cache -> sign in as real user while real request is still pending
+    let resolveReal!: (val: AnalyticsReportDto) => void;
+    mockGetReport.mockReturnValueOnce(
+      new Promise<AnalyticsReportDto>((res) => {
+        resolveReal = res;
+      }),
+    );
+
+    resetWorkspaceCache();
+    useAppStore.getState().setUser({
+      id: 'real-id',
+      name: 'Real Owner',
+      email: 'owner@test.com',
+      businessName: 'Real Biz',
+      avatar: '',
+      hasCompletedOnboarding: true,
+      isDemo: false,
+    });
+
+    rerender(<AnalyticsProbe />);
+
+    // Must show loading, never demo figures
+    expect(screen.getByText('loading')).toBeInTheDocument();
+    expect(screen.queryByText('₹8,88,888')).not.toBeInTheDocument();
+
+    // Real request resolves
+    resolveReal(makeReport('₹12,500'));
+    await waitFor(() => expect(screen.getByText('₹12,500')).toBeInTheDocument());
+  });
+
+  it('does not clear demo session until hydrateFromDemoToken retries are exhausted', async () => {
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    saveDemoSession({ token: 'rnt_demo.abc.def', expiresAt });
+
+    // First call triggers retry inside hydrateFromDemoToken and succeeds before rejecting
+    mockHydrateFromDemoToken.mockImplementationOnce(async () => ({
+      id: 'demo-1',
+      name: 'Demo User',
+      email: '',
+      businessName: 'Demo Biz',
+      avatar: '',
+      hasCompletedOnboarding: true,
+      isDemo: true,
+    }));
+
+    function AuthProbe() {
+      const { isAuthenticated } = useAuthBootstrap();
+      return <div>{isAuthenticated === null ? 'checking' : String(isAuthenticated)}</div>;
+    }
+
+    render(<AuthProbe />, { wrapper: Wrapper });
+    await waitFor(() => expect(screen.getByText('true')).toBeInTheDocument());
+    expect(getDemoSession()).not.toBeNull();
+    expect(window.sessionStorage.getItem(DEMO_SESSION_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it('clears demo session and sets unauthenticated once hydrateFromDemoToken exhausts retries', async () => {
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    saveDemoSession({ token: 'rnt_demo.abc.def', expiresAt });
+    mockHydrateFromDemoToken.mockRejectedValueOnce(new AxiosError('timeout', 'ECONNABORTED'));
+
+    function AuthProbe() {
+      const { isAuthenticated } = useAuthBootstrap();
+      return <div>{isAuthenticated === null ? 'checking' : String(isAuthenticated)}</div>;
+    }
+
+    render(<AuthProbe />, { wrapper: Wrapper });
+    await waitFor(() => expect(screen.getByText('false')).toBeInTheDocument());
+    expect(getDemoSession()).toBeNull();
+  });
+});

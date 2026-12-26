@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calendar as CalendarIcon } from 'lucide-react';
+import { QueryErrorState, ServerWakeBanner } from '@/components/shared';
 import { EmptyState, SkeletonCard } from '@/components/ui';
 import type { Booking } from '@/types';
 import { BookingCard } from './BookingCard';
@@ -7,6 +8,11 @@ import { BookingCard } from './BookingCard';
 interface BookingsListProps {
   bookings: Booking[];
   isLoading: boolean;
+  isSlow?: boolean;
+  retryCount?: number;
+  isError?: boolean;
+  isRetrying?: boolean;
+  onRetry?: () => void;
   isTransitioning: boolean;
   activeTab: 'Upcoming' | 'Active' | 'Completed' | 'Drafts';
   currencySymbol: string;
@@ -22,6 +28,11 @@ interface BookingsListProps {
 export function BookingsList({
   bookings,
   isLoading,
+  isSlow = false,
+  retryCount = 0,
+  isError = false,
+  isRetrying = false,
+  onRetry,
   isTransitioning,
   activeTab,
   currencySymbol,
@@ -35,11 +46,25 @@ export function BookingsList({
 }: BookingsListProps) {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
-        <SkeletonCard />
-        <SkeletonCard />
-        <SkeletonCard />
+      <div className="space-y-4">
+        {isSlow && <ServerWakeBanner retryCount={retryCount} />}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <QueryErrorState
+        title="Could not load bookings"
+        description="We ran into a problem fetching your reservations. Please try again."
+        isRetrying={isRetrying}
+        onRetry={() => onRetry?.()}
+      />
     );
   }
 

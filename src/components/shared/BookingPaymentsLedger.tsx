@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Plus, Receipt, RotateCcw, ShieldCheck } from 'lucide-react';
 import { bookingsApi } from '@/api';
 import { Button } from '@/components/ui';
-import { queryKeys } from '@/hooks/queries/queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { BookingStatus, PaymentLedgerKind, PaymentLedgerSummary } from '@/types';
@@ -89,6 +89,7 @@ export function BookingPaymentsLedger({
   onReversalWarning,
 }: BookingPaymentsLedgerProps) {
   const queryClient = useQueryClient();
+  const scope = useWorkspaceScope();
   const [showForm, setShowForm] = useState(false);
   const [kind, setKind] = useState<PaymentLedgerKind>(
     defaultPendingAmount > 0 ? 'balance' : 'deposit_refund',
@@ -105,7 +106,7 @@ export function BookingPaymentsLedger({
   const [localReversalBalance, setLocalReversalBalance] = useState<number | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: queryKeys.bookingPayments(bookingId),
+    queryKey: scopeQueryKey(queryKeys.bookingPayments(bookingId), scope),
     queryFn: () => bookingsApi.listPayments(bookingId),
   });
 
@@ -115,7 +116,7 @@ export function BookingPaymentsLedger({
     nextBookingStatus?: string,
   ) => {
     queryClient.setQueryData<PaymentLedgerResponse>(
-      queryKeys.bookingPayments(bookingId),
+      scopeQueryKey(queryKeys.bookingPayments(bookingId), scope),
       (prev) => {
         const prevList = prev?.payments ?? [];
         const merged =
@@ -131,18 +132,21 @@ export function BookingPaymentsLedger({
       },
     );
 
-    queryClient.setQueryData<ApiBooking[]>(queryKeys.bookings, (prev) => {
-      if (!Array.isArray(prev)) return prev;
-      return prev.map((b) =>
-        b.id === bookingId
-          ? {
-              ...b,
-              ledger: nextSummary,
-              ...(nextBookingStatus ? { status: nextBookingStatus as BookingStatus } : {}),
-            }
-          : b,
-      );
-    });
+    queryClient.setQueryData<ApiBooking[]>(
+      scopeQueryKey(queryKeys.bookings, scope),
+      (prev) => {
+        if (!Array.isArray(prev)) return prev;
+        return prev.map((b) =>
+          b.id === bookingId
+            ? {
+                ...b,
+                ledger: nextSummary,
+                ...(nextBookingStatus ? { status: nextBookingStatus as BookingStatus } : {}),
+              }
+            : b,
+        );
+      },
+    );
   };
 
   const invalidateLedgerQueries = async () => {

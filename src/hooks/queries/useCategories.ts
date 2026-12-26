@@ -9,11 +9,12 @@ import {
   type CreateCategoryPayload,
   type UpdateCategoryPayload,
 } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export function useCategoriesQuery() {
+  const scope = useWorkspaceScope();
   return useQuery<ApiCategory[], Error, Category[]>({
-    queryKey: queryKeys.categories,
+    queryKey: scopeQueryKey(queryKeys.categories, scope),
     queryFn: categoriesApi.list,
     select: (data) => data.map(mapApiCategory),
   });

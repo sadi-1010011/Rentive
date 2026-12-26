@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { ChevronRight, Mail, MessageCircle, Phone, Plus, Users } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getBookingLedger } from '@/api/mappers';
+import { QueryErrorState, ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   EmptyState,
@@ -14,6 +15,7 @@ import {
   PaginationBar,
   SearchInput,
   SelectInput,
+  Skeleton,
   SkeletonCard,
   Textarea,
 } from '@/components/ui';
@@ -31,6 +33,7 @@ import {
   usePaginatedCustomersQuery,
 } from '@/hooks/queries';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { getCurrencySymbol } from '@/lib/utils';
@@ -85,12 +88,16 @@ export default function Customers() {
     enabled: isMobile,
   });
 
-  const { data: bookings = [] } = useBookingsQuery();
+  const bookingsQuery = useBookingsQuery();
+  const { data: bookings = [] } = bookingsQuery;
   const createCustomerMutation = useCreateCustomerMutation();
 
   const customers = isMobile ? mobileQuery.data?.items || [] : desktopQuery.data?.items || [];
   const isLoading = isMobile ? mobileQuery.isLoading : desktopQuery.isLoading;
   const activeQuery = isMobile ? mobileQuery : desktopQuery;
+  const isCustomersSlow = useSlowLoading(isLoading, {
+    isRetrying: activeQuery.failureCount > 0,
+  });
   const totalFiltered = isMobile
     ? mobileQuery.data?.total ?? 0
     : desktopQuery.data?.meta?.total ?? 0;
@@ -214,25 +221,37 @@ export default function Customers() {
           <p className="text-ink-muted text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
             Total Clients
           </p>
-          <p className="text-ink mt-1 text-xl font-bold tabular-nums md:text-2xl">
-            {summary.total}
-          </p>
+          {isLoading ? (
+            <Skeleton className="mt-1 h-7 w-12 rounded-lg md:h-8" />
+          ) : (
+            <p className="text-ink mt-1 text-xl font-bold tabular-nums md:text-2xl">
+              {activeQuery.isError ? '—' : summary.total}
+            </p>
+          )}
         </div>
         <div className="bg-surface border-edge flex flex-col justify-between rounded-2xl border p-3.5 shadow-xs md:p-4">
           <p className="text-ink-muted text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
             VIP Gold
           </p>
-          <p className="text-brand dark:text-brand-accent mt-1 text-xl font-bold tabular-nums md:text-2xl">
-            {summary.vipCount}
-          </p>
+          {isLoading ? (
+            <Skeleton className="mt-1 h-7 w-12 rounded-lg md:h-8" />
+          ) : (
+            <p className="text-brand dark:text-brand-accent mt-1 text-xl font-bold tabular-nums md:text-2xl">
+              {activeQuery.isError ? '—' : summary.vipCount}
+            </p>
+          )}
         </div>
         <div className="bg-surface border-edge flex flex-col justify-between rounded-2xl border p-3.5 shadow-xs md:p-4">
           <p className="text-ink-muted text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
             KYC Verified
           </p>
-          <p className="text-success mt-1 text-xl font-bold tabular-nums md:text-2xl">
-            {summary.verifiedCount}
-          </p>
+          {isLoading ? (
+            <Skeleton className="mt-1 h-7 w-12 rounded-lg md:h-8" />
+          ) : (
+            <p className="text-success mt-1 text-xl font-bold tabular-nums md:text-2xl">
+              {activeQuery.isError ? '—' : summary.verifiedCount}
+            </p>
+          )}
         </div>
       </div>
 
@@ -267,22 +286,23 @@ export default function Customers() {
 
       {/* Customer Cards Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-          <SkeletonCard />
-          <SkeletonCard />
-          <SkeletonCard />
-          <div className="hidden xl:block">
+        <div className="space-y-4">
+          {isCustomersSlow && <ServerWakeBanner retryCount={activeQuery.failureCount} />}
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <div className="hidden xl:block">
+              <SkeletonCard />
+            </div>
           </div>
         </div>
       ) : activeQuery.isError ? (
-        <EmptyState
-          icon={Users}
+        <QueryErrorState
           title="Could not load customers"
           description="We ran into a problem fetching your customer list. Please try again."
-          actionLabel="Retry"
-          onAction={() => void activeQuery.refetch()}
-          className="bg-surface border-edge-strong rounded-2xl border border-dashed"
+          isRetrying={activeQuery.isFetching}
+          onRetry={() => void activeQuery.refetch()}
         />
       ) : summary.total === 0 ? (
         <EmptyState
@@ -378,21 +398,31 @@ export default function Customers() {
                   <div className="border-edge mt-4 flex items-center justify-between gap-2 border-t pt-3">
                     <div
                       className="min-w-0 text-xs"
-                      title={`Total Billed: ${currencySymbol}${Math.round(stats.totalBilled).toLocaleString()} · ${stats.count} booking${stats.count === 1 ? '' : 's'}`}
+                      title={
+                        bookingsQuery.isLoading || bookingsQuery.isError
+                          ? undefined
+                          : `Total Billed: ${currencySymbol}${Math.round(stats.totalBilled).toLocaleString()} · ${stats.count} booking${stats.count === 1 ? '' : 's'}`
+                      }
                     >
                       <span className="text-ink-muted block text-[10px] uppercase">Collected</span>
-                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="text-ink font-bold tabular-nums">
-                          {currencySymbol}
-                          {Math.round(stats.collected).toLocaleString()}
-                        </span>
-                        {stats.outstanding > 0 && (
-                          <span className="text-danger text-[10.5px] font-semibold tabular-nums">
-                            Due {currencySymbol}
-                            {Math.round(stats.outstanding).toLocaleString()}
+                      {bookingsQuery.isLoading ? (
+                        <Skeleton className="mt-1 h-4 w-14 rounded" />
+                      ) : bookingsQuery.isError ? (
+                        <span className="text-ink-muted font-bold tabular-nums">—</span>
+                      ) : (
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span className="text-ink font-bold tabular-nums">
+                            {currencySymbol}
+                            {Math.round(stats.collected).toLocaleString()}
                           </span>
-                        )}
-                      </div>
+                          {stats.outstanding > 0 && (
+                            <span className="text-danger text-[10.5px] font-semibold tabular-nums">
+                              Due {currencySymbol}
+                              {Math.round(stats.outstanding).toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div
                       className="flex shrink-0 items-center gap-1.5"

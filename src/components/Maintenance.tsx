@@ -38,7 +38,7 @@ import { maintenanceApi } from '@/api';
 import { mapApiMaintenanceLog } from '@/api/mappers';
 import { toast } from '@/hooks/useToast';
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from '@/hooks/queries/queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from '@/hooks/queries/queryKeys';
 import { getCurrencySymbol, parseLocalDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { AssetStatus } from '@/types';
@@ -48,6 +48,7 @@ type QueueFilter = 'All' | 'Pending' | 'Completed';
 export default function Maintenance() {
   const navigate = useNavigate();
   const { user } = useAppStore();
+  const scope = useWorkspaceScope();
   const currencySymbol = getCurrencySymbol(user?.currency);
   const isMobile = useIsMobileViewport();
 
@@ -83,10 +84,13 @@ export default function Maintenance() {
   }, [statusFilter, searchQuery]);
 
   const queueQuery = useQuery({
-    queryKey: [
-      ...queryKeys.maintenanceQueue,
-      { status: statusFilter, search: searchQuery.trim(), page, limit: MAINTENANCE_PAGE_SIZE },
-    ],
+    queryKey: scopeQueryKey(
+      [
+        ...queryKeys.maintenanceQueue,
+        { status: statusFilter, search: searchQuery.trim(), page, limit: MAINTENANCE_PAGE_SIZE },
+      ],
+      scope,
+    ),
     queryFn: async () => {
       const res = await maintenanceApi.listAllPaginated({
         page,

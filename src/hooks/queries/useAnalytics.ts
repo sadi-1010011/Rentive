@@ -1,18 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { analyticsApi } from '@/api';
 import type { AnalyticsReportDto, DashboardMetricsDto } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export function useAnalyticsReportQuery(timeframe: '7d' | '30d' | 'ytd') {
+  const scope = useWorkspaceScope();
   return useQuery<AnalyticsReportDto>({
-    queryKey: queryKeys.analytics(timeframe),
+    queryKey: scopeQueryKey(queryKeys.analytics(timeframe), scope),
     queryFn: () => analyticsApi.getReport(timeframe),
   });
 }
 
 export function useDashboardMetricsQuery() {
+  const scope = useWorkspaceScope();
   return useQuery<DashboardMetricsDto>({
-    queryKey: queryKeys.dashboardMetrics,
+    queryKey: scopeQueryKey(queryKeys.dashboardMetrics, scope),
     queryFn: () => analyticsApi.getDashboardMetrics(),
   });
 }

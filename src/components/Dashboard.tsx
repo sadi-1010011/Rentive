@@ -6,7 +6,12 @@
 import { useMemo, useState } from 'react';
 import { Bell, Plus, Search, Store } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { BookingDetailsModal, ReturnBookingModal } from '@/components/shared';
+import {
+  BookingDetailsModal,
+  QueryErrorState,
+  ReturnBookingModal,
+  ServerWakeBanner,
+} from '@/components/shared';
 import { Button, PageHeader, SkeletonCard, SkeletonMetric } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import {
@@ -17,6 +22,7 @@ import {
   useUnreadNotificationCountQuery,
   useUpdateBookingMutation,
 } from '@/hooks/queries';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import {
   buildTodayAgendaItems,
@@ -40,9 +46,23 @@ export default function Dashboard() {
   const currencySymbol = getCurrencySymbol(user?.currency);
 
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
-  const { data: assets = [], isLoading: isLoadingAssets } = useAssetsQuery();
-  const { data: bookings = [], isLoading: isLoadingBookings } = useBookingsQuery();
-  const { data: dashboardMetrics } = useDashboardMetricsQuery();
+  const assetsQuery = useAssetsQuery();
+  const bookingsQuery = useBookingsQuery();
+  const dashboardMetricsQuery = useDashboardMetricsQuery();
+
+  const { data: assets = [] } = assetsQuery;
+  const { data: bookings = [] } = bookingsQuery;
+  const { data: dashboardMetrics } = dashboardMetricsQuery;
+
+  const isLoadingCore = assetsQuery.isLoading || bookingsQuery.isLoading;
+  const isErrorCore = assetsQuery.isError || bookingsQuery.isError;
+  const coreRetryCount = Math.max(assetsQuery.failureCount, bookingsQuery.failureCount);
+  const isCoreSlow = useSlowLoading(isLoadingCore, { isRetrying: coreRetryCount > 0 });
+  const isMetricsLoading = dashboardMetricsQuery.isLoading || (!dashboardMetrics && dashboardMetricsQuery.isFetching);
+  const isMetricsSlow = useSlowLoading(isMetricsLoading, {
+    isRetrying: dashboardMetricsQuery.failureCount > 0,
+  });
+
   const updateBookingMutation = useUpdateBookingMutation();
   const returnBookingMutation = useReturnBookingMutation();
 
@@ -191,9 +211,10 @@ export default function Dashboard() {
     }
   };
 
-  if (isLoadingAssets || isLoadingBookings) {
+  if (isLoadingCore) {
     return (
       <div className="space-y-6">
+        {isCoreSlow && <ServerWakeBanner retryCount={coreRetryCount} />}
         <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-2">
           <SkeletonMetric />
           <SkeletonMetric />
@@ -206,7 +227,29 @@ export default function Dashboard() {
     );
   }
 
-  if (assets.length === 0 && bookings.length === 0) {
+  if (isErrorCore) {
+    return (
+      <div className="animate-fadeIn space-y-6">
+        <QueryErrorState
+          title="Could not load dashboard"
+          description="We ran into a problem reaching the server to load your dashboard. Please retry."
+          isRetrying={assetsQuery.isFetching || bookingsQuery.isFetching}
+          onRetry={() => {
+            if (assetsQuery.isError) void assetsQuery.refetch();
+            if (bookingsQuery.isError) void bookingsQuery.refetch();
+            if (dashboardMetricsQuery.isError) void dashboardMetricsQuery.refetch();
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (
+    assetsQuery.isSuccess &&
+    bookingsQuery.isSuccess &&
+    assets.length === 0 &&
+    bookings.length === 0
+  ) {
     return (
       <div className="animate-fadeIn flex min-h-[70vh] flex-col items-center justify-center px-4 text-center">
         <div className="bg-brand-tint text-brand border-edge mb-6 flex h-24 w-24 items-center justify-center rounded-full border shadow-sm">
@@ -274,6 +317,11 @@ export default function Dashboard() {
           receivablesAmount={receivablesFormatted}
           openBalancesCount={openBalancesCount}
           depositsHeldAmount={depositsHeldFormatted}
+          isLoading={isMetricsLoading}
+          isSlow={isMetricsSlow}
+          retryCount={dashboardMetricsQuery.failureCount}
+          isError={dashboardMetricsQuery.isError}
+          onRetry={() => void dashboardMetricsQuery.refetch()}
           onClickReceivables={() => navigate(ROUTES.BOOKINGS)}
         />
         <UtilizationCard

@@ -18,11 +18,12 @@ import {
   type ReturnBookingPayload,
   type UpdateBookingPayload,
 } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export function useBookingsQuery() {
+  const scope = useWorkspaceScope();
   return useQuery<ApiBooking[], Error, Booking[]>({
-    queryKey: queryKeys.bookings,
+    queryKey: scopeQueryKey(queryKeys.bookings, scope),
     queryFn: bookingsApi.list,
     select: (data) => data.map(mapApiBooking),
   });
@@ -36,19 +37,23 @@ export function usePaginatedBookingsQuery(params: {
   customerId?: string;
   enabled?: boolean;
 }) {
+  const scope = useWorkspaceScope();
   const limit = params.limit ?? DEFAULT_PAGE_SIZE;
   return useQuery({
-    queryKey: [
-      ...queryKeys.bookings,
-      'paginated',
-      {
-        page: params.page,
-        limit,
-        search: params.search || '',
-        tab: params.tab || '',
-        customerId: params.customerId || '',
-      },
-    ],
+    queryKey: scopeQueryKey(
+      [
+        ...queryKeys.bookings,
+        'paginated',
+        {
+          page: params.page,
+          limit,
+          search: params.search || '',
+          tab: params.tab || '',
+          customerId: params.customerId || '',
+        },
+      ],
+      scope,
+    ),
     queryFn: () =>
       bookingsApi.listPaginated({
         page: params.page,
@@ -82,18 +87,22 @@ export function useInfiniteBookingsQuery(params: {
   customerId?: string;
   enabled?: boolean;
 }) {
+  const scope = useWorkspaceScope();
   const limit = params.limit ?? DEFAULT_PAGE_SIZE;
   return useInfiniteQuery({
-    queryKey: [
-      ...queryKeys.bookings,
-      'infinite',
-      {
-        limit,
-        search: params.search || '',
-        tab: params.tab || '',
-        customerId: params.customerId || '',
-      },
-    ],
+    queryKey: scopeQueryKey(
+      [
+        ...queryKeys.bookings,
+        'infinite',
+        {
+          limit,
+          search: params.search || '',
+          tab: params.tab || '',
+          customerId: params.customerId || '',
+        },
+      ],
+      scope,
+    ),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       bookingsApi.listPaginated({

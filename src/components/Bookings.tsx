@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { DEFAULT_PAGE_SIZE, SECURITY_DEPOSIT } from '@/constants';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import {
   queryKeys,
   useAssetsQuery,
@@ -95,7 +96,13 @@ export default function Bookings() {
   const { user, setMobileDockHidden } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
 
-  const { data: bookings = [], isLoading: isLoadingBookings, isFetching: isFetchingBookings } = useBookingsQuery();
+  const bookingsQuery = useBookingsQuery();
+  const { data: bookings = [] } = bookingsQuery;
+  const isLoadingBookings = bookingsQuery.isLoading;
+  const isFetchingBookings = bookingsQuery.isFetching;
+  const isBookingsSlow = useSlowLoading(isLoadingBookings, {
+    isRetrying: bookingsQuery.failureCount > 0,
+  });
   const { data: customers = [] } = useCustomersQuery();
   const { data: assets = [] } = useAssetsQuery();
   const [isSearchPending, setIsSearchPending] = useState(false);
@@ -867,6 +874,8 @@ export default function Bookings() {
             <BookingOperationalStrip
               summary={bookingSummary}
               currencySymbol={currencySymbol}
+              isLoading={isLoadingBookings}
+              isError={bookingsQuery.isError}
               onJumpToTab={handleTabChange}
             />
 
@@ -875,10 +884,31 @@ export default function Bookings() {
               value={activeTab}
               onChange={handleTabChange}
               options={[
-                { value: 'Upcoming', label: 'Upcoming', badge: bookingSummary.upcoming },
-                { value: 'Active', label: 'Active', badge: bookingSummary.active },
+                {
+                  value: 'Upcoming',
+                  label: 'Upcoming',
+                  badge:
+                    isLoadingBookings || bookingsQuery.isError
+                      ? undefined
+                      : bookingSummary.upcoming,
+                },
+                {
+                  value: 'Active',
+                  label: 'Active',
+                  badge:
+                    isLoadingBookings || bookingsQuery.isError
+                      ? undefined
+                      : bookingSummary.active,
+                },
                 { value: 'Completed', label: 'Completed' },
-                { value: 'Drafts', label: 'Drafts', badge: bookingSummary.drafts },
+                {
+                  value: 'Drafts',
+                  label: 'Drafts',
+                  badge:
+                    isLoadingBookings || bookingsQuery.isError
+                      ? undefined
+                      : bookingSummary.drafts,
+                },
               ]}
             />
 
@@ -891,7 +921,16 @@ export default function Bookings() {
                       page * DEFAULT_PAGE_SIZE,
                     )
               }
-              isLoading={isLoadingBookings || isSearchPending || (isFetchingBookings && filteredBookings.length === 0)}
+              isLoading={
+                isLoadingBookings ||
+                isSearchPending ||
+                (isFetchingBookings && filteredBookings.length === 0)
+              }
+              isSlow={isLoadingBookings && isBookingsSlow}
+              retryCount={bookingsQuery.failureCount}
+              isError={bookingsQuery.isError}
+              isRetrying={isFetchingBookings}
+              onRetry={() => void bookingsQuery.refetch()}
               isTransitioning={isTabTransitioning}
               activeTab={activeTab}
               currencySymbol={currencySymbol}
@@ -907,7 +946,7 @@ export default function Bookings() {
               onMarkReturned={handleMarkReturned}
             />
 
-            {!isLoadingBookings && filteredBookings.length > 0 && (
+            {!isLoadingBookings && !bookingsQuery.isError && filteredBookings.length > 0 && (
               isMobile ? (
                 <LoadMoreFooter
                   loadedCount={Math.min(mobileVisibleCount, filteredBookings.length)}

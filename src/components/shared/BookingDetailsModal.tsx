@@ -17,7 +17,7 @@ import { bookingsApi } from '@/api';
 import { getBookingLedger } from '@/api/mappers';
 import { Button, Modal, StatusBadge } from '@/components/ui';
 import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
-import { queryKeys } from '@/hooks/queries/queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
 import { computeGstSplit, getBookingAssetIssue } from '@/lib/domain';
 import { formatCurrency, getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
@@ -54,6 +54,7 @@ export function BookingDetailsModal({
   onDownloadInvoice,
 }: BookingDetailsModalProps) {
   void _onRecordPayment;
+  const scope = useWorkspaceScope();
   const userBilling = useAppStore((s) => s.user?.billing);
   const [sharingLink, setSharingLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -62,7 +63,7 @@ export function BookingDetailsModal({
 
   // Shares the exact same React Query cache entry as BookingPaymentsLedger (single request)
   const paymentsQuery = useQuery({
-    queryKey: queryKeys.bookingPayments(booking?.id),
+    queryKey: scopeQueryKey(queryKeys.bookingPayments(booking?.id), scope),
     queryFn: () => bookingsApi.listPayments(booking!.id),
     enabled: Boolean(booking?.id),
   });

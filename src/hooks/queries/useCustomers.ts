@@ -18,11 +18,12 @@ import {
   type CreateCustomerPayload,
   type UpdateCustomerPayload,
 } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export function useCustomersQuery() {
+  const scope = useWorkspaceScope();
   return useQuery<ApiCustomer[], Error, Customer[]>({
-    queryKey: queryKeys.customers,
+    queryKey: scopeQueryKey(queryKeys.customers, scope),
     queryFn: customersApi.list,
     select: (data) => data.map(mapApiCustomer),
   });
@@ -35,13 +36,17 @@ export function usePaginatedCustomersQuery(params: {
   tier?: string;
   enabled?: boolean;
 }) {
+  const scope = useWorkspaceScope();
   const limit = params.limit ?? DEFAULT_PAGE_SIZE;
   return useQuery({
-    queryKey: [
-      ...queryKeys.customers,
-      'paginated',
-      { page: params.page, limit, search: params.search || '', tier: params.tier || 'All' },
-    ],
+    queryKey: scopeQueryKey(
+      [
+        ...queryKeys.customers,
+        'paginated',
+        { page: params.page, limit, search: params.search || '', tier: params.tier || 'All' },
+      ],
+      scope,
+    ),
     queryFn: () =>
       customersApi.listPaginated({
         page: params.page,
@@ -75,13 +80,17 @@ export function useInfiniteCustomersQuery(params: {
   tier?: string;
   enabled?: boolean;
 }) {
+  const scope = useWorkspaceScope();
   const limit = params.limit ?? DEFAULT_PAGE_SIZE;
   return useInfiniteQuery({
-    queryKey: [
-      ...queryKeys.customers,
-      'infinite',
-      { limit, search: params.search || '', tier: params.tier || 'All' },
-    ],
+    queryKey: scopeQueryKey(
+      [
+        ...queryKeys.customers,
+        'infinite',
+        { limit, search: params.search || '', tier: params.tier || 'All' },
+      ],
+      scope,
+    ),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       customersApi.listPaginated({
@@ -111,8 +120,9 @@ export function useInfiniteCustomersQuery(params: {
 }
 
 export function useCustomerQuery(customerId?: string) {
+  const scope = useWorkspaceScope();
   return useQuery<ApiCustomer, Error, Customer>({
-    queryKey: queryKeys.customer(customerId),
+    queryKey: scopeQueryKey(queryKeys.customer(customerId), scope),
     queryFn: () => customersApi.getById(customerId!),
     enabled: Boolean(customerId),
     select: mapApiCustomer,
@@ -120,8 +130,9 @@ export function useCustomerQuery(customerId?: string) {
 }
 
 export function useCustomerDocumentsQuery(customerId?: string) {
+  const scope = useWorkspaceScope();
   return useQuery<ApiCustomerDocument[], Error, CustomerDocument[]>({
-    queryKey: queryKeys.customerDocuments(customerId),
+    queryKey: scopeQueryKey(queryKeys.customerDocuments(customerId), scope),
     queryFn: () => customersApi.listDocuments(customerId!),
     enabled: Boolean(customerId),
     select: (data) => data.map(mapApiCustomerDocument),

@@ -9,21 +9,23 @@ import { mapApiNotification, type NotificationItem } from '@/api/mappers';
 import { getSafeNextPageParam, getSafePageData, getSafePageMeta } from '@/api/pagination';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage, type ApiNotification } from '@/types/api';
-import { queryKeys } from './queryKeys';
+import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
 
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
 export function useNotificationsQuery() {
+  const scope = useWorkspaceScope();
   return useQuery<ApiNotification[], Error, NotificationItem[]>({
-    queryKey: queryKeys.notifications,
+    queryKey: scopeQueryKey(queryKeys.notifications, scope),
     queryFn: notificationsApi.list,
     select: (data) => data.map(mapApiNotification),
   });
 }
 
 export function useInfiniteNotificationsQuery(unreadOnly: boolean) {
+  const scope = useWorkspaceScope();
   return useInfiniteQuery({
-    queryKey: [...queryKeys.notifications, 'infinite', { unreadOnly }],
+    queryKey: scopeQueryKey([...queryKeys.notifications, 'infinite', { unreadOnly }], scope),
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       notificationsApi.listPaginated({
@@ -48,8 +50,9 @@ export function useInfiniteNotificationsQuery(unreadOnly: boolean) {
 }
 
 export function useUnreadNotificationCountQuery(enabled = true) {
+  const scope = useWorkspaceScope();
   return useQuery<number>({
-    queryKey: queryKeys.unreadNotificationCount,
+    queryKey: scopeQueryKey(queryKeys.unreadNotificationCount, scope),
     queryFn: notificationsApi.unreadCount,
     enabled,
   });
