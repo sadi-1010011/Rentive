@@ -41,9 +41,15 @@ const CORE_PREFETCH_ROUTES = [
   ROUTES.INVENTORY,
   ROUTES.BOOKINGS,
   ROUTES.ANALYTICS,
+  ROUTES.CUSTOMERS,
+  ROUTES.CALENDAR,
+  ROUTES.CATEGORIES,
+  ROUTES.MAINTENANCE,
+  ROUTES.NOTIFICATIONS,
+  ROUTES.PROFILE,
 ] as const;
 
-/** Silently warms the 4 primary navigation tabs during browser idle time. */
+/** Silently warms main workspace route chunks during browser idle time. */
 export function prefetchCoreRoutesOnIdle(): () => void {
   const run = () => {
     for (const route of CORE_PREFETCH_ROUTES) {

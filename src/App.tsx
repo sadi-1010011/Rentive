@@ -217,7 +217,7 @@ export default function App() {
     const workspaceScope = getWorkspaceScope(user);
     content = (
       <AppShell key={workspaceScope} unreadCount={unreadCount} onLogout={logout}>
-        <Suspense fallback={<RouteSkeleton pathname={location.pathname} />}>
+        <Suspense key={location.pathname} fallback={<RouteSkeleton pathname={location.pathname} />}>
           <Routes location={location} key={location.pathname}>
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
             <Route path={ROUTES.INVENTORY} element={<Inventory />} />

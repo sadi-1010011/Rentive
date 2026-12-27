@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DemoBanner } from '@/components/shared';
 import { ToastContainer } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import { useToastStore } from '@/hooks/useToast';
-import { EASE_OUT_EXPO } from '@/lib/motion';
 import { useAppStore } from '@/store/useAppStore';
 import { DesktopSidebar } from './DesktopSidebar';
 import { MobileFloatingDock } from './MobileFloatingDock';
@@ -98,14 +97,7 @@ export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
           <MobileHeader user={user} unreadCount={unreadCount} />
           {user?.isDemo && <DemoBanner onCreateAccount={handleExitDemoToSignup} />}
 
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0.96, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14, ease: EASE_OUT_EXPO }}
-          >
-            {children}
-          </motion.div>
+          <div key={location.pathname}>{children}</div>
         </main>
 
         {!hideMobileDock && (
