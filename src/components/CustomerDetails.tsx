@@ -320,7 +320,7 @@ export default function CustomerDetails() {
             </div>
             <div className="min-w-0">
               <p className="text-ink-muted text-[10px] font-bold uppercase">Rentals</p>
-              <p className="text-brand dark:text-brand-accent truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
+              <p className="text-brand-text truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
                 {lifetimeStats.totalBookings}
               </p>
             </div>

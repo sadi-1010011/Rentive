@@ -82,8 +82,8 @@ export function SearchInput({
         placeholder={placeholder}
         aria-label={ariaLabel || placeholder}
         className={cn(
-          'bg-surface border-edge text-ink placeholder-ink-faint w-full rounded-xl border py-2.5 pr-10 pl-10 text-sm',
-          'focus:ring-brand-accent/30 focus:border-brand-accent shadow-xs transition-colors focus:ring-2 focus:outline-none',
+          'bg-surface-field border-edge-strong text-ink placeholder-ink-faint w-full rounded-xl border py-2.5 pr-10 pl-10 text-sm',
+          'focus:ring-focus focus:border-brand shadow-xs transition-colors focus:ring-2 focus:outline-none',
         )}
       />
       {localValue && (

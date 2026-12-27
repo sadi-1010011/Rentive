@@ -161,7 +161,7 @@ export default function Notifications() {
                 className={`flex w-full cursor-pointer gap-3 rounded-xl border p-3.5 text-left transition-all md:gap-4 md:p-4 ${
                   notification.isRead
                     ? 'bg-surface border-edge hover:border-edge-strong opacity-75'
-                    : 'bg-brand-tint/35 border-brand/25 hover:border-brand dark:border-brand-accent/40 shadow-sm'
+                    : 'bg-brand-tint/40 border-brand/30 hover:border-brand shadow-sm'
                 }`}
               >
                 <div

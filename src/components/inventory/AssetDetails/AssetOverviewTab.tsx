@@ -53,14 +53,12 @@ export function AssetOverviewTab({
 
         <div className="space-y-3 pt-2">
           {effectiveStatus === 'Available' && (
-            <div className="flex flex-col gap-3 rounded-xl border border-[#e2f0e3] bg-[#f8fdf8] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-green-900/50 dark:bg-green-950/40">
+            <div className="border-success-border bg-success-tint flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5">
-                <CheckCircle className="text-success h-7 w-7 shrink-0 dark:text-green-400" />
+                <CheckCircle className="text-success h-7 w-7 shrink-0" />
                 <div>
-                  <strong className="block text-base text-[#1a4a20] md:text-lg dark:text-green-300">
-                    Available
-                  </strong>
-                  <span className="text-success text-xs dark:text-green-400">
+                  <strong className="text-success block text-base md:text-lg">Available</strong>
+                  <span className="text-success text-xs">
                     Ready for immediate rental booking.
                   </span>
                 </div>
@@ -78,13 +76,11 @@ export function AssetOverviewTab({
           )}
 
           {effectiveStatus === 'Rented' && (
-            <div className="flex items-center gap-3.5 rounded-xl border border-[#f3ead3] bg-[#fffbf2] p-4 dark:border-amber-900/50 dark:bg-amber-950/40">
-              <Clock className="text-warning h-7 w-7 shrink-0 dark:text-amber-400" />
+            <div className="border-brand/30 bg-brand-tint flex items-center gap-3.5 rounded-xl border p-4">
+              <Clock className="text-brand-text h-7 w-7 shrink-0" />
               <div>
-                <strong className="block text-base text-[#5c4007] md:text-lg dark:text-amber-300">
-                  Rented
-                </strong>
-                <span className="text-warning text-xs dark:text-amber-400">
+                <strong className="text-brand-text block text-base md:text-lg">Rented</strong>
+                <span className="text-brand-text text-xs">
                   Currently in use by a customer.
                 </span>
               </div>
@@ -92,14 +88,14 @@ export function AssetOverviewTab({
           )}
 
           {effectiveStatus === 'Maintenance' && (
-            <div className="flex flex-col gap-3 rounded-xl border border-[#fbe0e0] bg-[#fff5f5] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/50 dark:bg-red-950/40">
+            <div className="border-warning-border bg-warning-tint flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5">
-                <Wrench className="h-7 w-7 shrink-0 text-[#912f2f] dark:text-red-400" />
+                <Wrench className="text-warning h-7 w-7 shrink-0" />
                 <div>
-                  <strong className="block text-base text-[#6b1e1e] md:text-lg dark:text-red-300">
+                  <strong className="text-warning block text-base md:text-lg">
                     In Maintenance
                   </strong>
-                  <span className="text-xs text-[#912f2f] dark:text-red-400">
+                  <span className="text-warning text-xs">
                     Unit is undergoing scheduled service or repairs.
                   </span>
                 </div>
@@ -117,9 +113,9 @@ export function AssetOverviewTab({
           )}
 
           {effectiveStatus === 'Archived' && (
-            <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-stone-700 dark:bg-stone-800/60">
+            <div className="border-neutral-status-border bg-neutral-status-tint flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5">
-                <Archive className="h-7 w-7 shrink-0 text-gray-500 dark:text-stone-400" />
+                <Archive className="text-neutral-status h-7 w-7 shrink-0" />
                 <div>
                   <strong className="text-ink block text-base md:text-lg">Archived</strong>
                   <span className="text-ink-muted text-xs">

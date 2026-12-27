@@ -257,7 +257,7 @@ export function ItemsStep({
                       className={`text-[10px] font-bold tabular-nums ${
                         isUnavailable
                           ? group.conflictCount > 0
-                            ? 'text-amber-700 dark:text-amber-400'
+                            ? 'text-warning'
                             : 'text-ink-muted'
                           : 'text-emerald-700 dark:text-emerald-400'
                       }`}

@@ -188,7 +188,7 @@ export function ReturnBookingModal({
                 setReturnTimeInput(e.target.value);
                 if (error) setError('');
               }}
-              className="bg-surface-field border-edge text-ink focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none"
+              className="bg-surface-field border-edge-strong text-ink focus:ring-focus focus:border-brand focus:bg-surface w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none"
             />
             {returnTimeInput && !isNaN(new Date(returnTimeInput).getTime()) && (
               <p className="text-ink-muted ml-0.5 text-[11px]">
@@ -198,14 +198,14 @@ export function ReturnBookingModal({
           </div>
 
           {!calculation.isLate ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/50 dark:text-emerald-200">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="border-success-border bg-success-tint text-success flex items-start gap-2.5 rounded-xl border p-3.5 text-xs">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <p className="font-semibold">{calculation.explanation}</p>
             </div>
           ) : (
-            <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800/70 dark:bg-amber-950/40">
-              <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="border-warning-border bg-warning-tint space-y-3 rounded-xl border p-3.5">
+              <div className="text-warning flex items-start gap-2 text-xs">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-bold">Late Return — {calculation.overdueLabel} overdue</p>
                   <p className="mt-0.5 tabular-nums">{calculation.explanation}</p>
@@ -227,7 +227,7 @@ export function ReturnBookingModal({
                         setIsFeeEdited(false);
                         setFeeInput(String(calculation.calculatedFee));
                       }}
-                      className="text-brand inline-flex min-h-8 cursor-pointer items-center gap-1 py-1 text-[11px] font-bold hover:underline"
+                      className="text-brand-text inline-flex min-h-8 cursor-pointer items-center gap-1 py-1 text-[11px] font-bold hover:underline"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Reset ({currencySymbol}
@@ -247,7 +247,7 @@ export function ReturnBookingModal({
                     setIsFeeEdited(true);
                     if (error) setError('');
                   }}
-                  className="bg-surface border-edge-strong text-ink focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-3.5 py-2.5 text-sm font-bold tabular-nums focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                  className="bg-surface-field border-edge-strong text-ink focus:ring-focus focus:border-brand w-full rounded-xl border px-3.5 py-2.5 text-sm font-bold tabular-nums focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
                 {waiveFee && (
                   <p className="text-ink-secondary text-[11px]">
@@ -283,7 +283,7 @@ export function ReturnBookingModal({
                     placeholder="e.g. Goodwill waiver for repeat customer"
                     value={waiveReason}
                     onChange={(e) => setWaiveReason(e.target.value)}
-                    className="bg-surface border-edge-strong text-ink focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-3 py-2 text-xs focus:ring-2 focus:outline-none"
+                    className="bg-surface-field border-edge-strong text-ink focus:ring-focus focus:border-brand w-full rounded-xl border px-3 py-2 text-xs focus:ring-2 focus:outline-none"
                   />
                 </div>
               )}
@@ -353,7 +353,7 @@ export function ReturnBookingModal({
               type="submit"
               variant="primary"
               loading={isPending}
-              className="bg-success border-transparent text-white hover:bg-[#1a4a20]"
+              className="bg-success text-success-contrast hover:bg-success/90 border-transparent"
             >
               {effectiveLateFee > 0
                 ? `Confirm Return (+${currencySymbol}${effectiveLateFee.toLocaleString('en-IN')})`

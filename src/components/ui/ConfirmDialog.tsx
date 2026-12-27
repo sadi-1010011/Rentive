@@ -35,12 +35,14 @@ export function ConfirmDialog({
     <Modal isOpen={isOpen} onClose={onClose} size="sm" showCloseButton={false} ariaLabel={title}>
       <div className="space-y-4 text-center">
         <div
-          className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
-            isDanger ? 'bg-[#ffdad6] dark:bg-red-950/60' : 'bg-brand-tint'
+          className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full border ${
+            isDanger
+              ? 'bg-danger-tint border-danger-border'
+              : 'bg-brand-tint border-brand/30'
           }`}
         >
           <AlertTriangle
-            className={`h-6 w-6 ${isDanger ? 'text-danger dark:text-red-400' : 'text-brand'}`}
+            className={`h-6 w-6 ${isDanger ? 'text-danger' : 'text-brand-text'}`}
           />
         </div>
         <div>

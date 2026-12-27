@@ -43,7 +43,7 @@ export function Tabs<T extends string>({
                   onClick={() => onChange(tab.value)}
                   className={cn(
                     'relative flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 py-3 text-sm font-semibold whitespace-nowrap transition-colors',
-                    isActive ? 'text-brand font-bold' : 'text-ink-subtle hover:text-ink',
+                    isActive ? 'text-brand-text font-bold' : 'text-ink-muted hover:text-ink',
                   )}
                 >
                   <span>{tab.label}</span>
@@ -88,15 +88,15 @@ export function Tabs<T extends string>({
             className={cn(
               'relative flex min-h-9.5 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg px-2.5 py-2 text-xs font-bold whitespace-nowrap transition-colors sm:gap-1.5 sm:px-3.5 md:flex-none md:px-5',
               isActive
-                ? 'text-brand dark:text-ink'
-                : 'text-ink-secondary dark:text-ink-muted hover:text-ink',
+                ? 'text-brand-text'
+                : 'text-ink-secondary hover:text-ink',
             )}
           >
             {isActive && (
               <motion.span
                 layoutId={layoutId}
                 transition={SPRING_SNAPPY}
-                className="bg-surface absolute inset-0 rounded-lg shadow-sm"
+                className="bg-brand-tint border-brand/25 absolute inset-0 rounded-lg border shadow-xs"
               />
             )}
             <span className="relative z-10">{tab.label}</span>
@@ -105,8 +105,8 @@ export function Tabs<T extends string>({
                 className={cn(
                   'relative z-10 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold tabular-nums transition-colors',
                   isActive
-                    ? 'bg-brand/15 text-brand dark:bg-brand/25 dark:text-brand-accent'
-                    : 'bg-surface/70 text-ink-muted dark:bg-surface/70 dark:text-ink-muted',
+                    ? 'bg-brand/15 text-brand-text'
+                    : 'bg-surface/80 text-ink-muted',
                 )}
               >
                 {tab.badge}

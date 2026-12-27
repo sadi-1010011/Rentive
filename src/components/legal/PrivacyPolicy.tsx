@@ -101,7 +101,7 @@ export default function PrivacyPolicy({ isAuthenticated = false }: PrivacyPolicy
 
           <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
             <div className="border-edge mb-10 border-b pb-8">
-              <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+              <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
                 Legal
               </p>
               <h1 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-4xl">

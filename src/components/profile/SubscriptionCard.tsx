@@ -64,13 +64,13 @@ function loadRazorpayScript(): Promise<boolean> {
 function getStatusBadgeClasses(status: string): string {
   switch (status) {
     case 'active':
-      return 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300';
+      return 'bg-success-tint text-success border border-success-border';
     case 'expired':
     case 'past_due':
     case 'cancelled':
-      return 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300';
+      return 'bg-danger-tint text-danger border border-danger-border';
     default:
-      return 'bg-brand-tint text-brand dark:text-amber-300';
+      return 'bg-warning-tint text-warning border border-warning-border';
   }
 }
 
@@ -317,7 +317,7 @@ export function SubscriptionCard() {
       <CardContent className="space-y-5 p-4 md:p-5">
         <div className="border-edge flex flex-wrap items-center justify-between gap-2 border-b pb-3">
           <div className="flex items-center gap-2">
-            <Crown className="text-brand-accent h-4.5 w-4.5" />
+            <Crown className="text-accent h-4.5 w-4.5" />
             <h3 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
               Subscription &amp; Plan
             </h3>
@@ -396,8 +396,8 @@ export function SubscriptionCard() {
         </div>
 
         {user?.isDemo && (
-          <div className="bg-brand-tint/60 border-brand-accent/40 text-ink flex items-start gap-2.5 rounded-xl border p-3 text-xs">
-            <AlertCircle className="text-brand-accent mt-0.5 h-4 w-4 shrink-0" />
+          <div className="bg-accent-tint border-accent/35 text-ink flex items-start gap-2.5 rounded-xl border p-3 text-xs">
+            <AlertCircle className="text-accent mt-0.5 h-4 w-4 shrink-0" />
             <span>Sample Growth Plan active in Demo Mode. Billing is disabled here.</span>
           </div>
         )}
@@ -432,7 +432,7 @@ export function SubscriptionCard() {
         )}
 
         {showFailureBanner && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/80 p-3 text-xs text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+          <div className="border-danger-border bg-danger-tint text-danger flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-xs">
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
@@ -495,7 +495,7 @@ export function SubscriptionCard() {
                 key={planKey}
                 className={`flex flex-col justify-between rounded-2xl border p-4 ${
                   planKey === 'growth'
-                    ? 'border-brand-accent/60 bg-brand-tint/30'
+                    ? 'border-accent/50 bg-accent-tint/50'
                     : 'border-edge bg-surface'
                 }`}
               >

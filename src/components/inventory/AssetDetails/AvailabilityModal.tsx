@@ -40,29 +40,29 @@ export function AvailabilityModal({
     >
       <div className="space-y-6">
         {effectiveStatus === 'Available' ? (
-          <div className="rounded-xl border border-[#e2f0e3] bg-[#f8fdf8] p-4 dark:border-green-900/50 dark:bg-green-950/40">
-            <h4 className="flex items-center gap-1.5 font-semibold text-[#1a4a20] dark:text-green-300">
+          <div className="border-success-border bg-success-tint rounded-xl border p-4">
+            <h4 className="text-success flex items-center gap-1.5 font-semibold">
               <CheckCircle className="h-4 w-4" /> Currently Available
             </h4>
-            <p className="text-success mt-1 text-sm dark:text-green-400">
+            <p className="text-success mt-1 text-sm">
               {assetName} is ready for immediate rental booking.
             </p>
           </div>
         ) : effectiveStatus === 'Rented' ? (
-          <div className="rounded-xl border border-[#f3ead3] bg-[#fffbf2] p-4 dark:border-amber-900/50 dark:bg-amber-950/40">
-            <h4 className="flex items-center gap-1.5 font-semibold text-[#5c4007] dark:text-amber-300">
+          <div className="border-brand/30 bg-brand-tint rounded-xl border p-4">
+            <h4 className="text-brand-text flex items-center gap-1.5 font-semibold">
               <Clock className="h-4 w-4" /> Currently Rented
             </h4>
-            <p className="text-warning mt-1 text-sm dark:text-amber-400">
+            <p className="text-brand-text mt-1 text-sm">
               {assetName} is currently out on an active rental.
             </p>
           </div>
         ) : (
-          <div className="rounded-xl border border-[#fbe0e0] bg-[#fff5f5] p-4 dark:border-red-900/50 dark:bg-red-950/40">
-            <h4 className="flex items-center gap-1.5 font-semibold text-[#6b1e1e] dark:text-red-300">
+          <div className="border-warning-border bg-warning-tint rounded-xl border p-4">
+            <h4 className="text-warning flex items-center gap-1.5 font-semibold">
               <Wrench className="h-4 w-4" /> Under Maintenance
             </h4>
-            <p className="mt-1 text-sm text-[#912f2f] dark:text-red-400">
+            <p className="text-warning mt-1 text-sm">
               {assetName} is temporarily unavailable due to scheduled maintenance.
             </p>
           </div>
@@ -72,7 +72,7 @@ export function AvailabilityModal({
           <h4 className="text-ink mb-3 text-sm font-bold">Upcoming Scheduled Bookings</h4>
           <div className="space-y-0">
             {upcomingBookings.length === 0 ? (
-              <p className="dark:text-ink-muted py-3 text-sm text-gray-500">
+              <p className="text-ink-muted py-3 text-sm">
                 No upcoming bookings scheduled for this asset.
               </p>
             ) : (

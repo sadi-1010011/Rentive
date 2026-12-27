@@ -18,9 +18,9 @@ export function InventoryStatusCard({
   const navigate = useNavigate();
 
   const rows = [
-    { label: 'Available', pct: availablePct, barClass: 'bg-[#00e676]' },
-    { label: bookedLabel, pct: rentedPct, barClass: 'bg-[#2979ff]' },
-    { label: 'Maintenance', pct: maintenancePct, barClass: 'bg-[#ff1744]' },
+    { label: 'Available', pct: availablePct, barClass: 'bg-success' },
+    { label: bookedLabel, pct: rentedPct, barClass: 'bg-brand' },
+    { label: 'Maintenance', pct: maintenancePct, barClass: 'bg-warning' },
   ];
 
   return (
@@ -29,7 +29,7 @@ export function InventoryStatusCard({
         <h4 className="text-ink mb-1 text-lg font-bold md:text-base lg:text-lg">
           Inventory Status
         </h4>
-        <p className="text-ink-secondary dark:text-ink-muted mb-6 text-sm md:mb-4 md:text-[13px]">
+        <p className="text-ink-muted mb-6 text-sm md:mb-4 md:text-[13px]">
           Real-time status of your assets.
         </p>
 
@@ -38,7 +38,7 @@ export function InventoryStatusCard({
             <div key={row.label}>
               <div className="mb-1.5 flex justify-between text-xs font-semibold">
                 <span className="text-ink-secondary">{row.label}</span>
-                <span className="text-ink">{row.pct}%</span>
+                <span className="text-ink tabular-nums">{row.pct}%</span>
               </div>
               <div className="bg-surface-subtle h-2 w-full overflow-hidden rounded-full">
                 <div
@@ -55,7 +55,7 @@ export function InventoryStatusCard({
         variant="primary"
         size="lg"
         onClick={() => navigate(ROUTES.INVENTORY)}
-        className="dark:bg-brand dark:hover:bg-brand-hover mt-auto min-h-12 w-full bg-[#111111] hover:bg-[#222222] md:min-h-10 md:py-2.5 md:text-sm"
+        className="mt-auto min-h-12 w-full md:min-h-10 md:py-2.5 md:text-sm"
       >
         Manage Inventory
       </Button>

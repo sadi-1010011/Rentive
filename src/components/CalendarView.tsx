@@ -219,7 +219,7 @@ export default function CalendarView() {
                     isSelected
                       ? 'bg-brand text-brand-contrast border-brand shadow-md'
                       : isToday
-                        ? 'bg-brand-tint text-brand border-edge-strong dark:border-brand-accent/40'
+                        ? 'bg-brand-tint text-brand-text border-brand/30'
                         : hasOngoingRental
                           ? 'bg-brand-tint/40 text-ink border-brand/30 hover:border-brand'
                           : 'bg-surface dark:bg-surface-muted text-ink border-edge hover:border-edge-strong'
@@ -231,7 +231,7 @@ export default function CalendarView() {
                       {dayItems.slice(0, 3).map((item) => (
                         <div
                           key={item.id}
-                          className={`h-1 w-1 rounded-full ${isSelected ? 'bg-brand-contrast' : 'bg-brand-accent'}`}
+                          className={`h-1 w-1 rounded-full ${isSelected ? 'bg-brand-contrast' : 'bg-brand'}`}
                         />
                       ))}
                     </div>
@@ -305,7 +305,7 @@ export default function CalendarView() {
                         className={`min-h-10 flex-1 rounded-lg py-2 text-xs font-bold transition-all ${
                           item.isDisabled
                             ? 'bg-surface-subtle text-ink-subtle cursor-not-allowed'
-                            : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] hover:bg-[#222222]'
+                            : 'bg-brand hover:bg-brand-hover active:bg-brand-active text-brand-contrast cursor-pointer'
                         }`}
                       >
                         {item.isCompleted ? item.actionCompletedText : item.actionText}
@@ -334,7 +334,7 @@ export default function CalendarView() {
                     {!item.isCompleted && item.isDisabled && item.disabledReason && (
                       <p
                         id={`cal-reason-${item.id}`}
-                        className="text-[11px] font-medium text-amber-800 dark:text-amber-300"
+                        className="text-warning text-[11px] font-medium"
                       >
                         {item.disabledReason}
                       </p>

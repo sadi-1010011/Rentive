@@ -12,7 +12,11 @@ export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       aria-hidden="true"
-      className={cn('bg-surface-subtle animate-pulse rounded-xl', className)}
+      className={cn(
+        'bg-skeleton relative overflow-hidden rounded-xl',
+        'before:via-skeleton-shine before:absolute before:inset-0 before:-translate-x-full before:animate-[rentiveShimmer_1.6s_ease-in-out_infinite] before:bg-linear-to-r before:from-transparent before:to-transparent motion-reduce:before:hidden',
+        className,
+      )}
     />
   );
 }

@@ -99,7 +99,7 @@ export default function VerifyEmailPage() {
         <ThemeSwitcher compact layoutId="verifyEmailThemeSwitcher" />
       </div>
 
-      <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
+      <div className="bg-brand/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
       <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
 
       <div className="z-10 flex flex-1 items-center justify-center">

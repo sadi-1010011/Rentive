@@ -22,13 +22,13 @@ export function TodayAgendaList({
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-ink-secondary dark:text-ink-muted text-xs font-bold tracking-widest uppercase">
+        <h3 className="text-ink-muted text-xs font-bold tracking-widest uppercase">
           Today's Agenda
         </h3>
         <button
           type="button"
           onClick={() => navigate(ROUTES.CALENDAR)}
-          className="text-brand hover:text-brand-accent flex cursor-pointer items-center gap-1 text-xs font-bold transition-colors"
+          className="text-brand-text hover:text-brand-hover flex cursor-pointer items-center gap-1 text-xs font-bold transition-colors"
         >
           View Calendar <ChevronRight className="h-3.5 w-3.5" />
         </button>
@@ -40,7 +40,7 @@ export function TodayAgendaList({
           return (
             <div
               key={item.id}
-              className={`dark:hover:bg-surface-muted flex flex-col justify-between gap-4 p-4 transition-all hover:bg-[#fcfbf9] lg:flex-row lg:items-center ${
+              className={`hover:bg-surface-alt flex flex-col justify-between gap-4 p-4 transition-all lg:flex-row lg:items-center ${
                 item.isCompleted ? 'bg-surface-alt opacity-60' : ''
               }`}
             >
@@ -59,7 +59,7 @@ export function TodayAgendaList({
                   <div className="min-w-0">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
                       <h4 className="text-ink text-sm font-bold break-words">{item.assetName}</h4>
-                      <span className="text-brand bg-brand-tint border-edge-strong/30 dark:border-brand-accent/30 hidden rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-widest whitespace-nowrap uppercase md:block">
+                      <span className="text-brand-text bg-brand-tint border-brand/25 hidden rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-widest whitespace-nowrap uppercase md:block">
                         {item.type}
                       </span>
                     </div>
@@ -90,8 +90,8 @@ export function TodayAgendaList({
                         onClick={() => onTriggerAction(item)}
                         className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-all lg:flex-none ${
                           item.isDisabled
-                            ? 'bg-surface-subtle text-ink-subtle cursor-not-allowed'
-                            : 'dark:bg-brand dark:hover:bg-brand-hover text-brand-contrast cursor-pointer bg-[#111111] shadow-sm hover:bg-[#222222]'
+                            ? 'bg-surface-subtle text-ink-muted cursor-not-allowed'
+                            : 'bg-brand hover:bg-brand-hover active:bg-brand-active text-brand-contrast cursor-pointer shadow-sm'
                         }`}
                       >
                         {item.isCompleted ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
@@ -101,7 +101,7 @@ export function TodayAgendaList({
                     {!item.isCompleted && item.isDisabled && item.disabledReason && (
                       <p
                         id={`agenda-reason-${item.id}`}
-                        className="text-[11px] font-medium text-amber-800 dark:text-amber-300"
+                        className="text-warning text-[11px] font-medium"
                       >
                         {item.disabledReason}
                       </p>

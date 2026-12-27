@@ -111,16 +111,16 @@ export function AssetAvailabilityCalendar({
 
       <div className="flex flex-wrap gap-4 text-xs font-medium">
         <div className="flex items-center gap-1.5">
-          <span className="bg-surface dark:bg-surface-muted border-edge h-3.5 w-3.5 rounded-sm border" />
-          <span className="text-ink-subtle">Available</span>
+          <span className="bg-surface border-edge-strong h-3.5 w-3.5 rounded-sm border" />
+          <span className="text-ink-muted">Available</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-sm border border-[#f3ead3] bg-[#fffbf2] dark:border-amber-800 dark:bg-amber-950/60" />
-          <span className="text-ink-subtle">Booked</span>
+          <span className="border-warning-border bg-warning-tint h-3.5 w-3.5 rounded-sm border" />
+          <span className="text-ink-muted">Booked</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="h-3.5 w-3.5 rounded-sm border border-[#fbe0e0] bg-[#fff5f5] dark:border-red-800 dark:bg-red-950/60" />
-          <span className="text-ink-subtle">Maintenance</span>
+          <span className="border-danger-border bg-danger-tint h-3.5 w-3.5 rounded-sm border" />
+          <span className="text-ink-muted">Maintenance</span>
         </div>
       </div>
 
@@ -143,18 +143,18 @@ export function AssetAvailabilityCalendar({
             const isSelected = selectedDates.includes(date);
 
             let statusClass =
-              'bg-surface dark:bg-surface-muted hover:border-edge-strong border border-edge text-ink';
+              'bg-surface hover:border-edge-strong border border-edge text-ink';
             let tooltip: string = status;
 
             if (status === 'Rented') {
               statusClass =
-                'bg-[#fffbf2] dark:bg-amber-950/50 border-[#f3ead3] dark:border-amber-800 text-warning dark:text-amber-300 font-bold';
+                'bg-warning-tint border-warning-border text-warning font-bold';
             } else if (status === 'Maintenance') {
               statusClass =
-                'bg-[#fff5f5] dark:bg-red-950/50 border-[#fbe0e0] dark:border-red-800 text-[#912f2f] dark:text-red-300 font-bold';
+                'bg-danger-tint border-danger-border text-danger font-bold';
             } else if (status === 'Past') {
               statusClass =
-                'bg-[#fcfbf9] dark:bg-surface-alt border-edge dark:border-[#22211d] text-[#c5c1b7] dark:text-[#4a473f] pointer-events-none';
+                'bg-surface-alt border-edge text-ink-faint/60 pointer-events-none';
               tooltip = 'Past Date';
             }
 
@@ -172,7 +172,7 @@ export function AssetAvailabilityCalendar({
                 onClick={() => handleDateClick(date)}
                 className={`flex aspect-square items-center justify-center rounded-lg text-xs transition-all sm:text-sm ${
                   !isUnavailable
-                    ? 'hover:bg-surface-muted dark:hover:bg-surface-subtle cursor-pointer'
+                    ? 'hover:bg-surface-muted cursor-pointer'
                     : ''
                 } ${statusClass}`}
                 title={tooltip}
@@ -184,9 +184,9 @@ export function AssetAvailabilityCalendar({
         </div>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-[#e2f0e3] bg-[#f8fdf8] p-4 text-sm dark:border-green-900/50 dark:bg-green-950/40">
-        <CheckCircle className="text-success mt-0.5 h-5 w-5 shrink-0 dark:text-green-400" />
-        <p className="text-success leading-relaxed dark:text-green-300">
+      <div className="border-success-border bg-success-tint flex items-start gap-3 rounded-xl border p-4 text-sm">
+        <CheckCircle className="text-success mt-0.5 h-5 w-5 shrink-0" />
+        <p className="text-success leading-relaxed">
           <strong className="font-semibold">Tip:</strong> You can select multiple consecutive
           available dates to create a booking cycle directly from this view.
         </p>
@@ -213,7 +213,7 @@ export function AssetAvailabilityCalendar({
                 onBookSelectedRange(toLocalDateKey(startObj), toLocalDateKey(endObj));
                 setSelectedDates([]);
               }}
-              className="dark:bg-brand dark:hover:bg-brand-hover shrink-0 bg-[#111111] hover:bg-black"
+              className="shrink-0"
             >
               Book Selected
             </Button>

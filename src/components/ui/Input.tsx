@@ -85,11 +85,11 @@ export function Input({
           aria-describedby={error ? errorId : undefined}
           className={cn(
             'bg-surface-field text-ink placeholder-ink-faint w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
-            'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
+            'focus:ring-focus focus:ring-offset-surface focus:border-brand focus:bg-surface focus:ring-2 focus:ring-offset-1 focus:outline-none',
             Boolean(icon) && 'pl-11',
             Boolean(rightAdornment) && 'pr-11',
-            error ? 'border-danger' : 'border-edge',
-            disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
+            error ? 'border-danger' : 'border-edge-strong',
+            disabled && 'bg-surface-muted cursor-not-allowed opacity-50',
             inputClassName,
           )}
           {...registration}
@@ -162,9 +162,9 @@ export function SelectInput({
         aria-describedby={error ? errorId : undefined}
         className={cn(
           'bg-surface-field text-ink w-full rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
-          'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
-          error ? 'border-danger' : 'border-edge',
-          disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
+          'focus:ring-focus focus:ring-offset-surface focus:border-brand focus:bg-surface focus:ring-2 focus:ring-offset-1 focus:outline-none',
+          error ? 'border-danger' : 'border-edge-strong',
+          disabled && 'bg-surface-muted cursor-not-allowed opacity-50',
         )}
         {...registration}
       >
@@ -245,9 +245,9 @@ export function Textarea({
         aria-describedby={error ? errorId : undefined}
         className={cn(
           'bg-surface-field text-ink placeholder-ink-faint w-full resize-none rounded-xl border px-4 py-2.5 text-sm font-medium transition-all',
-          'focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface focus:ring-2 focus:outline-none',
-          error ? 'border-danger' : 'border-edge',
-          disabled && 'bg-surface-muted dark:bg-surface-subtle cursor-not-allowed opacity-50',
+          'focus:ring-focus focus:ring-offset-surface focus:border-brand focus:bg-surface focus:ring-2 focus:ring-offset-1 focus:outline-none',
+          error ? 'border-danger' : 'border-edge-strong',
+          disabled && 'bg-surface-muted cursor-not-allowed opacity-50',
         )}
         {...registration}
       />

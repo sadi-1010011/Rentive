@@ -200,7 +200,7 @@ export default function Categories() {
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="text-ink-muted from-edge dark:from-surface-muted dark:to-surface-subtle flex h-full w-full flex-col items-center justify-center bg-linear-to-br to-[#dbdad7]">
+                      <div className="text-ink-muted from-surface-muted to-surface-subtle flex h-full w-full flex-col items-center justify-center bg-linear-to-br">
                         <AudioLines className="h-6 w-6 stroke-[1.5] md:h-12 md:w-12" />
                       </div>
                     )}

@@ -345,7 +345,7 @@ export default function Inventory() {
             {!isLoadingAssets && !assetsQuery.isError && bookingsQuery.isError && (
               <div
                 role="status"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/60 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200"
+                className="border-warning-border bg-warning-tint text-warning flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
               >
                 <span>Live booking availability could not be verified. Showing saved asset statuses.</span>
                 <button

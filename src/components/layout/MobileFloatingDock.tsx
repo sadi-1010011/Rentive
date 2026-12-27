@@ -51,7 +51,7 @@ export function MobileFloatingDock({
           opacity: isCompact ? 0.94 : 1,
         }}
         transition={SPRING_SNAPPY}
-        className="border-edge-strong/60 bg-surface/85 dark:bg-surface/85 pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-2xl border px-1.5 py-1.5 shadow-xl backdrop-blur-xl"
+        className="border-edge-strong/60 bg-surface-raised/90 pointer-events-auto mx-auto grid max-w-md grid-cols-5 items-center gap-1 rounded-2xl border px-1.5 py-1.5 shadow-xl backdrop-blur-xl"
       >
         {LEFT_TABS.map((item) => {
           const Icon = item.icon;
@@ -76,11 +76,11 @@ export function MobileFloatingDock({
                 <motion.span
                   layoutId="mobileNavPill"
                   transition={SPRING_SNAPPY}
-                  className="bg-brand-tint border-brand/20 dark:border-brand-accent/30 absolute inset-0 rounded-xl border"
+                  className="bg-brand-tint border-brand/25 absolute inset-0 rounded-xl border"
                 />
               )}
               <Icon
-                className={`relative z-10 h-5 w-5 transition-colors ${isActive ? 'text-brand' : 'text-ink-muted'}`}
+                className={`relative z-10 h-5 w-5 transition-colors ${isActive ? 'text-brand-text' : 'text-ink-muted'}`}
               />
               <motion.span
                 initial={false}
@@ -90,7 +90,7 @@ export function MobileFloatingDock({
                   marginTop: isCompact ? 0 : 3,
                 }}
                 transition={{ duration: 0.18 }}
-                className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isActive ? 'text-brand' : 'text-ink-muted'}`}
+                className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isActive ? 'text-brand-text' : 'text-ink-muted'}`}
               >
                 {item.label}
               </motion.span>
@@ -139,11 +139,11 @@ export function MobileFloatingDock({
             <motion.span
               layoutId="mobileNavPill"
               transition={SPRING_SNAPPY}
-              className="bg-brand-tint border-brand/20 dark:border-brand-accent/30 absolute inset-0 rounded-xl border"
+              className="bg-brand-tint border-brand/25 absolute inset-0 rounded-xl border"
             />
           )}
           <RightIcon
-            className={`relative z-10 h-5 w-5 transition-colors ${isRightActive ? 'text-brand' : 'text-ink-muted'}`}
+            className={`relative z-10 h-5 w-5 transition-colors ${isRightActive ? 'text-brand-text' : 'text-ink-muted'}`}
           />
           <motion.span
             initial={false}
@@ -153,7 +153,7 @@ export function MobileFloatingDock({
               marginTop: isCompact ? 0 : 3,
             }}
             transition={{ duration: 0.18 }}
-            className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isRightActive ? 'text-brand' : 'text-ink-muted'}`}
+            className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isRightActive ? 'text-brand-text' : 'text-ink-muted'}`}
           >
             {RIGHT_TAB.label}
           </motion.span>
@@ -174,11 +174,11 @@ export function MobileFloatingDock({
             <motion.span
               layoutId="mobileNavPill"
               transition={SPRING_SNAPPY}
-              className="bg-brand-tint border-brand/20 dark:border-brand-accent/30 absolute inset-0 rounded-xl border"
+              className="bg-brand-tint border-brand/25 absolute inset-0 rounded-xl border"
             />
           )}
           <Menu
-            className={`relative z-10 h-5 w-5 transition-colors ${isMoreActive ? 'text-brand' : 'text-ink-muted'}`}
+            className={`relative z-10 h-5 w-5 transition-colors ${isMoreActive ? 'text-brand-text' : 'text-ink-muted'}`}
           />
           <motion.span
             initial={false}
@@ -188,7 +188,7 @@ export function MobileFloatingDock({
               marginTop: isCompact ? 0 : 3,
             }}
             transition={{ duration: 0.18 }}
-            className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isMoreActive ? 'text-brand' : 'text-ink-muted'}`}
+            className={`relative z-10 max-w-full truncate overflow-hidden text-[10.5px] leading-none font-semibold whitespace-nowrap ${isMoreActive ? 'text-brand-text' : 'text-ink-muted'}`}
           >
             More
           </motion.span>

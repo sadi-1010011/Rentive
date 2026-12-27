@@ -266,7 +266,7 @@ export default function Dashboard() {
             size="lg"
             onClick={() => navigate(ROUTES.INVENTORY)}
             icon={<Plus className="h-5 w-5" />}
-            className="dark:bg-brand dark:hover:bg-brand-hover bg-[#111111] hover:bg-[#222222]"
+            className=""
           >
             Add First Asset
           </Button>

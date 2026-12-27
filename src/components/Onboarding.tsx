@@ -93,7 +93,7 @@ export default function Onboarding() {
 
   return (
     <div className="bg-canvas text-ink relative flex min-h-screen items-center justify-center overflow-hidden p-4 font-sans">
-      <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
+      <div className="bg-brand/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
       <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
 
       <motion.div
@@ -109,7 +109,7 @@ export default function Onboarding() {
                 initial={false}
                 animate={{ width: step >= i ? '100%' : '0%' }}
                 transition={SPRING_SNAPPY}
-                className="bg-brand-accent h-full rounded-full"
+                className="bg-brand h-full rounded-full"
               />
             </div>
           ))}
@@ -126,7 +126,7 @@ export default function Onboarding() {
             >
               <div className="mb-8 flex flex-col items-center">
                 <div className="bg-surface-field border-edge mb-4 flex h-16 w-16 items-center justify-center rounded-full border shadow-sm">
-                  <Rocket className="text-brand-accent h-8 w-8 stroke-[1.5]" />
+                  <Rocket className="text-brand-text h-8 w-8 stroke-[1.5]" />
                 </div>
                 <h1 className="font-display text-ink text-center text-3xl font-bold tracking-tight">
                   Welcome to Rentive
@@ -169,7 +169,7 @@ export default function Onboarding() {
               transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
             >
               <div className="mb-8 flex flex-col items-center">
-                <div className="bg-brand-tint mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-[#f3ead3] shadow-sm">
+                <div className="bg-brand-tint border-brand/25 mb-4 flex h-16 w-16 items-center justify-center rounded-full border shadow-sm">
                   <Plus className="text-brand h-8 w-8 stroke-[1.5]" />
                 </div>
                 <h1 className="font-display text-ink text-center text-3xl font-bold tracking-tight">
@@ -244,7 +244,7 @@ export default function Onboarding() {
               transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
               className="space-y-6 py-6 text-center"
             >
-              <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full border border-[#e2f0e3] bg-[#f8fdf8] shadow-sm">
+              <div className="border-success-border bg-success-tint mx-auto flex h-24 w-24 items-center justify-center rounded-full border shadow-sm">
                 <CheckCircle2 className="text-success h-12 w-12 stroke-[1.5]" />
               </div>
 

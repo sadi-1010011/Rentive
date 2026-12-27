@@ -100,94 +100,295 @@ export const DEFAULT_USER_NOTIFICATION_PREFS = {
 
 // ─── Status Colors ──────────────────────────────────────────────────────────────
 
-export const ASSET_STATUS_STYLES: Record<string, { bg: string; text: string; dot: string }> = {
+export type StatusIconName =
+  | 'check'
+  | 'calendar'
+  | 'handover'
+  | 'truck'
+  | 'clock'
+  | 'alert'
+  | 'alert-triangle'
+  | 'wrench'
+  | 'archive'
+  | 'pencil'
+  | 'package'
+  | 'x'
+  | 'info'
+  | 'shield'
+  | 'shield-check'
+  | 'rotate-ccw'
+  | 'crown'
+  | 'sparkles'
+  | 'user';
+
+export interface StatusStyleEntry {
+  bg: string;
+  text: string;
+  border: string;
+  dot?: string;
+  icon: StatusIconName;
+}
+
+export const ASSET_STATUS_STYLES: Record<string, StatusStyleEntry> = {
   Available: {
-    bg: 'bg-green-50 dark:bg-green-950/60',
-    text: 'text-green-700 dark:text-green-300',
-    dot: 'bg-green-500',
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    dot: 'bg-success',
+    icon: 'check',
+  },
+  Reserved: {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    dot: 'bg-info',
+    icon: 'calendar',
   },
   Rented: {
-    bg: 'bg-[#ffdfa0] dark:bg-amber-950/60',
-    text: 'text-[#5c4300] dark:text-amber-300',
-    dot: 'bg-[#795900] dark:bg-amber-400',
+    bg: 'bg-brand-tint',
+    text: 'text-brand-text',
+    border: 'border-brand/30',
+    dot: 'bg-brand',
+    icon: 'handover',
   },
-  Maintenance: {
-    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
-    text: 'text-[#93000a] dark:text-red-300',
-    dot: 'bg-danger dark:bg-red-400',
-  },
-  Archived: {
-    bg: 'bg-gray-100 dark:bg-stone-800',
-    text: 'text-gray-600 dark:text-stone-400',
-    dot: 'bg-gray-400 dark:bg-stone-500',
-  },
-};
-
-export const BOOKING_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
-  Upcoming: {
-    bg: 'bg-brand-tint dark:bg-amber-950/60',
-    text: 'text-brand dark:text-amber-300',
-  },
-  'Ready for Pickup': {
-    bg: 'bg-brand-tint dark:bg-amber-950/60',
-    text: 'text-brand dark:text-amber-300',
-  },
-  'Overdue Payment': {
-    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
-    text: 'text-[#93000a] dark:text-red-300',
+  'Due Today': {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    dot: 'bg-warning',
+    icon: 'clock',
   },
   Overdue: {
-    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
-    text: 'text-[#93000a] dark:text-red-300',
+    bg: 'bg-danger-tint',
+    text: 'text-danger',
+    border: 'border-danger-border',
+    dot: 'bg-danger',
+    icon: 'alert',
+  },
+  Maintenance: {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    dot: 'bg-warning',
+    icon: 'wrench',
+  },
+  Damaged: {
+    bg: 'bg-danger-tint',
+    text: 'text-danger',
+    border: 'border-danger-border',
+    dot: 'bg-danger',
+    icon: 'alert-triangle',
+  },
+  Archived: {
+    bg: 'bg-neutral-status-tint',
+    text: 'text-neutral-status',
+    border: 'border-neutral-status-border',
+    dot: 'bg-neutral-status',
+    icon: 'archive',
+  },
+};
+
+export const BOOKING_STATUS_STYLES: Record<string, StatusStyleEntry> = {
+  Draft: {
+    bg: 'bg-neutral-status-tint',
+    text: 'text-neutral-status',
+    border: 'border-neutral-status-border',
+    icon: 'pencil',
+  },
+  Upcoming: {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    icon: 'calendar',
+  },
+  Reserved: {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    icon: 'calendar',
+  },
+  'Ready for Pickup': {
+    bg: 'bg-accent-tint',
+    text: 'text-accent',
+    border: 'border-accent/30',
+    icon: 'package',
   },
   'Out for Delivery': {
-    bg: 'bg-[#e8eeff] dark:bg-blue-950/60',
-    text: 'text-[#1a43e5] dark:text-blue-300',
+    bg: 'bg-brand-tint',
+    text: 'text-brand-text',
+    border: 'border-brand/30',
+    icon: 'truck',
   },
-  Active: { bg: 'bg-blue-50 dark:bg-blue-950/60', text: 'text-blue-700 dark:text-blue-300' },
-  Completed: { bg: 'bg-green-50 dark:bg-green-950/60', text: 'text-green-700 dark:text-green-300' },
-  Cancelled: { bg: 'bg-gray-100 dark:bg-stone-800', text: 'text-gray-500 dark:text-stone-400' },
-  Draft: {
-    bg: 'bg-surface-muted dark:bg-stone-800',
-    text: 'text-ink-secondary dark:text-stone-300',
+  Active: {
+    bg: 'bg-brand-tint',
+    text: 'text-brand-text',
+    border: 'border-brand/30',
+    icon: 'handover',
+  },
+  'Due Soon': {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
+  },
+  'Overdue Payment': {
+    bg: 'bg-danger-tint',
+    text: 'text-danger',
+    border: 'border-danger-border',
+    icon: 'alert',
+  },
+  Overdue: {
+    bg: 'bg-danger-tint',
+    text: 'text-danger',
+    border: 'border-danger-border',
+    icon: 'alert',
+  },
+  Completed: {
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    icon: 'check',
+  },
+  Returned: {
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    icon: 'check',
+  },
+  Cancelled: {
+    bg: 'bg-neutral-status-tint',
+    text: 'text-neutral-status',
+    border: 'border-neutral-status-border',
+    icon: 'x',
   },
 };
 
-export const CUSTOMER_TIER_STYLES: Record<string, { bg: string; text: string }> = {
+export const CUSTOMER_TIER_STYLES: Record<string, StatusStyleEntry> = {
   'VIP Gold': {
-    bg: 'bg-[#ffe088] dark:bg-amber-950/70',
-    text: 'text-[#554300] dark:text-amber-200',
+    bg: 'bg-accent-tint',
+    text: 'text-accent',
+    border: 'border-accent/35',
+    icon: 'crown',
   },
-  Premium: { bg: 'bg-[#e4e2e1] dark:bg-stone-800', text: 'text-[#1b1c1c] dark:text-stone-200' },
+  Premium: {
+    bg: 'bg-brand-tint',
+    text: 'text-brand-text',
+    border: 'border-brand/30',
+    icon: 'sparkles',
+  },
   Standard: {
-    bg: 'bg-surface-muted dark:bg-stone-800/80',
-    text: 'text-ink-subtle dark:text-stone-300',
+    bg: 'bg-neutral-status-tint',
+    text: 'text-neutral-status',
+    border: 'border-neutral-status-border',
+    icon: 'user',
   },
 };
 
-export const KYC_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
+export const KYC_STATUS_STYLES: Record<string, StatusStyleEntry> = {
   Verified: {
-    bg: 'bg-green-50 dark:bg-green-950/60',
-    text: 'text-green-700 dark:text-green-300',
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    icon: 'check',
   },
   Pending: {
-    bg: 'bg-brand-tint dark:bg-amber-950/60',
-    text: 'text-brand dark:text-amber-300',
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
   },
   Rejected: {
-    bg: 'bg-[#ffdad6] dark:bg-red-950/60',
-    text: 'text-[#93000a] dark:text-red-300',
+    bg: 'bg-danger-tint',
+    text: 'text-danger',
+    border: 'border-danger-border',
+    icon: 'x',
   },
 };
 
-export const PAYMENT_STATUS_STYLES: Record<string, { bg: string; text: string }> = {
-  Paid: { bg: 'bg-green-50 dark:bg-green-950/60', text: 'text-green-700 dark:text-green-300' },
-  Pending: { bg: 'bg-brand-tint dark:bg-amber-950/60', text: 'text-brand dark:text-amber-300' },
-  Overdue: { bg: 'bg-[#ffdad6] dark:bg-red-950/60', text: 'text-[#93000a] dark:text-red-300' },
-  Refunded: { bg: 'bg-blue-50 dark:bg-blue-950/60', text: 'text-blue-600 dark:text-blue-300' },
+export const PAYMENT_STATUS_STYLES: Record<string, StatusStyleEntry> = {
+  Paid: {
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    icon: 'check',
+  },
+  Settled: {
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    icon: 'check',
+  },
+  'Advance Received': {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    icon: 'info',
+  },
   Partial: {
-    bg: 'bg-orange-50 dark:bg-orange-950/60',
-    text: 'text-orange-700 dark:text-orange-300',
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
+  },
+  'Partially Paid': {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
+  },
+  Pending: {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
+  },
+  'Balance Due': {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
+  },
+  Overdue: {
+    bg: 'bg-danger-tint',
+    text: 'text-danger',
+    border: 'border-danger-border',
+    icon: 'alert',
+  },
+  Refunded: {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    icon: 'rotate-ccw',
+  },
+  'Deposit Held': {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    icon: 'shield',
+  },
+  'Deposit Refundable': {
+    bg: 'bg-success-tint',
+    text: 'text-success',
+    border: 'border-success-border',
+    icon: 'shield-check',
+  },
+  'Deposit Applied': {
+    bg: 'bg-info-tint',
+    text: 'text-info',
+    border: 'border-info-border',
+    icon: 'info',
+  },
+  'Damage Fee': {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'alert-triangle',
+  },
+  'Late Fee': {
+    bg: 'bg-warning-tint',
+    text: 'text-warning',
+    border: 'border-warning-border',
+    icon: 'clock',
   },
 };
 

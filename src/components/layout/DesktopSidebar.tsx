@@ -93,25 +93,25 @@ export function DesktopSidebar({
                 onClick={() => navigate(item.path)}
                 className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors duration-150 lg:px-3.5 lg:text-sm ${
                   isActive
-                    ? 'text-brand'
-                    : 'text-ink-secondary dark:hover:bg-surface-muted hover:text-ink hover:bg-white/60'
+                    ? 'text-brand-text'
+                    : 'text-ink-secondary hover:bg-surface-muted hover:text-ink'
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId="sidebarActivePill"
                     transition={SPRING_SNAPPY}
-                    className="bg-surface border-edge absolute inset-0 rounded-xl border shadow-sm"
+                    className="bg-brand-tint border-brand/20 absolute inset-0 rounded-xl border"
                   />
                 )}
                 <div className="relative z-10 flex min-w-0 items-center gap-3">
                   <Icon
-                    className={`h-4 w-4 shrink-0 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
+                    className={`h-4 w-4 shrink-0 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-text' : 'text-ink-muted'}`}
                   />
                   <span className="truncate">{item.label}</span>
                 </div>
                 {isActive && (
-                  <span className="bg-brand-accent relative z-10 h-1.5 w-1.5 rounded-full" />
+                  <span className="bg-brand relative z-10 h-1.5 w-1.5 rounded-full" />
                 )}
               </button>
             );
@@ -131,29 +131,29 @@ export function DesktopSidebar({
                   onClick={() => navigate(item.path)}
                   className={`relative flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-semibold tracking-wide transition-colors duration-150 lg:px-3.5 lg:text-sm ${
                     isActive
-                      ? 'text-brand'
-                      : 'text-ink-secondary dark:hover:bg-surface-muted hover:text-ink hover:bg-white/60'
+                      ? 'text-brand-text'
+                      : 'text-ink-secondary hover:bg-surface-muted hover:text-ink'
                   }`}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="sidebarActivePill"
                       transition={SPRING_SNAPPY}
-                      className="bg-surface border-edge absolute inset-0 rounded-xl border shadow-sm"
+                      className="bg-brand-tint border-brand/20 absolute inset-0 rounded-xl border"
                     />
                   )}
                   <div className="relative z-10 flex min-w-0 items-center gap-3">
                     <Icon
-                      className={`h-4 w-4 shrink-0 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-accent' : 'text-ink-muted'}`}
+                      className={`h-4 w-4 shrink-0 lg:h-4.5 lg:w-4.5 ${isActive ? 'text-brand-text' : 'text-ink-muted'}`}
                     />
                     <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge > 0 ? (
-                    <span className="relative z-10 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    <span className="bg-danger text-danger-contrast relative z-10 rounded-full px-1.5 py-0.5 text-[10px] font-bold">
                       {item.badge}
                     </span>
                   ) : isActive ? (
-                    <span className="bg-brand-accent relative z-10 h-1.5 w-1.5 rounded-full" />
+                    <span className="bg-brand relative z-10 h-1.5 w-1.5 rounded-full" />
                   ) : null}
                 </button>
               );
@@ -189,7 +189,7 @@ export function DesktopSidebar({
               <h4 className="text-ink truncate text-xs font-bold">
                 {user?.businessName || 'Rentive'}
               </h4>
-              <span className="dark:text-ink-muted text-[10px] text-gray-400">Account Active</span>
+              <span className="text-ink-muted text-[10px]">Account Active</span>
             </div>
           </button>
 
@@ -198,7 +198,7 @@ export function DesktopSidebar({
             onClick={() => setShowLogoutConfirm(true)}
             aria-label="Log out"
             title="Log out"
-            className="text-ink-muted hover:text-danger bg-surface-muted pointer-events-none absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 hover:bg-red-50 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-red-400/40 focus-visible:outline-none dark:hover:bg-red-950/50 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+            className="text-ink-muted hover:text-danger bg-surface-muted hover:bg-danger-tint focus-visible:ring-focus pointer-events-none absolute top-1/2 right-2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg opacity-0 transition-all duration-150 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
           >
             <LogOut className="h-4 w-4" />
           </button>

@@ -145,8 +145,8 @@ export function AssetDeleteDialog({
         </div>
       ) : isBlocked && blocked ? (
         <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="border-warning-border bg-warning-tint text-warning flex items-start gap-3 rounded-xl border p-3.5 text-sm">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
             <p className="leading-relaxed">{blocked.message}</p>
           </div>
 

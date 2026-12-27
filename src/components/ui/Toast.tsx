@@ -17,39 +17,39 @@ export interface ToastData {
 
 const toastStyles: Record<ToastType, { bg: string; border: string; icon: React.ElementType }> = {
   success: {
-    bg: 'bg-green-50 dark:bg-green-950/90',
-    border: 'border-green-200 dark:border-green-800',
+    bg: 'bg-success-tint',
+    border: 'border-success-border',
     icon: CheckCircle2,
   },
   error: {
-    bg: 'bg-red-50 dark:bg-red-950/90',
-    border: 'border-red-200 dark:border-red-800',
+    bg: 'bg-danger-tint',
+    border: 'border-danger-border',
     icon: AlertCircle,
   },
   warning: {
-    bg: 'bg-amber-50 dark:bg-amber-950/90',
-    border: 'border-amber-200 dark:border-amber-800',
+    bg: 'bg-warning-tint',
+    border: 'border-warning-border',
     icon: AlertTriangle,
   },
   info: {
-    bg: 'bg-blue-50 dark:bg-blue-950/90',
-    border: 'border-blue-200 dark:border-blue-800',
+    bg: 'bg-info-tint',
+    border: 'border-info-border',
     icon: Info,
   },
 };
 
 const toastTextColor: Record<ToastType, string> = {
-  success: 'text-green-800 dark:text-green-200',
-  error: 'text-red-800 dark:text-red-200',
-  warning: 'text-amber-800 dark:text-amber-200',
-  info: 'text-blue-800 dark:text-blue-200',
+  success: 'text-success',
+  error: 'text-danger',
+  warning: 'text-warning',
+  info: 'text-info',
 };
 
 const toastIconColor: Record<ToastType, string> = {
-  success: 'text-green-600 dark:text-green-400',
-  error: 'text-red-600 dark:text-red-400',
-  warning: 'text-amber-600 dark:text-amber-400',
-  info: 'text-blue-600 dark:text-blue-400',
+  success: 'text-success',
+  error: 'text-danger',
+  warning: 'text-warning',
+  info: 'text-info',
 };
 
 interface ToastItemProps {
