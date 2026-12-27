@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { INDUSTRIES } from '@/constants/marketing';
 import { trackEvent } from '@/lib/analytics';
-import { EASE_OUT_EXPO, SPRING_SNAPPY } from '@/lib/motion';
+import { EASE_OUT_EXPO, SPRING_SNAPPY, scrollRevealVariants, VIEWPORT_ONCE } from '@/lib/motion';
 
 export function IndustriesSection() {
   const [activeId, setActiveId] = useState(INDUSTRIES[0].id);
@@ -19,14 +19,20 @@ export function IndustriesSection() {
   return (
     <section id="industries" className="border-edge bg-surface-alt border-y py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="mx-auto mb-10 max-w-2xl text-center">
+        <motion.div
+          variants={scrollRevealVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="mx-auto mb-10 max-w-2xl text-center"
+        >
           <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             Built For What You Rent
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
             Tailored for modern physical-asset rentals.
           </h2>
-        </div>
+        </motion.div>
 
         <div className="no-scrollbar mb-8 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:justify-center">
           {INDUSTRIES.map((industry) => {

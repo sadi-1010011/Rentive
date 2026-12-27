@@ -7,7 +7,7 @@ interface AssetOverviewTabProps {
   asset: Asset;
   effectiveStatus: AssetStatus;
   currencySymbol: string;
-  currencyCode: string;
+  currencyCode?: string;
   isUpdatingStatus: boolean;
   onUpdateStatus: (status: 'Available' | 'Maintenance' | 'Archived') => void;
 }
@@ -16,7 +16,6 @@ export function AssetOverviewTab({
   asset,
   effectiveStatus,
   currencySymbol,
-  currencyCode,
   isUpdatingStatus,
   onUpdateStatus,
 }: AssetOverviewTabProps) {
@@ -35,7 +34,7 @@ export function AssetOverviewTab({
           <div className="bg-surface-muted min-w-0 rounded-lg p-3">
             <span className="text-ink-subtle block text-xs">Replacement Value</span>
             <strong className="text-ink block text-sm break-words tabular-nums">
-              {formatCurrency(asset.replacementValue, currencySymbol)} {currencyCode}
+              {formatCurrency(asset.replacementValue, currencySymbol)}
             </strong>
           </div>
           <div className="bg-surface-muted min-w-0 rounded-lg p-3">

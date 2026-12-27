@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import { ArrowRight, Calculator } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { trackEvent } from '@/lib/analytics';
+import { scrollRevealVariants, VIEWPORT_ONCE } from '@/lib/motion';
 
 export function RoiCalculatorSection() {
   const [assets, setAssets] = useState(80);
@@ -30,7 +32,13 @@ export function RoiCalculatorSection() {
   return (
     <section className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-        <div className="bg-surface border-edge grid grid-cols-1 items-center gap-8 rounded-3xl border p-4 shadow-sm sm:p-8 lg:grid-cols-12 lg:p-10">
+        <motion.div
+          variants={scrollRevealVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="bg-surface border-edge grid grid-cols-1 items-center gap-8 rounded-3xl border p-4 shadow-sm sm:p-8 lg:grid-cols-12 lg:p-10"
+        >
           {/* Sliders */}
           <div className="space-y-6 lg:col-span-7">
             <div>
@@ -147,7 +155,7 @@ export function RoiCalculatorSection() {
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

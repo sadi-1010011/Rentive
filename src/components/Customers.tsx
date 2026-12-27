@@ -316,8 +316,10 @@ export default function Customers() {
                     delay: Math.min((index % DEFAULT_PAGE_SIZE) * 0.025, 0.16),
                     ease: EASE_OUT_EXPO,
                   }}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.99 }}
                   onClick={() => navigate(getCustomerDetailsRoute(customer.id))}
-                  className="bg-surface border-edge group hover:border-brand/40 flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm transition-all hover:shadow-md"
+                  className="bg-surface border-edge group hover:border-brand/40 flex cursor-pointer flex-col justify-between rounded-2xl border p-4 shadow-sm transition-[border-color,box-shadow] duration-150 hover:shadow-md"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
@@ -330,7 +332,10 @@ export default function Customers() {
                           className="border-edge h-11 w-11 shrink-0 rounded-full border object-cover"
                         />
                         <div className="min-w-0">
-                          <h3 className="text-ink group-hover:text-brand truncate text-sm font-bold transition-colors">
+                          <h3
+                            title={customer.name}
+                            className="text-ink group-hover:text-brand truncate text-sm font-bold transition-colors"
+                          >
                             {customer.name}
                           </h3>
                           <p className="text-ink-muted truncate text-[11px]">

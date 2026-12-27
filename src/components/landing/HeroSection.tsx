@@ -51,30 +51,50 @@ export function HeroSection({
       <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
         {/* Left: Copy & CTAs */}
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+          transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
           className="lg:col-span-6"
         >
-          <div className="bg-brand-tint border-brand/25 mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, delay: 0.02, ease: EASE_OUT_EXPO }}
+            className="bg-brand-tint border-brand/25 mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5"
+          >
             <span className="bg-accent-bright h-2 w-2 rounded-full" />
             <span className="text-brand-text text-xs font-bold tracking-wide">
               Works on Web · Mobile Apps Coming Soon
             </span>
-          </div>
+          </motion.div>
 
-          <h1 className="font-display text-ink text-4xl leading-[1.08] font-bold tracking-tight sm:text-[2.65rem] lg:text-[2.85rem] xl:text-[3.1rem]">
+          <motion.h1
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.08, ease: EASE_OUT_EXPO }}
+            className="font-display text-ink text-4xl leading-[1.08] font-bold tracking-tight sm:text-[2.65rem] lg:text-[2.85rem] xl:text-[3.1rem]"
+          >
             Run your entire rental business.{' '}
             <span className="text-brand-text">Without spreadsheet chaos.</span>
-          </h1>
+          </motion.h1>
 
-          <p className="text-ink-secondary mt-5 max-w-xl text-base leading-relaxed sm:text-[15.5px] lg:text-[16.5px]">
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.14, ease: EASE_OUT_EXPO }}
+            className="text-ink-secondary mt-5 max-w-xl text-base leading-relaxed sm:text-[15.5px] lg:text-[16.5px]"
+          >
             Track assets, check date overlaps to reduce double-bookings, scan QR codes, manage
             security deposits, generate GST-ready PDF invoices, and share pre-filled WhatsApp
             updates — from your phone or desk.
-          </p>
+          </motion.p>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.2, ease: EASE_OUT_EXPO }}
+            className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
+          >
             <Link
               to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.SIGNUP}
               onClick={() =>
@@ -112,9 +132,14 @@ export function HeroSection({
                 {startingDemo ? 'Opening Demo...' : 'Try Live Demo'}
               </button>
             )}
-          </div>
+          </motion.div>
 
-          <div className="text-ink-muted mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium">
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.36, delay: 0.26, ease: EASE_OUT_EXPO }}
+            className="text-ink-muted mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium"
+          >
             {[
               'Guided setup',
               'No credit card required',
@@ -126,7 +151,7 @@ export function HeroSection({
                 {item}
               </span>
             ))}
-          </div>
+          </motion.div>
         </motion.div>
 
         {/* Right: Interactive Layered Product Preview */}

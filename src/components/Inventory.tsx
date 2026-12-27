@@ -224,7 +224,7 @@ export default function Inventory() {
 
   return (
     <>
-      <div className="animate-fadeIn space-y-4 md:space-y-6">
+      <div className="animate-fadeIn space-y-4 md:space-y-6 md:pb-24">
         {!showAddForm ? (
           <>
             <PageHeader

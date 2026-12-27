@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { DemoBanner } from '@/components/shared';
 import { ToastContainer } from '@/components/ui';
@@ -98,17 +98,14 @@ export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
           <MobileHeader user={user} unreadCount={unreadCount} />
           {user?.isDemo && <DemoBanner onCreateAccount={handleExitDemoToSignup} />}
 
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname}
-              variants={pageTransitionVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={location.pathname}
+            variants={pageTransitionVariants}
+            initial="initial"
+            animate="animate"
+          >
+            {children}
+          </motion.div>
         </main>
 
         {!hideMobileDock && (

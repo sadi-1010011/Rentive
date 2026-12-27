@@ -10,7 +10,7 @@ import {
   type PricingCurrency,
 } from '@/constants/marketing';
 import { trackEvent } from '@/lib/analytics';
-import { EASE_OUT_EXPO, SPRING_SNAPPY } from '@/lib/motion';
+import { EASE_OUT_EXPO, SPRING_SNAPPY, VIEWPORT_ONCE } from '@/lib/motion';
 
 const CURRENCIES: PricingCurrency[] = ['INR', 'USD', 'EUR', 'GBP'];
 
@@ -106,12 +106,12 @@ export function PricingSection() {
                 key={tier.id}
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
-                className={`bg-surface relative flex flex-col rounded-3xl border p-6 sm:p-6 lg:p-7 ${
+                viewport={VIEWPORT_ONCE}
+                transition={{ duration: 0.38, delay: idx * 0.05, ease: EASE_OUT_EXPO }}
+                className={`bg-surface relative flex flex-col rounded-3xl border p-6 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 sm:p-6 lg:p-7 ${
                   tier.highlighted
-                    ? 'border-accent/55 ring-accent/25 shadow-xl ring-1'
-                    : 'border-edge shadow-sm'
+                    ? 'border-accent/55 ring-accent/25 shadow-xl ring-1 hover:shadow-2xl'
+                    : 'border-edge shadow-sm hover:shadow-md'
                 }`}
               >
                 {tier.badge && (

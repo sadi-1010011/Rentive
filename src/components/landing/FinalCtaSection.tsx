@@ -1,7 +1,9 @@
+import { motion } from 'motion/react';
 import { ArrowRight, Compass, Loader2, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants';
 import { trackEvent } from '@/lib/analytics';
+import { scrollRevealVariants, VIEWPORT_ONCE } from '@/lib/motion';
 
 interface FinalCtaSectionProps {
   isAuthenticated?: boolean;
@@ -17,7 +19,13 @@ export function FinalCtaSection({
   return (
     <section className="py-16 sm:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-[#3730A3]/35 bg-gradient-to-br from-[#1E1B4B] via-[#171512] to-[#121110] px-6 py-14 text-center text-[#F5F1E8] shadow-2xl sm:px-10 sm:py-14 lg:py-16">
+        <motion.div
+          variants={scrollRevealVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="relative overflow-hidden rounded-3xl border border-[#3730A3]/35 bg-gradient-to-br from-[#1E1B4B] via-[#171512] to-[#121110] px-6 py-14 text-center text-[#F5F1E8] shadow-2xl sm:px-10 sm:py-14 lg:py-16"
+        >
           <div className="pointer-events-none absolute top-[-30%] left-1/2 h-72 w-[36rem] -translate-x-1/2 rounded-full bg-[#818CF8]/18 blur-3xl" />
 
           <div className="relative mx-auto max-w-2xl space-y-6">
@@ -67,7 +75,7 @@ export function FinalCtaSection({
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

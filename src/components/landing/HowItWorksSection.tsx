@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { PackagePlus, Send, Sparkles } from 'lucide-react';
-import { EASE_OUT_EXPO } from '@/lib/motion';
+import { EASE_OUT_EXPO, VIEWPORT_ONCE } from '@/lib/motion';
 
 const STEPS = [
   {
@@ -47,9 +47,9 @@ export function HowItWorksSection() {
                 key={step.num}
                 initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ duration: 0.45, delay: idx * 0.08, ease: EASE_OUT_EXPO }}
-                className="bg-surface border-edge relative flex flex-col rounded-2xl border p-6 shadow-sm sm:p-7"
+                viewport={VIEWPORT_ONCE}
+                transition={{ duration: 0.38, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
+                className="bg-surface border-edge hover:border-brand/30 relative flex flex-col rounded-2xl border p-6 shadow-sm transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:shadow-md sm:p-7"
               >
                 <div className="mb-5 flex items-center justify-between">
                   <div className="bg-brand-tint text-brand flex h-11 w-11 items-center justify-center rounded-xl">

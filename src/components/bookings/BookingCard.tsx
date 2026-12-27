@@ -53,8 +53,9 @@ export function BookingCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -2 }}
-      transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
-      className="bg-surface border-edge hover:border-brand/40 group relative flex flex-col overflow-hidden rounded-2xl border shadow-sm transition-all hover:shadow-md"
+      whileTap={{ scale: 0.99 }}
+      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+      className="bg-surface border-edge hover:border-brand/40 group relative flex flex-col overflow-hidden rounded-2xl border shadow-sm transition-[border-color,box-shadow] duration-150 hover:shadow-md"
     >
       <button
         type="button"
@@ -77,7 +78,12 @@ export function BookingCard({
               </div>
             )}
             <div className="flex min-w-0 items-baseline gap-1.5">
-              <span className="text-ink truncate text-sm font-bold">{booking.customerName}</span>
+              <span
+                title={booking.customerName}
+                className="text-ink truncate text-sm font-bold"
+              >
+                {booking.customerName}
+              </span>
               <span className="text-ink-muted shrink-0 font-mono text-[10px]">
                 #{booking.id.slice(0, 6)}
               </span>
@@ -88,7 +94,10 @@ export function BookingCard({
 
         <div className="w-full grow space-y-2 px-4 py-3.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-ink group-hover:text-brand line-clamp-1 text-base leading-snug font-bold transition-colors">
+            <h3
+              title={booking.assetName}
+              className="text-ink group-hover:text-brand line-clamp-1 min-w-0 text-base leading-snug font-bold transition-colors"
+            >
               {booking.assetName}
             </h3>
             <span className="text-ink-muted inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold">

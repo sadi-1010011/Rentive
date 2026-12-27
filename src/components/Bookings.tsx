@@ -861,7 +861,7 @@ export default function Bookings() {
 
   return (
     <>
-      <div className="animate-fadeIn space-y-4 md:space-y-6">
+      <div className="animate-fadeIn space-y-4 md:space-y-6 md:pb-24">
         {isMainDashboardVisible && (
           <>
             <PageHeader

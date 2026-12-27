@@ -105,23 +105,23 @@ export default function Analytics() {
       {isLoading && !data ? (
         <div className="space-y-6" role="status" aria-label="Loading analytics">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-3.5 lg:grid-cols-4 lg:gap-4">
-            <SkeletonMetric />
-            <SkeletonMetric />
-            <SkeletonMetric />
-            <SkeletonMetric />
+            <SkeletonMetric className="min-h-32" />
+            <SkeletonMetric className="min-h-32" />
+            <SkeletonMetric className="min-h-32" />
+            <SkeletonMetric className="min-h-32" />
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="bg-surface border-edge space-y-4 rounded-2xl border p-6 shadow-sm lg:col-span-2">
+            <div className="bg-surface border-edge min-h-72 space-y-4 rounded-2xl border p-6 shadow-sm lg:col-span-2">
               <Skeleton className="h-5 w-44" />
               <Skeleton className="aspect-[5/2] w-full" />
             </div>
-            <SkeletonCard className="h-full" />
+            <SkeletonCard className="h-full min-h-72" />
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <SkeletonCard className="h-64" />
-            <SkeletonCard className="h-64" />
+            <SkeletonCard className="min-h-72" />
+            <SkeletonCard className="min-h-72" />
           </div>
-          <SkeletonCard className="h-56" />
+          <SkeletonCard className="min-h-56" />
         </div>
       ) : isError || !data ? (
         <QueryErrorState
@@ -133,37 +133,55 @@ export default function Analytics() {
       ) : (
         <div
           aria-busy={isPeriodSwitching}
-          className={`space-y-6 transition-opacity duration-150 ${
-            isPeriodSwitching ? 'opacity-60' : 'opacity-100'
+          className={`relative space-y-6 transition-opacity duration-200 ${
+            isPeriodSwitching ? 'opacity-65' : 'opacity-100'
           }`}
         >
+          {isPeriodSwitching && (
+            <div
+              aria-hidden="true"
+              className="bg-brand-tint pointer-events-none absolute -top-2 inset-x-0 z-10 h-0.5 overflow-hidden rounded-full"
+            >
+              <div className="bg-brand h-full w-1/3 animate-[rentiveShimmer_1.1s_ease-in-out_infinite] rounded-full motion-reduce:hidden" />
+            </div>
+          )}
           <AnalyticsKpiGrid summary={data.summary} currencySymbol={currencySymbol} />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <RevenueLineChart
-              revenueData={revenueData}
-              ytdRevenue={data.summary?.ytdRevenue}
-              currencySymbol={currencySymbol}
-            />
-            <CategoryAllocationCard
-              categoryUtilization={categoryUtilization}
-              optimizationInsight={data.optimizationInsight}
-            />
+            <div className="min-h-72 lg:col-span-2">
+              <RevenueLineChart
+                revenueData={revenueData}
+                ytdRevenue={data.summary?.ytdRevenue}
+                currencySymbol={currencySymbol}
+              />
+            </div>
+            <div className="min-h-72">
+              <CategoryAllocationCard
+                categoryUtilization={categoryUtilization}
+                optimizationInsight={data.optimizationInsight}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <PaymentMethodsCard paymentMethodsData={paymentMethodsData} />
-            <MomGrowthBarChart
-              momRevenueData={momRevenueData}
-              avgMomGrowth={data.summary?.avgMomGrowth}
-              currencySymbol={currencySymbol}
-            />
+            <div className="min-h-72">
+              <PaymentMethodsCard paymentMethodsData={paymentMethodsData} />
+            </div>
+            <div className="min-h-72">
+              <MomGrowthBarChart
+                momRevenueData={momRevenueData}
+                avgMomGrowth={data.summary?.avgMomGrowth}
+                currencySymbol={currencySymbol}
+              />
+            </div>
           </div>
 
-          <TopYieldLeaderboard
-            topYieldingAssetsData={topYieldingAssetsData}
-            timeframe={timeframe}
-          />
+          <div className="min-h-56">
+            <TopYieldLeaderboard
+              topYieldingAssetsData={topYieldingAssetsData}
+              timeframe={timeframe}
+            />
+          </div>
         </div>
       )}
     </div>

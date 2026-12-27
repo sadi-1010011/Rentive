@@ -25,10 +25,10 @@ export function AssetCard({
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -1.5 }}
+      whileHover={{ y: -2 }}
       whileTap={{ scale: 0.99 }}
-      transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-      className="bg-surface border-edge hover:border-brand/40 group relative flex items-center gap-3.5 rounded-2xl border p-3.5 shadow-sm transition-all hover:shadow-md md:p-4"
+      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+      className="bg-surface border-edge hover:border-brand/40 group relative flex items-center gap-3.5 rounded-2xl border p-3.5 shadow-sm transition-[border-color,box-shadow] duration-150 hover:shadow-md md:p-4"
     >
       <button
         type="button"
@@ -51,7 +51,10 @@ export function AssetCard({
       <div className="pointer-events-none relative z-10 flex min-w-0 flex-1 flex-col justify-between self-stretch py-0.5">
         <div>
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-ink group-hover:text-brand line-clamp-1 text-base leading-snug font-bold transition-colors">
+            <h3
+              title={asset.name}
+              className="text-ink group-hover:text-brand line-clamp-1 min-w-0 text-base leading-snug font-bold transition-colors"
+            >
               {asset.name}
             </h3>
             <button

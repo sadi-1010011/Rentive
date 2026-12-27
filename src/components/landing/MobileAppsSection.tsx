@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants';
-import { EASE_OUT_EXPO } from '@/lib/motion';
+import { EASE_OUT_EXPO, VIEWPORT_ONCE } from '@/lib/motion';
 import { StoreBadges, type AppPlatform } from './StoreBadges';
 
 interface MobileAppsSectionProps {
@@ -74,8 +74,8 @@ export function MobileAppsSection({
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+              viewport={VIEWPORT_ONCE}
+              transition={{ duration: 0.42, ease: EASE_OUT_EXPO }}
               className="flex items-center justify-center gap-4 sm:gap-6 lg:col-span-6 lg:justify-end"
             >
               {/* Phone 1: Dashboard (Light v2 preview) */}

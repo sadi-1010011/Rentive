@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { COMPARISON_POINTS } from '@/constants/marketing';
-import { EASE_OUT_EXPO } from '@/lib/motion';
+import { EASE_OUT_EXPO, VIEWPORT_ONCE } from '@/lib/motion';
 
 export function ComparisonSection() {
   return (
@@ -24,9 +24,9 @@ export function ComparisonSection() {
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-            className="bg-surface border-edge rounded-2xl border p-6 sm:p-8"
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.38, ease: EASE_OUT_EXPO }}
+            className="bg-surface border-edge hover:border-edge-strong rounded-2xl border p-6 transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:shadow-md sm:p-8"
           >
             <div className="mb-6 flex items-center gap-2.5">
               <span className="bg-danger/10 text-danger flex h-8 w-8 items-center justify-center rounded-lg">
@@ -47,9 +47,9 @@ export function ComparisonSection() {
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.45, delay: 0.08, ease: EASE_OUT_EXPO }}
-            className="bg-brand-tint border-brand/30 rounded-2xl border p-6 shadow-sm sm:p-8"
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.38, delay: 0.06, ease: EASE_OUT_EXPO }}
+            className="bg-brand-tint border-brand/30 rounded-2xl border p-6 shadow-sm transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-md sm:p-8"
           >
             <div className="mb-6 flex items-center gap-2.5">
               <span className="bg-brand text-brand-contrast flex h-8 w-8 items-center justify-center rounded-lg">
