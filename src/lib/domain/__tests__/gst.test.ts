@@ -6,6 +6,7 @@ import {
   formatStateWithCode,
   formatTaxRateLabel,
   resolveGstState,
+  resolveSnapshotShopState,
 } from '@/lib/domain/gst';
 
 describe('GST state resolution & split helper', () => {
@@ -154,5 +155,55 @@ describe('GST state resolution & split helper', () => {
     });
     expect(zero.mode).toBe('none');
     expect(zero.lines).toEqual([]);
+  });
+
+  it('honors snapshotted taxType even after shop state/GSTIN changes (never flips CGST/SGST to IGST)', () => {
+    // Old booking snapshotted as intra-state Kerala, now rendered under changed shop state Karnataka
+    const oldIntra = computeGstSplit({
+      taxAmount: 450,
+      taxRate: 18,
+      taxName: 'GST',
+      taxType: 'cgst_sgst',
+      shopState: 'Kerala',
+      shopGstin: '29ZZZZZ0000Z1Z5', // live Karnataka GSTIN must NOT flip snapshot
+      placeOfSupply: 'Kerala',
+    });
+    expect(oldIntra.mode).toBe('intra');
+    expect(oldIntra.isIntraState).toBe(true);
+    expect(oldIntra.shopState?.name).toBe('Kerala');
+    expect(oldIntra.lines).toEqual([
+      { label: 'CGST (9%)', rate: 9, amount: 225 },
+      { label: 'SGST (9%)', rate: 9, amount: 225 },
+    ]);
+
+    // Old booking snapshotted as inter-state stays IGST even if shop moves to match place of supply
+    const oldInter = computeGstSplit({
+      taxAmount: 450,
+      taxRate: 18,
+      taxName: 'GST',
+      taxType: 'igst',
+      shopState: 'Kerala',
+      placeOfSupply: 'Kerala',
+    });
+    expect(oldInter.mode).toBe('inter');
+    expect(oldInter.isIntraState).toBe(false);
+    expect(oldInter.lines).toEqual([{ label: 'IGST (18%)', rate: 18, amount: 450 }]);
+
+    // Legacy row snapshotted as single stays single even if shopState is filled later
+    const legacySingle = computeGstSplit({
+      taxAmount: 450,
+      taxRate: 18,
+      taxName: 'GST',
+      taxType: 'single',
+      shopState: 'Kerala',
+      placeOfSupply: null,
+    });
+    expect(legacySingle.mode).toBe('single');
+    expect(legacySingle.lines).toEqual([{ label: 'GST (18%)', rate: 18, amount: 450 }]);
+
+    // resolveSnapshotShopState never leaks live profile state onto snapshotted bookings
+    expect(resolveSnapshotShopState('Kerala', 'cgst_sgst', 'Karnataka')).toBe('Kerala');
+    expect(resolveSnapshotShopState(null, 'single', 'Karnataka')).toBe('');
+    expect(resolveSnapshotShopState(null, null, 'Karnataka')).toBe('Karnataka');
   });
 });

@@ -141,3 +141,30 @@ export function validateSacCode(value: unknown): string | null {
   }
   return trimmed;
 }
+
+export type BookingTaxType = 'cgst_sgst' | 'igst' | 'single' | 'none';
+export type BookingTaxMode = 'exclusive' | 'inclusive';
+
+/**
+ * Resolves the immutable tax type snapshot at booking creation time.
+ * Never guesses CGST/SGST vs IGST when either shop state or place of supply is missing.
+ */
+export function resolveTaxType(input: {
+  taxAmount: number;
+  taxName?: string | null;
+  shopState?: string | null;
+  shopGstin?: string | null;
+  placeOfSupply?: string | null;
+}): BookingTaxType {
+  const totalPaise = Math.round((Number(input.taxAmount) || 0) * 100);
+  if (totalPaise <= 0) return 'none';
+
+  const taxName = (input.taxName || 'GST').trim() || 'GST';
+  if (!/gst/i.test(taxName)) return 'single';
+
+  const shopState = resolveGstState(input.shopState, input.shopGstin);
+  const placeOfSupply = resolveGstState(input.placeOfSupply);
+  if (!shopState || !placeOfSupply) return 'single';
+
+  return shopState.code === placeOfSupply.code ? 'cgst_sgst' : 'igst';
+}

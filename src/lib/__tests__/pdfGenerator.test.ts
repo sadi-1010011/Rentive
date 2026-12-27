@@ -1,8 +1,46 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildInvoiceHtml } from '@/lib/pdfGenerator';
+import { buildInvoiceHtml, generateInvoicePdf, type InvoicePdfFontBundle } from '@/lib/pdfGenerator';
 import type { BillingSettings, Booking, PaymentLedgerSummary } from '@/types';
 
 const FRESH_ASSET_UUID = '8b53ab05-1234-4567-89ab-cdef01234567';
+
+function loadLocalNotoFonts(): InvoicePdfFontBundle {
+  const fontsDir = path.resolve(process.cwd(), 'public/fonts');
+  return {
+    regularBase64: fs.readFileSync(path.join(fontsDir, 'NotoSans-Regular.ttf')).toString('base64'),
+    boldBase64: fs.readFileSync(path.join(fontsDir, 'NotoSans-Bold.ttf')).toString('base64'),
+  };
+}
+
+async function extractPdfTextAndPages(pdfArrayBuffer: ArrayBuffer): Promise<{
+  pageCount: number;
+  text: string;
+}> {
+  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const loadingTask = pdfjsLib.getDocument({
+    data: new Uint8Array(pdfArrayBuffer),
+    useSystemFonts: true,
+    verbosity: 0,
+  });
+  const pdf = await loadingTask.promise;
+  const pageTexts: string[] = [];
+  for (let p = 1; p <= pdf.numPages; p += 1) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    const strings = content.items
+      .map((item) => ('str' in item ? item.str : ''))
+      .filter((s) => s.length > 0);
+    pageTexts.push(strings.join(' '));
+  }
+  const pageCount = pdf.numPages;
+  await loadingTask.destroy();
+  return {
+    pageCount,
+    text: pageTexts.join('\n').replace(/\s+/g, ' ').trim(),
+  };
+}
 
 const baseBilling: BillingSettings = {
   taxEnabled: true,
@@ -41,6 +79,13 @@ const freshBooking: Booking = {
   taxAmount: 450,
   taxRate: 18,
   taxName: 'GST',
+  taxType: 'cgst_sgst',
+  taxMode: 'exclusive',
+  shopState: 'Kerala',
+  shopGstin: '32AAAAA0000A1Z5',
+  shopName: 'LensCraft Rentals',
+  shopAddress: 'MG Road, Kochi, Kerala 682016',
+  customerState: 'Kerala',
   placeOfSupply: 'Kerala',
   securityDeposit: 5000,
   deliveryType: 'Pickup',
@@ -72,8 +117,8 @@ const freshLedger: PaymentLedgerSummary = {
   depositBalance: 1800,
 };
 
-describe('buildInvoiceHtml (Ticket B)', () => {
-  it('renders exact FRESH acceptance figures, SKU (never UUID), intra-state CGST/SGST, SAC, and shop footer', () => {
+describe('buildInvoiceHtml', () => {
+  it('renders exact FRESH acceptance figures, SKU (never UUID), intra-state CGST/SGST, SAC, GST-exclusive note, and shop footer', () => {
     const html = buildInvoiceHtml({
       booking: freshBooking,
       businessName: 'LensCraft Rentals',
@@ -84,12 +129,10 @@ describe('buildInvoiceHtml (Ticket B)', () => {
       generatedDate: '2026-12-23T12:00:00Z',
     });
 
-    // Item name + SKU, never UUID
     expect(html).toContain('FRESH Camera Test');
     expect(html).toContain('FRESH-SKU-001');
     expect(html).not.toContain('8b53ab05');
 
-    // Exact acceptance numbers
     expect(html).toContain('₹2,500');
     expect(html).toContain('CGST (9%)');
     expect(html).toContain('SGST (9%)');
@@ -103,13 +146,12 @@ describe('buildInvoiceHtml (Ticket B)', () => {
     expect(html).toContain('₹5,000');
     expect(html).toContain('₹1,800');
     expect(html).toContain('₹0');
+    expect(html).toContain('GST-exclusive');
 
-    // SAC & place of supply
     expect(html).toContain('9973');
     expect(html).toContain('Kerala (32)');
     expect(html).toContain('Intra-state Supply (CGST + SGST)');
 
-    // Shop footer without Rentive support email/phone
     expect(html).toContain('LensCraft Rentals');
     expect(html).toContain('+91 9000011111');
     expect(html).toContain('billing@lenscraft.example');
@@ -120,9 +162,50 @@ describe('buildInvoiceHtml (Ticket B)', () => {
     expect(html).not.toContain('6238998062');
   });
 
+  it('keeps snapshotted CGST/SGST, shop name, address, GSTIN, and Kerala state even after live shop settings change completely', () => {
+    const html = buildInvoiceHtml({
+      booking: freshBooking,
+      businessName: 'New Renamed Shop Pvt Ltd',
+      currency: 'INR',
+      billing: {
+        ...baseBilling,
+        businessState: 'Karnataka',
+        businessAddress: 'Indiranagar, Bengaluru 560038',
+        taxId: '29ZZZZZ0000Z1Z5',
+      },
+      ledgerOverride: freshLedger,
+      shopContact: { phone: '+91 9000011111' },
+    });
+
+    expect(html).toContain('LensCraft Rentals');
+    expect(html).not.toContain('New Renamed Shop Pvt Ltd');
+    expect(html).toContain('MG Road, Kochi, Kerala 682016');
+    expect(html).not.toContain('Indiranagar');
+    expect(html).toContain('32AAAAA0000A1Z5');
+    expect(html).not.toContain('29ZZZZZ0000Z1Z5');
+    expect(html).toContain('State: Kerala (32)');
+    expect(html).not.toContain('State: Karnataka');
+    expect(html).toContain('CGST (9%)');
+    expect(html).toContain('SGST (9%)');
+    expect(html).not.toContain('IGST');
+  });
+
+  it('does not retroactively show a newly added GSTIN on an old booking created without one', () => {
+    const html = buildInvoiceHtml({
+      booking: { ...freshBooking, shopGstin: null },
+      businessName: 'LensCraft Rentals',
+      currency: 'INR',
+      billing: { ...baseBilling, taxId: '29ZZZZZ0000Z1Z5' },
+      ledgerOverride: freshLedger,
+    });
+
+    expect(html).not.toContain('29ZZZZZ0000Z1Z5');
+    expect(html).not.toContain('GSTIN:');
+  });
+
   it('renders IGST for inter-state bookings', () => {
     const html = buildInvoiceHtml({
-      booking: { ...freshBooking, placeOfSupply: 'Karnataka' },
+      booking: { ...freshBooking, taxType: 'igst', placeOfSupply: 'Karnataka' },
       businessName: 'LensCraft Rentals',
       currency: 'INR',
       billing: baseBilling,
@@ -140,7 +223,7 @@ describe('buildInvoiceHtml (Ticket B)', () => {
 
   it('shows single GST line when shop state and GSTIN prefix are unset', () => {
     const html = buildInvoiceHtml({
-      booking: { ...freshBooking, placeOfSupply: null },
+      booking: { ...freshBooking, taxType: null, shopState: null, placeOfSupply: null },
       businessName: 'LensCraft Rentals',
       currency: 'INR',
       billing: { ...baseBilling, businessState: '', taxId: '' },
@@ -174,6 +257,10 @@ describe('buildInvoiceHtml (Ticket B)', () => {
       booking: {
         ...freshBooking,
         customerName: '<script>alert(1)</script>',
+        shopName: null,
+        shopGstin: null,
+        shopAddress: null,
+        taxType: null,
         rentedAssets: [
           {
             id: FRESH_ASSET_UUID,
@@ -194,5 +281,169 @@ describe('buildInvoiceHtml (Ticket B)', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('SKU&lt;1&gt;');
     expect(html).toContain('Shop &amp; Co');
+  });
+});
+
+describe('generateInvoicePdf (vector A4 + real text extraction)', () => {
+  it('generates 1-page A4 PDF with separated words, full dates, ₹ formatting, GST-exclusive note, and immutable CGST/SGST snapshot even after shop state changes', async () => {
+    const fonts = loadLocalNotoFonts();
+    const doc = await generateInvoicePdf({
+      booking: freshBooking,
+      businessName: 'New Renamed Shop Pvt Ltd',
+      currency: 'INR',
+      // Simulate shop name, address, state, and GSTIN ALL changed AFTER booking creation
+      billing: {
+        ...baseBilling,
+        businessState: 'Karnataka',
+        businessAddress: 'Indiranagar, Bengaluru 560038',
+        taxId: '29ZZZZZ0000Z1Z5',
+      },
+      ledgerOverride: freshLedger,
+      shopContact: { phone: '+91 9000011111' },
+      generatedDate: '2026-12-27T12:00:00Z',
+      fonts,
+    });
+
+    const { pageCount, text } = await extractPdfTextAndPages(doc.output('arraybuffer'));
+    expect(pageCount).toBe(1);
+
+    // Separated words — never collapsed like "PaymentsCollected"
+    expect(text).toContain('Payments Collected');
+    expect(text).not.toContain('PaymentsCollected');
+    expect(text).toContain('Deposit Applied');
+    expect(text).toContain('Deposit Held');
+    expect(text).toContain('Deposit Refundable');
+    expect(text).toContain('Balance Due');
+    expect(text).toContain('Rental Subtotal');
+    expect(text).toContain('Total Charges');
+
+    // Full, unclipped dates
+    expect(text).toContain('Date: 27 Dec 2026');
+    expect(text).toContain('23 Dec 2026');
+    expect(text).toContain('23 Dec 2026 (1 day)');
+
+    // Snapshotted shop identity, GSTIN, Kerala state & CGST+SGST (ZERO live leakage)
+    expect(text).toContain('LensCraft Rentals');
+    expect(text).not.toContain('New Renamed Shop Pvt Ltd');
+    expect(text).toContain('MG Road, Kochi, Kerala 682016');
+    expect(text).not.toContain('Indiranagar');
+    expect(text).toContain('GSTIN: 32AAAAA0000A1Z5');
+    expect(text).not.toContain('29ZZZZZ0000Z1Z5');
+    expect(text).toContain('State: Kerala (32)');
+    expect(text).not.toContain('State: Karnataka');
+    expect(text).toContain('Place of Supply: Kerala (32)');
+    expect(text).toContain('CGST (9%)');
+    expect(text).toContain('SGST (9%)');
+    expect(text).not.toContain('IGST');
+
+    // Indian ₹ formatting & exact ledger figures
+    expect(text).toContain('₹2,500');
+    expect(text).toContain('₹225');
+    expect(text).toContain('+₹500');
+    expect(text).toContain('+₹750');
+    expect(text).toContain('₹4,200');
+    expect(text).toContain('-₹1,000');
+    expect(text).toContain('-₹3,200');
+    expect(text).toContain('₹5,000');
+    expect(text).toContain('₹1,800');
+    expect(text).toContain('₹0');
+
+    // Explicit GST-exclusive copy, SKU (no UUID), no Rentive support email
+    expect(text).toContain('GST-exclusive');
+    expect(text).toContain('FRESH-SKU-001');
+    expect(text).not.toContain('8b53ab05');
+    expect(text).not.toContain('rentive.hub@gmail.com');
+    expect(text).not.toContain('support@rentive.hub');
+  });
+
+  it('generates 1-page A4 PDF with IGST for a new inter-state booking after shop moves to Karnataka', async () => {
+    const fonts = loadLocalNotoFonts();
+    const doc = await generateInvoicePdf({
+      booking: {
+        ...freshBooking,
+        id: 'inter-state-0001',
+        taxType: 'igst',
+        shopState: 'Karnataka',
+        shopGstin: '29ZZZZZ0000Z1Z5',
+        shopName: 'LensCraft Bangalore',
+        shopAddress: 'Indiranagar, Bengaluru 560038',
+        customerState: 'Kerala',
+        placeOfSupply: 'Kerala',
+      },
+      businessName: 'LensCraft Bangalore',
+      currency: 'INR',
+      billing: {
+        ...baseBilling,
+        businessState: 'Karnataka',
+        businessAddress: 'Indiranagar, Bengaluru 560038',
+        taxId: '29ZZZZZ0000Z1Z5',
+      },
+      ledgerOverride: freshLedger,
+      generatedDate: '2026-12-27T12:00:00Z',
+      fonts,
+    });
+
+    const { pageCount, text } = await extractPdfTextAndPages(doc.output('arraybuffer'));
+    expect(pageCount).toBe(1);
+    expect(text).toContain('LensCraft Bangalore');
+    expect(text).toContain('GSTIN: 29ZZZZZ0000Z1Z5');
+    expect(text).toContain('State: Karnataka (29)');
+    expect(text).toContain('Place of Supply: Kerala (32)');
+    expect(text).toContain('IGST (18%)');
+    expect(text).toContain('₹450');
+    expect(text).not.toContain('CGST');
+    expect(text).not.toContain('SGST');
+  });
+
+  it('fits a 5-item booking on a single A4 page with Indian grouping', async () => {
+    const fonts = loadLocalNotoFonts();
+    const fiveItems = [
+      { id: '1', name: 'Sony FX3 Cinema Body', sku: 'CAM-FX3-01', rate: 4500 },
+      { id: '2', name: 'Sony 24-70mm f/2.8 GM II', sku: 'LNS-2470-02', rate: 1800 },
+      { id: '3', name: 'DJI RS4 Pro Gimbal', sku: 'GMB-RS4-03', rate: 1500 },
+      { id: '4', name: 'Aputure 600D Pro LED', sku: 'LGT-600D-04', rate: 2200 },
+      { id: '5', name: 'Sennheiser MKH 416 Mic Kit', sku: 'AUD-416-05', rate: 1000 },
+    ];
+    const subtotal = 11000;
+    const taxAmount = 1980;
+    const total = 12980;
+    const doc = await generateInvoicePdf({
+      booking: {
+        ...freshBooking,
+        id: 'five-item-0001',
+        subtotal,
+        taxAmount,
+        total,
+        rentedAssets: fiveItems,
+      },
+      businessName: 'LensCraft Rentals',
+      currency: 'INR',
+      billing: baseBilling,
+      ledgerOverride: {
+        ...freshLedger,
+        rentCharged: total,
+        lateFees: 0,
+        damageFees: 0,
+        extraFees: 0,
+        totalCharged: total,
+        paymentsCollected: 5000,
+        depositApplied: 0,
+        collected: 5000,
+        amountDue: 7980,
+        depositHeld: 10000,
+        depositBalance: 10000,
+      },
+      generatedDate: '2026-12-27T12:00:00Z',
+      fonts,
+    });
+
+    const { pageCount, text } = await extractPdfTextAndPages(doc.output('arraybuffer'));
+    expect(pageCount).toBe(1);
+    expect(text).toContain('CAM-FX3-01');
+    expect(text).toContain('AUD-416-05');
+    expect(text).toContain('₹11,000');
+    expect(text).toContain('₹990');
+    expect(text).toContain('₹12,980');
+    expect(text).toContain('Payments Collected');
   });
 });

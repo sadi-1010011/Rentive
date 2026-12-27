@@ -49,7 +49,7 @@ export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): st
     ),
     sectionToCsv(
       'BOOKINGS',
-      ['id', 'customer_id', 'start_date', 'end_date', 'actual_handover_at', 'actual_return_at', 'status', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'total_amount', 'place_of_supply', 'delivery_type', 'insurance_type', 'payment_method', 'notes', 'created_at'],
+      ['id', 'customer_id', 'start_date', 'end_date', 'actual_handover_at', 'actual_return_at', 'status', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'tax_type', 'tax_mode', 'shop_state', 'shop_gstin', 'shop_name', 'shop_address', 'customer_state', 'total_amount', 'place_of_supply', 'delivery_type', 'insurance_type', 'payment_method', 'notes', 'created_at'],
       bundle.bookings,
     ),
     sectionToCsv(
@@ -59,7 +59,7 @@ export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): st
     ),
     sectionToCsv(
       'INVOICE_METADATA',
-      ['invoice_number', 'booking_id', 'status', 'issued_at', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'total_amount', 'place_of_supply'],
+      ['invoice_number', 'booking_id', 'status', 'issued_at', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'tax_type', 'tax_mode', 'shop_state', 'shop_gstin', 'shop_name', 'shop_address', 'customer_state', 'total_amount', 'place_of_supply'],
       bundle.invoices,
     ),
   ];
@@ -97,6 +97,13 @@ export function buildWorkspaceExportBundle(params: {
     tax_name: b.tax_name ?? null,
     tax_rate: b.tax_rate ?? 0,
     tax_amount: b.tax_amount ?? 0,
+    tax_type: b.tax_type ?? null,
+    tax_mode: b.tax_mode ?? 'exclusive',
+    shop_state: b.shop_state ?? null,
+    shop_gstin: b.shop_gstin ?? null,
+    shop_name: b.shop_name ?? null,
+    shop_address: b.shop_address ?? null,
+    customer_state: b.customer_state ?? null,
     total_amount: b.total_amount ?? 0,
     place_of_supply: b.place_of_supply ?? null,
   }));

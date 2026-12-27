@@ -125,6 +125,13 @@ export type Database = {
           actual_handover_at: string | null;
           actual_return_at: string | null;
           place_of_supply: string | null;
+          tax_type: string | null;
+          shop_state: string | null;
+          shop_gstin: string | null;
+          shop_name: string | null;
+          shop_address: string | null;
+          customer_state: string | null;
+          tax_mode: string;
           updated_at: string | null;
         };
         Insert: {
@@ -153,6 +160,13 @@ export type Database = {
           actual_handover_at?: string | null;
           actual_return_at?: string | null;
           place_of_supply?: string | null;
+          tax_type?: string | null;
+          shop_state?: string | null;
+          shop_gstin?: string | null;
+          shop_name?: string | null;
+          shop_address?: string | null;
+          customer_state?: string | null;
+          tax_mode?: string;
           updated_at?: string | null;
         };
         Update: {
@@ -181,6 +195,13 @@ export type Database = {
           actual_handover_at?: string | null;
           actual_return_at?: string | null;
           place_of_supply?: string | null;
+          tax_type?: string | null;
+          shop_state?: string | null;
+          shop_gstin?: string | null;
+          shop_name?: string | null;
+          shop_address?: string | null;
+          customer_state?: string | null;
+          tax_mode?: string;
           updated_at?: string | null;
         };
         Relationships: [

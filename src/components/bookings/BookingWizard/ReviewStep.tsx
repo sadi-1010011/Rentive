@@ -300,6 +300,9 @@ export function ReviewStep({
                   <span className="shrink-0">{formatCurrency(line.amount, currencySymbol)}</span>
                 </div>
               ))}
+              <p className="text-ink-muted text-[11px]">
+                Rental prices are GST-exclusive (tax added above).
+              </p>
             </>
           )}
 

@@ -25,6 +25,7 @@ import {
 import { formatCurrency, formatDate } from '../utils/format';
 import {
   resolveGstState,
+  resolveTaxType,
   validateCanonicalIndianState,
   validateSacCode,
   validateTaxId,
@@ -759,5 +760,32 @@ describe('GST backend validation utils', () => {
     assert.throws(() => validateTaxId('99AAAAA0000A1Z5'), /not a recognized Indian GST state code/i);
     assert.throws(() => validateTaxId('00AAAAA0000A1Z5'), /not a recognized Indian GST state code/i);
     assert.throws(() => validateTaxId('28AAAAA0000A1Z5'), /not a recognized Indian GST state code/i);
+  });
+
+  it('resolves immutable tax_type snapshot accurately and never guesses when state is missing', () => {
+    assert.equal(
+      resolveTaxType({ taxAmount: 450, taxName: 'GST', shopState: 'Kerala', placeOfSupply: 'Kerala' }),
+      'cgst_sgst',
+    );
+    assert.equal(
+      resolveTaxType({ taxAmount: 450, taxName: 'GST', shopState: 'Kerala', placeOfSupply: 'Karnataka' }),
+      'igst',
+    );
+    assert.equal(
+      resolveTaxType({ taxAmount: 450, taxName: 'GST', shopState: 'Kerala', placeOfSupply: null }),
+      'single',
+    );
+    assert.equal(
+      resolveTaxType({ taxAmount: 450, taxName: 'GST', shopState: null, placeOfSupply: 'Karnataka' }),
+      'single',
+    );
+    assert.equal(
+      resolveTaxType({ taxAmount: 450, taxName: 'VAT', shopState: 'Kerala', placeOfSupply: 'Kerala' }),
+      'single',
+    );
+    assert.equal(
+      resolveTaxType({ taxAmount: 0, taxName: 'GST', shopState: 'Kerala', placeOfSupply: 'Kerala' }),
+      'none',
+    );
   });
 });

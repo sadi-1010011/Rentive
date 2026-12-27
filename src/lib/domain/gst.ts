@@ -100,6 +100,9 @@ export function formatHalfTaxRateLabel(rate: number): string {
   return String(Math.round(rate * 10000) / 20000);
 }
 
+export type BookingTaxType = 'cgst_sgst' | 'igst' | 'single' | 'none';
+export type BookingTaxMode = 'exclusive' | 'inclusive';
+
 export interface GstSplitLine {
   label: string;
   rate: number;
@@ -120,24 +123,58 @@ export interface GstSplitInput {
   taxAmount: number;
   taxRate?: number | null;
   taxName?: string | null;
+  /** Immutable snapshot persisted on booking at creation. When set, live shopState/shopGstin are NEVER used to re-decide CGST/SGST vs IGST. */
+  taxType?: BookingTaxType | null;
   shopState?: string | null;
   shopGstin?: string | null;
   placeOfSupply?: string | null;
 }
 
 /**
+ * Resolves a snapshotted invoice shop field (name, address, GSTIN) without
+ * letting later live profile edits leak onto an already-snapshotted booking.
+ */
+export function resolveSnapshotShopField(
+  snapshotValue?: string | null,
+  bookingTaxType?: BookingTaxType | null,
+  liveValue?: string | null,
+): string {
+  if (snapshotValue && snapshotValue.trim()) return snapshotValue.trim();
+  if (bookingTaxType) return '';
+  return (liveValue || '').trim();
+}
+
+/**
+ * Resolves the shop state shown on a booking/invoice without letting later
+ * profile edits leak onto an already-snapshotted historical invoice.
+ */
+export function resolveSnapshotShopState(
+  bookingShopState?: string | null,
+  bookingTaxType?: BookingTaxType | null,
+  liveBusinessState?: string | null,
+): string {
+  return resolveSnapshotShopField(bookingShopState, bookingTaxType, liveBusinessState);
+}
+
+/**
  * Presentation-only GST splitter using integer paise so CGST + SGST === taxAmount
  * identically in every case. Never mutates totals or ledger figures.
+ *
+ * Snapshot guarantee: when `taxType` is provided ('cgst_sgst' | 'igst' | 'single' | 'none'),
+ * it is authoritative and later shop-state / GSTIN changes NEVER flip historical invoices.
  */
 export function computeGstSplit(input: GstSplitInput): GstSplitResult {
   const totalPaise = Math.round((Number(input.taxAmount) || 0) * 100);
   const taxRate = Number(input.taxRate) || 0;
   const taxName = (input.taxName || 'GST').trim() || 'GST';
-  const shopState = resolveGstState(input.shopState, input.shopGstin);
+  const hasSnapshotTaxType = Boolean(input.taxType);
+  const shopState = hasSnapshotTaxType
+    ? resolveGstState(input.shopState)
+    : resolveGstState(input.shopState, input.shopGstin);
   const explicitPos = resolveGstState(input.placeOfSupply);
-  const placeOfSupply = explicitPos ?? shopState;
+  const placeOfSupply = hasSnapshotTaxType ? explicitPos : (explicitPos ?? shopState);
 
-  if (totalPaise <= 0) {
+  if (totalPaise <= 0 || input.taxType === 'none') {
     return {
       mode: 'none',
       isIntraState: null,
@@ -148,26 +185,7 @@ export function computeGstSplit(input: GstSplitInput): GstSplitResult {
   }
 
   const rateSuffix = taxRate > 0 ? ` (${formatTaxRateLabel(taxRate)}%)` : '';
-  const isGst = /gst/i.test(taxName);
-
-  // Never guess intra-state vs inter-state if shop state cannot be resolved or tax is non-GST.
-  if (!isGst || !shopState || !placeOfSupply) {
-    return {
-      mode: 'single',
-      isIntraState: null,
-      shopState,
-      placeOfSupply,
-      lines: [
-        {
-          label: `${taxName}${rateSuffix}`,
-          rate: taxRate,
-          amount: totalPaise / 100,
-        },
-      ],
-    };
-  }
-
-  if (shopState.code === placeOfSupply.code) {
+  const buildIntraResult = (): GstSplitResult => {
     const cgstPaise = Math.floor(totalPaise / 2);
     const sgstPaise = totalPaise - cgstPaise;
     const halfRate = Math.round(taxRate * 10000) / 20000;
@@ -190,9 +208,9 @@ export function computeGstSplit(input: GstSplitInput): GstSplitResult {
         },
       ],
     };
-  }
+  };
 
-  return {
+  const buildInterResult = (): GstSplitResult => ({
     mode: 'inter',
     isIntraState: false,
     shopState,
@@ -204,5 +222,33 @@ export function computeGstSplit(input: GstSplitInput): GstSplitResult {
         amount: totalPaise / 100,
       },
     ],
-  };
+  });
+
+  const buildSingleResult = (): GstSplitResult => ({
+    mode: 'single',
+    isIntraState: null,
+    shopState,
+    placeOfSupply,
+    lines: [
+      {
+        label: `${taxName}${rateSuffix}`,
+        rate: taxRate,
+        amount: totalPaise / 100,
+      },
+    ],
+  });
+
+  // Authoritative snapshot path: NEVER recompute from live profile state.
+  if (input.taxType === 'cgst_sgst') return buildIntraResult();
+  if (input.taxType === 'igst') return buildInterResult();
+  if (input.taxType === 'single') return buildSingleResult();
+
+  const isGst = /gst/i.test(taxName);
+
+  // Preview / legacy unsnapshotted path: never guess intra-state vs inter-state if state is missing.
+  if (!isGst || !shopState || !placeOfSupply) {
+    return buildSingleResult();
+  }
+
+  return shopState.code === placeOfSupply.code ? buildIntraResult() : buildInterResult();
 }

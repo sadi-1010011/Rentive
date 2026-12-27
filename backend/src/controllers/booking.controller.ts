@@ -15,7 +15,7 @@ import {
 import type { Database, Json } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import { formatDate } from '../utils/format';
-import { resolveGstState, validateCanonicalIndianState } from '../utils/gst';
+import { resolveGstState, resolveTaxType, validateCanonicalIndianState } from '../utils/gst';
 import {
   buildPaginatedResponse,
   parsePagination,
@@ -207,6 +207,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     discount_value,
     actual_handover_at,
     place_of_supply,
+    customer_state,
   } = req.body;
 
   const validatedCustomerId = requireUuid(customer_id, 'customer_id');
@@ -224,19 +225,26 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     place_of_supply !== undefined
       ? validateCanonicalIndianState(place_of_supply, 'place_of_supply')
       : null;
+  const explicitCustomerState =
+    customer_state !== undefined
+      ? validateCanonicalIndianState(customer_state, 'customer_state')
+      : null;
 
-  // Snapshot resolved place of supply at creation so future shop-state changes
-  // never flip an old invoice between intra-state and inter-state.
-  let resolvedPlaceOfSupply = explicitPlaceOfSupply;
-  if (!resolvedPlaceOfSupply) {
-    const { data: shopProfile } = await supabase
-      .from('profiles')
-      .select('business_state, tax_id')
-      .eq('id', tenantId)
-      .maybeSingle();
-    const shopGstState = resolveGstState(shopProfile?.business_state, shopProfile?.tax_id);
-    resolvedPlaceOfSupply = shopGstState?.name ?? null;
-  }
+  // Always snapshot shop identity (name, address, state, GSTIN), customer state,
+  // place of supply, tax type, and tax mode at creation so later shop-settings
+  // changes never mutate old invoices.
+  const { data: shopProfile } = await supabase
+    .from('profiles')
+    .select('business_name, business_address, business_state, tax_id')
+    .eq('id', tenantId)
+    .maybeSingle();
+  const shopGstState = resolveGstState(shopProfile?.business_state, shopProfile?.tax_id);
+  const resolvedShopState = shopGstState?.name ?? null;
+  const resolvedShopGstin = optionalString(shopProfile?.tax_id) ?? null;
+  const resolvedShopName = optionalString(shopProfile?.business_name) ?? null;
+  const resolvedShopAddress = optionalString(shopProfile?.business_address) ?? null;
+  const resolvedPlaceOfSupply = explicitPlaceOfSupply ?? explicitCustomerState ?? resolvedShopState;
+  const resolvedCustomerState = explicitCustomerState ?? explicitPlaceOfSupply ?? resolvedShopState;
 
   const targetAssetIds: string[] = Array.isArray(asset_ids)
     ? Array.from(new Set(asset_ids.map((aid) => requireUuid(aid, 'asset_id'))))
@@ -288,6 +296,13 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     );
   }
 
+  const resolvedTaxType = resolveTaxType({
+    taxAmount: pricing.tax_amount,
+    taxName: pricing.tax_name,
+    shopState: resolvedShopState,
+    placeOfSupply: resolvedPlaceOfSupply,
+  });
+
   const newBooking: BookingInsert = {
     tenant_id: tenantId,
     customer_id: validatedCustomerId,
@@ -310,6 +325,13 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     discount_value: resolvedDiscountValue,
     actual_handover_at: resolvedHandoverAt,
     place_of_supply: resolvedPlaceOfSupply,
+    tax_type: resolvedTaxType,
+    shop_state: resolvedShopState,
+    shop_gstin: resolvedShopGstin,
+    shop_name: resolvedShopName,
+    shop_address: resolvedShopAddress,
+    customer_state: resolvedCustomerState,
+    tax_mode: 'exclusive',
   };
 
   const initialLedger: Array<{
@@ -402,6 +424,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     actual_return_at,
     confirm_early_handover,
     place_of_supply,
+    customer_state,
   } = req.body;
 
   // Reject direct mutations to legacy total fields when explicitly sent in the body
@@ -422,7 +445,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   const { data: existingBooking, error: existingErr } = await supabase
     .from('bookings')
     .select(
-      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount, actual_handover_at, actual_return_at',
+      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount, tax_amount, tax_rate, tax_name, place_of_supply, tax_type, shop_state, customer_state, tax_mode, actual_handover_at, actual_return_at',
     )
     .eq('id', id)
     .eq('tenant_id', tenantId)
@@ -450,8 +473,28 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   if (discount_value !== undefined) {
     updates.discount_value = optionalNonNegativeNumber(discount_value, 'discount_value') ?? null;
   }
-  if (place_of_supply !== undefined) {
-    updates.place_of_supply = validateCanonicalIndianState(place_of_supply, 'place_of_supply');
+  // Only Draft bookings may change place_of_supply / customer_state before invoicing.
+  // Confirmed bookings keep their immutable GST snapshot (tax_type, shop_state, customer_state, place_of_supply, tax_mode).
+  if (existingBooking.status === 'Draft') {
+    const posChanged = place_of_supply !== undefined;
+    const custStateChanged = customer_state !== undefined;
+    if (posChanged) {
+      updates.place_of_supply = validateCanonicalIndianState(place_of_supply, 'place_of_supply');
+    }
+    if (custStateChanged) {
+      updates.customer_state = validateCanonicalIndianState(customer_state, 'customer_state');
+    } else if (posChanged) {
+      updates.customer_state = updates.place_of_supply ?? null;
+    }
+    if (posChanged || custStateChanged) {
+      const nextPos = updates.place_of_supply ?? existingBooking.place_of_supply;
+      updates.tax_type = resolveTaxType({
+        taxAmount: Number(existingBooking.tax_amount ?? 0),
+        taxName: existingBooking.tax_name,
+        shopState: existingBooking.shop_state,
+        placeOfSupply: nextPos,
+      });
+    }
   }
 
   if (notes !== undefined || cancellation_reason) {
@@ -570,9 +613,13 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     );
   }
 
-  // Authoritative server-side recalculation whenever pricing inputs change
+  // Authoritative server-side recalculation whenever pricing inputs change.
+  // Preserve snapshotted tax rate/name/type for already-confirmed bookings so
+  // later shop settings changes never rewrite historical tax regimes or rates.
   let nextAuthoritativeTotal = Number(existingBooking.total_amount ?? 0);
   if (pricingFieldsChanged && targetAssetIds.length > 0) {
+    const isAlreadyConfirmed = existingBooking.status !== 'Draft';
+    const existingTaxRate = Number(existingBooking.tax_rate ?? 0);
     const pricing = await calculateAuthoritativeBookingTotals(
       supabase,
       tenantId,
@@ -587,6 +634,13 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
       updates.discount_value !== undefined
         ? updates.discount_value
         : existingBooking.discount_value,
+      isAlreadyConfirmed
+        ? {
+            taxEnabled: existingTaxRate > 0,
+            taxRate: existingTaxRate,
+            taxName: existingBooking.tax_name,
+          }
+        : undefined,
     );
     updates.subtotal = pricing.subtotal;
     updates.discount = pricing.discount;
@@ -595,6 +649,18 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     updates.tax_name = pricing.tax_name;
     updates.total_amount = pricing.total_amount;
     nextAuthoritativeTotal = pricing.total_amount;
+
+    if (!isAlreadyConfirmed) {
+      updates.tax_type = resolveTaxType({
+        taxAmount: pricing.tax_amount,
+        taxName: pricing.tax_name,
+        shopState: existingBooking.shop_state,
+        placeOfSupply:
+          updates.place_of_supply !== undefined
+            ? updates.place_of_supply
+            : existingBooking.place_of_supply,
+      });
+    }
   }
 
   // Compute lifecycle ledger delta entries inside the same atomic update
@@ -933,6 +999,7 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     bookingId,
   );
 
+  const existingTaxRate = Number(existing.tax_rate ?? 0);
   const pricing = await calculateAuthoritativeBookingTotals(
     supabase,
     tenantId,
@@ -943,6 +1010,13 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     existing.insurance_type,
     existing.discount_type,
     existing.discount_value,
+    existing.status !== 'Draft'
+      ? {
+          taxEnabled: existingTaxRate > 0,
+          taxRate: existingTaxRate,
+          taxName: existing.tax_name,
+        }
+      : undefined,
   );
 
   const currentLedger = await getBookingLedger(supabase, tenantId, bookingId);

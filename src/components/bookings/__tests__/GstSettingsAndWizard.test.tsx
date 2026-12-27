@@ -253,5 +253,92 @@ describe('Phase 2 GST Settings, Wizard Review & Booking Detail UI', () => {
     expect(
       within(within(summaryBox).getByText('Deposit Refundable').parentElement!).getByText('₹1,800'),
     ).toBeInTheDocument();
+    expect(within(summaryBox).getByText(/GST-exclusive/i)).toBeInTheDocument();
+  });
+
+  it('BookingDetailsModal preserves snapshotted CGST/SGST after shop state changes to Karnataka', async () => {
+    useAppStore.setState((state) => ({
+      user: state.user
+        ? {
+            ...state.user,
+            billing: {
+              ...state.user.billing!,
+              businessState: 'Karnataka',
+              taxId: '29ZZZZZ0000Z1Z5',
+            },
+          }
+        : state.user,
+    }));
+
+    mockedBookingsApi.listPayments.mockResolvedValue({
+      payments: [],
+      summary: {
+        rentCharged: 2950,
+        lateFees: 0,
+        damageFees: 0,
+        extraFees: 0,
+        totalCharged: 2950,
+        paymentsCollected: 0,
+        depositApplied: 0,
+        collected: 0,
+        amountDue: 2950,
+        overpaid: 0,
+        depositHeld: 0,
+        depositRefunded: 0,
+        depositBalance: 0,
+      },
+    });
+
+    const snapshottedBooking: Booking = {
+      id: 'snap-booking-1',
+      customerName: 'Asha Rao',
+      customerEmail: 'asha@example.com',
+      customerTier: 'Standard',
+      assetName: 'FRESH Camera Test',
+      assetId: freshAsset.id,
+      startDate: '23 Dec 2026',
+      endDate: '23 Dec 2026',
+      status: 'Ready for Pickup',
+      details: '',
+      total: 2950,
+      subtotal: 2500,
+      discount: 0,
+      taxAmount: 450,
+      taxRate: 18,
+      taxName: 'GST',
+      taxType: 'cgst_sgst',
+      taxMode: 'exclusive',
+      shopState: 'Kerala',
+      customerState: 'Kerala',
+      placeOfSupply: 'Kerala',
+      deliveryType: 'Pickup',
+      insuranceType: 'None',
+      rentedAssets: [
+        {
+          id: freshAsset.id,
+          name: 'FRESH Camera Test',
+          sku: 'FRESH-SKU-001',
+          rate: 2500,
+          status: 'Available',
+        },
+      ],
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BookingDetailsModal booking={snapshottedBooking} currencySymbol="₹" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    const summaryBox = (await screen.findByRole('heading', { name: 'Payment Summary' }))
+      .parentElement!;
+    expect(within(summaryBox).getByText('Kerala (32)')).toBeInTheDocument();
+    expect(within(summaryBox).getByText('CGST (9%)')).toBeInTheDocument();
+    expect(within(summaryBox).getByText('SGST (9%)')).toBeInTheDocument();
+    expect(within(summaryBox).queryByText('IGST (18%)')).not.toBeInTheDocument();
   });
 });

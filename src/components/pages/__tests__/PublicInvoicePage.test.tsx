@@ -143,5 +143,56 @@ describe('PublicInvoicePage (Ticket B)', () => {
     expect(screen.getByText('SAC')).toBeInTheDocument();
     expect(screen.getByText('9973')).toBeInTheDocument();
     expect(screen.getByText(/Email: billing@lenscraft\.example/)).toBeInTheDocument();
+    expect(screen.getByText(/GST-exclusive/i)).toBeInTheDocument();
+  });
+
+  it('keeps snapshotted CGST/SGST, shop name, address, GSTIN, and state even after live business settings change', async () => {
+    const base = makePayload();
+    mockedPublicApi.getInvoiceByToken.mockResolvedValue(
+      makePayload({
+        booking: {
+          ...base.booking,
+          tax_type: 'cgst_sgst',
+          shop_state: 'Kerala',
+          shop_gstin: '32AAAAA0000A1Z5',
+          shop_name: 'LensCraft Originals',
+          shop_address: 'MG Road, Kochi',
+          customer_state: 'Kerala',
+          place_of_supply: 'Kerala',
+          tax_mode: 'exclusive',
+        },
+        business: {
+          ...base.business,
+          name: 'Renamed Shop LLP',
+          address: 'Indiranagar, Bengaluru',
+          state: 'Karnataka',
+          taxId: '29ZZZZZ0000Z1Z5',
+        },
+      }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/i/valid-token-snapshot']}>
+        <Routes>
+          <Route path="/i/:token" element={<PublicInvoicePage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('CGST (9%)')).toBeInTheDocument();
+    });
+
+    expect(screen.getAllByText('LensCraft Originals').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Renamed Shop LLP')).not.toBeInTheDocument();
+    expect(screen.getByText('MG Road, Kochi')).toBeInTheDocument();
+    expect(screen.queryByText('Indiranagar, Bengaluru')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/32AAAAA0000A1Z5/)).toHaveLength(2);
+    expect(screen.queryByText(/29ZZZZZ0000Z1Z5/)).not.toBeInTheDocument();
+    expect(screen.getByText('SGST (9%)')).toBeInTheDocument();
+    expect(screen.getAllByText('₹225')).toHaveLength(2);
+    expect(screen.queryByText('IGST (18%)')).not.toBeInTheDocument();
+    expect(screen.getByText(/State: Kerala \(32\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/State: Karnataka/)).not.toBeInTheDocument();
   });
 });

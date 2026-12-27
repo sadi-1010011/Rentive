@@ -5,7 +5,12 @@ import { publicApi, type PublicInvoicePayload } from '@/api';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { Button, StatusBadge } from '@/components/ui';
 import { ROUTES } from '@/constants';
-import { computeGstSplit, formatStateWithCode } from '@/lib/domain';
+import {
+  computeGstSplit,
+  formatStateWithCode,
+  resolveSnapshotShopField,
+  resolveSnapshotShopState,
+} from '@/lib/domain';
 import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
 
 export default function PublicInvoicePage() {
@@ -82,14 +87,32 @@ export default function PublicInvoicePage() {
   const phoneDigits = (business.phone || '').replace(/\D/g, '');
   const sacCode = (business.sacCode || '').trim();
   const hasSac = Boolean(sacCode);
-  const shopStateLabel = formatStateWithCode(business.state);
+  const effectiveShopName =
+    resolveSnapshotShopField(booking.shop_name, booking.tax_type, business.name) || 'Rentive';
+  const effectiveShopAddress = resolveSnapshotShopField(
+    booking.shop_address,
+    booking.tax_type,
+    business.address,
+  );
+  const effectiveShopGstin = resolveSnapshotShopField(
+    booking.shop_gstin,
+    booking.tax_type,
+    business.taxId,
+  );
+  const effectiveShopState = resolveSnapshotShopState(
+    booking.shop_state,
+    booking.tax_type,
+    business.state,
+  );
+  const shopStateLabel = formatStateWithCode(effectiveShopState);
   const shopEmail = (business.email || '').trim();
   const gstSplit = computeGstSplit({
     taxAmount: Number(booking.tax_amount ?? 0),
     taxRate: booking.tax_rate,
     taxName: booking.tax_name || business.taxName,
-    shopState: business.state,
-    shopGstin: business.taxId,
+    taxType: booking.tax_type,
+    shopState: effectiveShopState,
+    shopGstin: booking.tax_type || booking.shop_state ? null : business.taxId,
     placeOfSupply: booking.place_of_supply,
   });
 
@@ -97,8 +120,8 @@ export default function PublicInvoicePage() {
     <div className="invoice-light bg-canvas text-ink min-h-screen font-sans">
       <style>{`@media print { @page { size: A4; margin: 10mm; } }`}</style>
       <SeoHead
-        title={`Invoice ${invoiceNumber} — ${business.name}`}
-        description={`View rental invoice ${invoiceNumber} issued by ${business.name}.`}
+        title={`Invoice ${invoiceNumber} — ${effectiveShopName}`}
+        description={`View rental invoice ${invoiceNumber} issued by ${effectiveShopName}.`}
         path={`/i/${token}`}
         noIndex
       />
@@ -108,7 +131,7 @@ export default function PublicInvoicePage() {
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-4">
           <div className="flex min-w-0 items-center gap-2">
             <img src="/favicon.svg" alt="Rentive logo" className="h-7 w-7 shrink-0 rounded-lg" />
-            <span className="font-display truncate text-sm font-bold">{business.name}</span>
+            <span className="font-display truncate text-sm font-bold">{effectiveShopName}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button
@@ -131,22 +154,22 @@ export default function PublicInvoicePage() {
               {business.logoUrl && (
                 <img
                   src={business.logoUrl}
-                  alt={business.name}
+                  alt={effectiveShopName}
                   className="mb-2.5 max-h-11 max-w-[160px] object-contain"
                 />
               )}
               <h1 className="font-display text-brand-text text-2xl font-bold tracking-tight break-words">
-                {business.name}
+                {effectiveShopName}
               </h1>
-              {business.address && (
-                <p className="text-ink-muted mt-1 text-xs break-words">{business.address}</p>
+              {effectiveShopAddress && (
+                <p className="text-ink-muted mt-1 text-xs break-words">{effectiveShopAddress}</p>
               )}
               {shopStateLabel && (
                 <p className="text-ink-muted mt-0.5 text-xs">State: {shopStateLabel}</p>
               )}
-              {business.taxId && (
+              {effectiveShopGstin && (
                 <p className="text-ink-secondary mt-1 text-xs font-bold">
-                  GSTIN: {business.taxId}
+                  GSTIN: {effectiveShopGstin}
                 </p>
               )}
               {business.phone && (
@@ -291,6 +314,11 @@ export default function PublicInvoicePage() {
                 </span>
               </div>
             ))}
+            {gstSplit.lines.length > 0 && (
+              <p className="text-ink-muted text-[10.5px]">
+                Prices are GST-exclusive (tax added above).
+              </p>
+            )}
             {ledger.lateFees > 0 && (
               <div className="text-danger flex justify-between">
                 <span>Late Fees</span>
@@ -365,7 +393,7 @@ export default function PublicInvoicePage() {
               <p className="text-ink-secondary italic">{business.invoiceTerms}</p>
             )}
             <div className="space-y-0.5">
-              <p className="text-ink font-semibold">{business.name}</p>
+              <p className="text-ink font-semibold">{effectiveShopName}</p>
               {(business.phone || shopEmail) && (
                 <p>
                   {[business.phone ? `Phone: ${business.phone}` : '', shopEmail ? `Email: ${shopEmail}` : '']
@@ -373,16 +401,16 @@ export default function PublicInvoicePage() {
                     .join(' · ')}
                 </p>
               )}
-              {business.taxId && (
+              {effectiveShopGstin && (
                 <p>
-                  GSTIN: <strong className="text-ink-secondary">{business.taxId}</strong>
+                  GSTIN: <strong className="text-ink-secondary">{effectiveShopGstin}</strong>
                 </p>
               )}
             </div>
             {phoneDigits && (
               <div className="pt-1 print:hidden">
                 <a
-                  href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(`Hi ${business.name}, regarding invoice ${invoiceNumber}.`)}`}
+                  href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(`Hi ${effectiveShopName}, regarding invoice ${invoiceNumber}.`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700"

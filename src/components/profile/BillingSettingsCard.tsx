@@ -141,7 +141,8 @@ export function BillingSettingsCard() {
             <div>
               <span className="text-ink block text-sm font-semibold">Apply Tax / GST on Bookings</span>
               <span className="text-ink-muted text-xs">
-                When enabled, tax is automatically computed server-side and itemized on PDF invoices.
+                Rental rates are GST-exclusive — when enabled, tax is added on top of the subtotal
+                and itemized on PDF invoices.
               </span>
             </div>
             <span

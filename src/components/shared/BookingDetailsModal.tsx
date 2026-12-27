@@ -19,7 +19,7 @@ import { Button, Modal, StatusBadge } from '@/components/ui';
 import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
 import { queryKeys, scopeQueryKey, useWorkspaceScope } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
-import { computeGstSplit, getBookingAssetIssue } from '@/lib/domain';
+import { computeGstSplit, getBookingAssetIssue, resolveSnapshotShopState } from '@/lib/domain';
 import { formatCurrency, getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
@@ -519,12 +519,18 @@ export function BookingDetailsModal({
               )}
               {(booking.taxAmount || 0) > 0 &&
                 (() => {
+                  const snapshotShopState = resolveSnapshotShopState(
+                    booking.shopState,
+                    booking.taxType,
+                    userBilling?.businessState,
+                  );
                   const gstSplit = computeGstSplit({
                     taxAmount: booking.taxAmount || 0,
                     taxRate: booking.taxRate,
                     taxName: booking.taxName || userBilling?.taxName || 'GST',
-                    shopState: userBilling?.businessState,
-                    shopGstin: userBilling?.taxId,
+                    taxType: booking.taxType,
+                    shopState: snapshotShopState,
+                    shopGstin: booking.taxType || booking.shopState ? null : userBilling?.taxId,
                     placeOfSupply: booking.placeOfSupply,
                   });
                   return (
@@ -548,6 +554,9 @@ export function BookingDetailsModal({
                           </span>
                         </div>
                       ))}
+                      <p className="text-ink-muted text-[11px]">
+                        Prices are GST-exclusive (tax added above).
+                      </p>
                     </>
                   );
                 })()}

@@ -29,6 +29,9 @@ export type PaymentMethod = 'Cash' | 'UPI' | 'Card' | 'Bank';
 
 export type DiscountType = 'Percentage' | 'Rupees';
 
+export type BookingTaxType = 'cgst_sgst' | 'igst' | 'single' | 'none';
+export type BookingTaxMode = 'exclusive' | 'inclusive';
+
 export type PaymentStatus = 'Paid' | 'Pending' | 'Overdue' | 'Refunded' | 'Partial';
 
 export type NotificationType = 'success' | 'error' | 'warning' | 'info' | 'alert';
@@ -86,6 +89,13 @@ export interface Booking {
   taxAmount?: number;
   taxRate?: number;
   taxName?: string | null;
+  taxType?: BookingTaxType | null;
+  taxMode?: BookingTaxMode | null;
+  shopState?: string | null;
+  shopGstin?: string | null;
+  shopName?: string | null;
+  shopAddress?: string | null;
+  customerState?: string | null;
   placeOfSupply?: string | null;
   advancePaid?: number;
   securityDeposit?: number;

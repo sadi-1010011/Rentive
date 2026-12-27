@@ -133,7 +133,7 @@ export function PricingSection() {
                     {formatPrice(price)}
                   </span>
                   <span className="text-ink-muted text-xs font-medium">
-                    / month{annual ? ', billed annually' : ''}
+                    / month{annual ? ', billed annually' : ''}, GST included
                   </span>
                 </div>
 
@@ -179,10 +179,10 @@ export function PricingSection() {
         {/* Pricing Notes: Tax, Limits, Overage, WhatsApp & Trial */}
         <div className="bg-surface-field border-edge text-ink-secondary mt-6 space-y-1.5 rounded-2xl border p-4 text-xs leading-relaxed">
           <p>
-            <strong className="text-ink">Billing &amp; taxes:</strong> Annual prices show the
-            monthly equivalent billed yearly. Applicable taxes (such as GST) are confirmed before
-            payment. Fees are non-refundable for partial billing periods except where required by
-            law.
+            <strong className="text-ink">Billing &amp; taxes:</strong> All subscription prices are
+            GST-inclusive — checkout charges the exact displayed plan price with no extra tax added
+            on top. Annual prices show the monthly equivalent billed yearly. Fees are non-refundable
+            for partial billing periods except where required by law.
           </p>
           <p>
             <strong className="text-ink">Plan limits &amp; WhatsApp:</strong> Approaching your

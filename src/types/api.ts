@@ -1,6 +1,8 @@
 import type {
   AssetStatus,
   BookingStatus,
+  BookingTaxMode,
+  BookingTaxType,
   CustomerTier,
   DeliveryType,
   DiscountType,
@@ -69,6 +71,13 @@ export interface ApiBooking {
   tax_amount?: number;
   tax_rate?: number;
   tax_name?: string | null;
+  tax_type?: BookingTaxType | null;
+  tax_mode?: BookingTaxMode | null;
+  shop_state?: string | null;
+  shop_gstin?: string | null;
+  shop_name?: string | null;
+  shop_address?: string | null;
+  customer_state?: string | null;
   place_of_supply?: string | null;
   advance_paid?: number;
   security_deposit?: number;
@@ -317,6 +326,7 @@ export interface CreateBookingPayload {
   insurance_type: InsuranceType;
   actual_handover_at?: string | null;
   place_of_supply?: string | null;
+  customer_state?: string | null;
 }
 
 export interface UpdateBookingPayload

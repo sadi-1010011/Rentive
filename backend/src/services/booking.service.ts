@@ -27,9 +27,16 @@ function getInclusiveRentalDays(start: Date, end: Date): number {
   return Math.max(1, diffDays + 1);
 }
 
+export interface TaxSnapshotOverride {
+  taxEnabled: boolean;
+  taxRate: number;
+  taxName: string | null;
+}
+
 /**
  * Recomputes booking subtotal, discount, tax, and total_amount strictly from authoritative
- * DB asset rates and the tenant's configured billing/tax settings.
+ * DB asset rates and the tenant's configured billing/tax settings (or a booking's
+ * original snapshotted tax settings when editing/extending an existing booking).
  */
 export async function calculateAuthoritativeBookingTotals(
   supabase: TypedSupabaseClient,
@@ -41,6 +48,7 @@ export async function calculateAuthoritativeBookingTotals(
   insuranceType: string | null,
   discountType: string | null,
   discountValue: number | null,
+  taxSnapshotOverride?: TaxSnapshotOverride,
 ): Promise<AuthoritativePricing> {
   const uniqueIds = Array.from(new Set(assetIds));
   const days = getInclusiveRentalDays(start, end);
@@ -101,10 +109,17 @@ export async function calculateAuthoritativeBookingTotals(
     }
   }
 
+  // Rentive rental prices are strictly GST-exclusive: tax is added on top of preTaxTotal.
   const preTaxTotal = Math.max(0, subtotal + deliveryFee + insuranceFee - discount);
-  const taxEnabled = Boolean(profile?.tax_enabled);
-  const taxRate = taxEnabled ? Math.min(100, Math.max(0, Number(profile?.tax_rate ?? 0))) : 0;
-  const taxName = taxEnabled && taxRate > 0 ? profile?.tax_name || 'GST' : null;
+  const taxEnabled = taxSnapshotOverride
+    ? taxSnapshotOverride.taxEnabled
+    : Boolean(profile?.tax_enabled);
+  const rawTaxRate = taxSnapshotOverride ? taxSnapshotOverride.taxRate : Number(profile?.tax_rate ?? 0);
+  const taxRate = taxEnabled ? Math.min(100, Math.max(0, rawTaxRate)) : 0;
+  const taxName =
+    taxEnabled && taxRate > 0
+      ? (taxSnapshotOverride ? taxSnapshotOverride.taxName : profile?.tax_name) || 'GST'
+      : null;
   const tax_amount = taxRate > 0 ? Math.round(((preTaxTotal * taxRate) / 100) * 100) / 100 : 0;
   const total_amount = Math.max(0, Math.round((preTaxTotal + tax_amount) * 100) / 100);
 

@@ -505,6 +505,9 @@ export function SubscriptionCard() {
                     {formatCurrency(displayPrice, '₹')}
                     <span className="text-ink-muted text-xs font-medium">/mo</span>
                   </p>
+                  <p className="text-ink-muted mt-0.5 text-[11px]">
+                    GST included{billingCycle === 'annual' ? ' · billed annually' : ''}
+                  </p>
                   <p className="text-ink-muted mt-1.5 flex items-center gap-1 text-xs">
                     <Check className="text-success h-3.5 w-3.5" />
                     {p.assetLimit ? `Up to ${p.assetLimit} assets` : 'Unlimited assets'}

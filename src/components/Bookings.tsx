@@ -557,7 +557,7 @@ export default function Bookings() {
       ...(resolvedHandoverIso ? { actual_handover_at: resolvedHandoverIso } : {}),
     };
 
-    const buildSnapshot = (bookingId: string): Booking => ({
+    const buildSnapshot = (bookingId: string, apiBooking?: Partial<import('@/types/api').ApiBooking>): Booking => ({
       id: bookingId,
       customerId: selectedCustomer.id,
       customerName: selectedCustomer.name,
@@ -573,13 +573,20 @@ export default function Bookings() {
       endDate: formatDate(safeEnd),
       status: finalStatus,
       details: finalNotes,
-      total: pricing.total,
-      subtotal: pricing.subtotal,
-      discount: pricing.discountAmount,
-      taxAmount: pricing.taxAmount,
-      taxRate: pricing.taxRate,
-      taxName: user?.billing?.taxName || 'GST',
-      placeOfSupply: placeOfSupply || defaultShopState || null,
+      total: apiBooking?.total_amount ?? pricing.total,
+      subtotal: apiBooking?.subtotal ?? pricing.subtotal,
+      discount: apiBooking?.discount ?? pricing.discountAmount,
+      taxAmount: apiBooking?.tax_amount ?? pricing.taxAmount,
+      taxRate: apiBooking?.tax_rate ?? pricing.taxRate,
+      taxName: apiBooking?.tax_name ?? (user?.billing?.taxName || 'GST'),
+      taxType: apiBooking?.tax_type ?? null,
+      taxMode: apiBooking?.tax_mode ?? 'exclusive',
+      shopState: apiBooking?.shop_state ?? defaultShopState ?? null,
+      shopGstin: apiBooking?.shop_gstin ?? (user?.billing?.taxId || null),
+      shopName: apiBooking?.shop_name ?? (user?.businessName || null),
+      shopAddress: apiBooking?.shop_address ?? (user?.billing?.businessAddress || null),
+      customerState: apiBooking?.customer_state ?? (placeOfSupply || defaultShopState || null),
+      placeOfSupply: apiBooking?.place_of_supply ?? (placeOfSupply || defaultShopState || null),
       advancePaid: advanceNum,
       securityDeposit: depositNum,
       paymentMethod: payload.payment_method,
@@ -621,7 +628,7 @@ export default function Bookings() {
           onSuccess: (res) => {
             const savedId = res.data?.id || editingDraftId;
             setLastCreatedBookingIds([savedId]);
-            setLastCreatedBooking(buildSnapshot(savedId));
+            setLastCreatedBooking(buildSnapshot(savedId, res.data));
             resetWizardState();
             setShowWizard(false);
             setShowSuccessScreen(true);
@@ -635,7 +642,7 @@ export default function Bookings() {
     createBookingMutation.mutate(payload, {
       onSuccess: (data) => {
         setLastCreatedBookingIds([data.data.id]);
-        setLastCreatedBooking(buildSnapshot(data.data.id));
+        setLastCreatedBooking(buildSnapshot(data.data.id, data.data));
         resetWizardState();
         setShowWizard(false);
         setShowSuccessScreen(true);

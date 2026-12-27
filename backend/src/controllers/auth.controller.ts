@@ -204,7 +204,7 @@ export const exportWorkspaceData = asyncHandler(async (req: AuthRequest, res: Re
       .order('created_at', { ascending: false }),
     adminSupabase
       .from('bookings')
-      .select('id, customer_id, start_date, end_date, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
+      .select('id, customer_id, start_date, end_date, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false }),
     adminSupabase

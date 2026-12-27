@@ -112,7 +112,7 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
   const { data: booking, error } = await supabase
     .from('bookings')
     .select(
-      'id, tenant_id, start_date, end_date, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, place_of_supply, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
+      'id, tenant_id, start_date, end_date, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, place_of_supply, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
     )
     .eq('share_token', token)
     .maybeSingle();
