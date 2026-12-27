@@ -4,6 +4,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Calendar as CalendarIcon, CalendarDays, QrCode, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ServerWakeBanner } from '@/components/shared';
@@ -28,6 +29,7 @@ import {
 } from '@/hooks/queries';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 import { getCurrencySymbol, isBookingCurrentlyActive, parseLocalDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import { getAssetDeleteBlockedError } from '@/types/api';
@@ -255,8 +257,16 @@ export default function AssetDetails() {
               ]}
             />
 
-            <div className="space-y-4 md:space-y-6">
-              {activeTab === 'Overview' && (
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+                className="space-y-4 md:space-y-6"
+              >
+                {activeTab === 'Overview' && (
                 <AssetOverviewTab
                   asset={asset}
                   effectiveStatus={effectiveStatus}
@@ -325,7 +335,8 @@ export default function AssetDetails() {
                   }
                 />
               )}
-            </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>

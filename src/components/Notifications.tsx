@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import { Bell, Check, AlertCircle, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ServerWakeBanner } from '@/components/shared';
@@ -17,6 +18,7 @@ import {
   useUnreadNotificationCountQuery,
 } from '@/hooks/queries';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 import type { NotificationType } from '@/types';
 
 const TYPE_VISUALS: Record<NotificationType, { bg: string; icon: typeof Info; iconClass: string }> =
@@ -142,7 +144,13 @@ export default function Notifications() {
         ]}
       />
 
-      <div className="space-y-2.5 md:space-y-3">
+      <motion.div
+        key={filter}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+        className="space-y-2.5 md:space-y-3"
+      >
         {notifications.length === 0 ? (
           <EmptyState
             icon={Bell}
@@ -205,7 +213,7 @@ export default function Notifications() {
             );
           })
         )}
-      </div>
+      </motion.div>
 
       {notifications.length > 0 && (
         <LoadMoreFooter

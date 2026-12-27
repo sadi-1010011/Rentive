@@ -49,6 +49,7 @@ import {
   type BookingsTab,
 } from '@/lib/domain';
 import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 import { downloadInvoice } from '@/lib/pdfGenerator';
 import {
   formatCurrency,
@@ -961,7 +962,13 @@ export default function Bookings() {
               </div>
             )}
 
-            <BookingsList
+            <motion.div
+              key={isSearchActive ? 'All' : activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+            >
+              <BookingsList
               bookings={
                 isMobile
                   ? filteredBookings.slice(0, mobileVisibleCount)
@@ -992,6 +999,7 @@ export default function Bookings() {
               onHandover={handleHandover}
               onMarkReturned={handleMarkReturned}
             />
+            </motion.div>
 
             {!isLoadingBookings && !bookingsQuery.isError && filteredBookings.length > 0 && (
               isMobile ? (

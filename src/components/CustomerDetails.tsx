@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CalendarCheck2,
   CheckCircle2,
@@ -51,6 +52,7 @@ import {
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 import { computeCustomerBookingStats } from '@/lib/domain';
 import { getPrivateDocumentDisplayName, isValidPrivateDocumentPath } from '@/lib/storage';
 import { formatCurrency, getCurrencySymbol } from '@/lib/utils';
@@ -365,8 +367,16 @@ export default function CustomerDetails() {
         ]}
       />
 
-      {/* Tab 1: Bookings History */}
-      {activeTab === 'Bookings' && (
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+        >
+          {/* Tab 1: Bookings History */}
+          {activeTab === 'Bookings' && (
         <div className="space-y-3">
           {customerBookingsQuery.isError ? (
             <EmptyState
@@ -693,6 +703,8 @@ export default function CustomerDetails() {
           </Card>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       <ConfirmDialog
         isOpen={showDeleteConfirm}

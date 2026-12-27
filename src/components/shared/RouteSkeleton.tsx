@@ -2,6 +2,7 @@ import { Skeleton, SkeletonCard, SkeletonMetric, SkeletonRow } from '@/component
 import { ROUTES } from '@/constants';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { ServerWakeBanner } from './QueryState';
+import { RouteProgressBar } from './RouteProgressBar';
 
 interface RouteSkeletonProps {
   pathname?: string;
@@ -24,6 +25,7 @@ export function RouteSkeleton({ pathname = '' }: RouteSkeletonProps) {
       aria-label="Loading page"
       className="space-y-6"
     >
+      <RouteProgressBar />
       {isSlow && <ServerWakeBanner />}
       <div className="space-y-2">
         <Skeleton className="h-7 w-44" />

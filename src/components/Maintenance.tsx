@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -28,6 +29,7 @@ import {
 import { DEFAULT_ASSET_IMAGE, getAssetDetailsRoute } from '@/constants';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
+import { EASE_OUT_EXPO } from '@/lib/motion';
 import {
   MAINTENANCE_PAGE_SIZE,
   useAssetsQuery,
@@ -288,6 +290,13 @@ export default function Maintenance() {
       </div>
 
       {/* Queue List */}
+      <motion.div
+        key={statusFilter}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+        className="space-y-4"
+      >
       {queueQuery.isLoading && page === 1 ? (
         <div className="space-y-3">
           {isQueueSlow && <ServerWakeBanner retryCount={queueQuery.failureCount} />}
@@ -448,6 +457,7 @@ export default function Maintenance() {
           />
         )
       )}
+      </motion.div>
 
       <Modal
         isOpen={showScheduleModal}
