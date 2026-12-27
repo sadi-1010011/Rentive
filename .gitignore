@@ -1,9 +1,45 @@
+# Dependencies
 node_modules/
+
+# Build outputs & caches
 build/
 dist/
+dist-ssr/
+dev-dist/
 coverage/
-.DS_Store
+*.tsbuildinfo
+.eslintcache
+.cache/
+tmp/
+*.tmp
+
+# Testing artifacts
+playwright-report/
+test-results/
+
+# Logs
+logs/
 *.log
+
+# Environment variables (keep example templates tracked)
 .env*
 !.env.example
+
+# Supabase CLI local state
+supabase/.temp/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors & IDE settings
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local AI / agent state & notes
+.antigravity/
+.gemini/
+.claude/
 notes.md
