@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getBookingLedger } from '@/api/mappers';
+import { ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   Card,
@@ -47,6 +48,7 @@ import {
   useUpdateCustomerDocumentStatusMutation,
   useUpdateCustomerMutation,
 } from '@/hooks/queries';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
@@ -79,7 +81,9 @@ export default function CustomerDetails() {
   const { user } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
 
-  const { data: customer, isLoading } = useCustomerQuery(customerId);
+  const customerQuery = useCustomerQuery(customerId);
+  const { data: customer, isLoading } = customerQuery;
+  const isSlow = useSlowLoading(isLoading, { isRetrying: customerQuery.failureCount > 0 });
   const { data: documents = [], isLoading: isLoadingDocs } = useCustomerDocumentsQuery(customerId);
   const customerBookingsQuery = useInfiniteBookingsQuery({
     customerId,
@@ -204,8 +208,9 @@ export default function CustomerDetails() {
 
   if (isLoading) {
     return (
-      <div className="animate-fadeIn space-y-5">
+      <div className="space-y-5">
         <PageHeader title="Customer Profile" backTo={ROUTES.CUSTOMERS} />
+        {isSlow && <ServerWakeBanner retryCount={customerQuery.failureCount} />}
         <SkeletonCard />
         <SkeletonCard />
       </div>

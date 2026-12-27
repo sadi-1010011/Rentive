@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, CalendarDays, QrCode, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   LoadMoreFooter,
@@ -25,6 +26,7 @@ import {
   useInfiniteMaintenanceLogsQuery,
   useUpdateAssetMutation,
 } from '@/hooks/queries';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { getCurrencySymbol, isBookingCurrentlyActive, parseLocalDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
@@ -45,7 +47,9 @@ export default function AssetDetails() {
   const { user } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
 
-  const { data: asset, isLoading } = useAssetQuery(assetId);
+  const assetQuery = useAssetQuery(assetId);
+  const { data: asset, isLoading } = assetQuery;
+  const isSlow = useSlowLoading(isLoading, { isRetrying: assetQuery.failureCount > 0 });
   const { data: bookings = [] } = useBookingsQuery();
   const maintenanceQuery = useInfiniteMaintenanceLogsQuery(assetId, 20);
   const maintenanceLogs = useMemo(
@@ -166,8 +170,9 @@ export default function AssetDetails() {
 
   if (isLoading) {
     return (
-      <div className="animate-fadeIn space-y-6">
+      <div className="space-y-6">
         <PageHeader title="Asset Details" backTo={ROUTES.INVENTORY} />
+        {isSlow && <ServerWakeBanner retryCount={assetQuery.failureCount} />}
         <div className="grid grid-cols-1 gap-8 md:gap-6 lg:grid-cols-2">
           <SkeletonCard />
           <SkeletonCard />

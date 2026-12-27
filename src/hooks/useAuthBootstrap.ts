@@ -43,8 +43,11 @@ export function useAuthBootstrap() {
       if (activeScopeRef.current !== nextScope) {
         resetWorkspaceCache();
         activeScopeRef.current = nextScope;
-        if (mounted) {
-          setUser(null);
+        useAppStore.getState().setUser(null);
+        if (mounted && nextScope !== null) {
+          // Force loading gate until the new account's profile finishes hydrating so
+          // previous demo/account UI can never render even for one frame.
+          setIsAuthenticated(null);
         }
       }
     };
@@ -96,8 +99,8 @@ export function useAuthBootstrap() {
         clearDemoExpiryTimer();
         transitionToScope(null);
         if (!mounted) return;
-        setIsAuthenticated(false);
         setUser(null);
+        setIsAuthenticated(false);
         return;
       }
 
@@ -136,7 +139,29 @@ export function useAuthBootstrap() {
         setIsPasswordRecovery(true);
       } else if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
+        hasRealSessionRef.current = false;
+        hydrationGenRef.current += 1;
+        clearDemoExpiryTimer();
         resetWorkspaceCache();
+        activeScopeRef.current = null;
+        useAppStore.getState().setUser(null);
+        if (mounted) {
+          setIsAuthenticated(false);
+        }
+        return;
+      } else if (event === 'SIGNED_IN' && session?.user) {
+        const nextScope = `user:${session.user.id}`;
+        if (activeScopeRef.current !== nextScope) {
+          hasRealSessionRef.current = true;
+          clearDemoExpiryTimer();
+          resetWorkspaceCache();
+          activeScopeRef.current = nextScope;
+          useAppStore.getState().setUser(null);
+          clearDemoSession();
+          if (mounted) {
+            setIsAuthenticated(null);
+          }
+        }
       }
       void hydrate(session);
     });
@@ -172,16 +197,27 @@ export function useAuthBootstrap() {
     isPasswordRecovery,
     clearPasswordRecovery: () => setIsPasswordRecovery(false),
     setIsAuthenticated,
+    beginAuthTransition: () => {
+      hydrationGenRef.current += 1;
+      resetWorkspaceCache();
+      useAppStore.getState().setUser(null);
+      setIsAuthenticated(null);
+    },
     logout: async () => {
       hydrationGenRef.current += 1;
       hasRealSessionRef.current = false;
       activeScopeRef.current = null;
+      if (demoExpiryTimerRef.current !== null) {
+        window.clearTimeout(demoExpiryTimerRef.current);
+        demoExpiryTimerRef.current = null;
+      }
+      // Synchronously abort requests, wipe cache, and unmount authenticated shell BEFORE signOut resolves.
       resetWorkspaceCache();
-      clearDemoSession();
-      await supabase.auth.signOut().catch(() => {});
+      useAppStore.getState().setUser(null);
       setIsPasswordRecovery(false);
       setIsAuthenticated(false);
-      setUser(null);
+      clearDemoSession();
+      await supabase.auth.signOut().catch(() => {});
     },
   };
 }

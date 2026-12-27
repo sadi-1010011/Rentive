@@ -30,7 +30,7 @@ export function RouteProgressBar({ delayMs = 150 }: RouteProgressBarProps) {
       aria-label="Loading view"
       className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-transparent"
     >
-      <div className="from-brand/0 via-brand-accent to-brand/0 h-full w-1/2 animate-[rentiveShimmer_1.15s_ease-in-out_infinite] rounded-full bg-gradient-to-r shadow-[0_0_8px_rgba(212,175,55,0.55)] motion-reduce:hidden" />
+      <div className="from-brand/0 via-brand to-brand/0 h-full w-1/2 animate-[rentiveShimmer_1.15s_ease-in-out_infinite] rounded-full bg-gradient-to-r motion-reduce:hidden" />
       <span className="sr-only">Loading view...</span>
     </div>
   );

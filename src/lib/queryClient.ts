@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import axios from 'axios';
+import { abortInFlightSessionRequests } from './api';
 
 export const MAX_QUERY_RETRIES = 3;
 export const BASE_RETRY_DELAY_MS = 2_000;
@@ -11,7 +12,15 @@ export const MAX_RETRY_DELAY_MS = 8_000;
  * Non-transient 4xx client errors (400/401/403/404/409/422/429) never retry.
  */
 export function isTransientError(error: unknown): boolean {
+  // Never retry intentionally cancelled/aborted requests (e.g. from session/scope changes).
+  if (axios.isCancel(error)) {
+    return false;
+  }
+
   if (axios.isAxiosError(error)) {
+    if (error.code === 'ERR_CANCELED') {
+      return false;
+    }
     if (!error.response) {
       // Network drop, DNS failure, CORS/offline, or timeout (ECONNABORTED / ETIMEDOUT)
       return true;
@@ -22,6 +31,9 @@ export function isTransientError(error: unknown): boolean {
 
   if (error instanceof Error) {
     const code = (error as Error & { code?: string }).code;
+    if (code === 'ERR_CANCELED' || error.name === 'CanceledError' || error.name === 'AbortError') {
+      return false;
+    }
     if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || code === 'ERR_NETWORK') {
       return true;
     }
@@ -85,10 +97,13 @@ export const queryClient = new QueryClient({
 });
 
 /**
- * Immediately cancels in-flight queries (so responses from a previous demo/account
- * session cannot repopulate the cache) and synchronously wipes all cached data.
+ * Immediately aborts in-flight authenticated network requests, cancels active
+ * React Query observers (so responses from a previous demo/account session cannot
+ * repopulate the cache), and synchronously wipes all cached queries & mutations.
  */
 export function resetWorkspaceCache(): void {
+  abortInFlightSessionRequests();
   void queryClient.cancelQueries();
   queryClient.clear();
+  queryClient.getMutationCache().clear();
 }

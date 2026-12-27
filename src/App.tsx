@@ -4,14 +4,14 @@
  */
 
 import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES, STORAGE_KEYS } from '@/constants';
 import { useAuthBootstrap } from '@/hooks/useAuthBootstrap';
 import { getWorkspaceScope, useUnreadNotificationCountQuery } from '@/hooks/queries';
 import { hasAuthCallbackParams } from '@/lib/authCallback';
 import { prefetchCoreRoutesOnIdle, workspaceRouteLoaders } from '@/lib/routePrefetch';
 import { AppShell } from '@/components/layout';
-import { BrandLoader, PwaStatusBanner, RouteProgressBar } from '@/components/shared';
+import { BrandLoader, PwaStatusBanner, RouteSkeleton } from '@/components/shared';
 
 import LandingPage from './components/landing/LandingPage';
 import Splash from './components/Splash';
@@ -81,6 +81,7 @@ export default function App() {
   });
 
   const location = useLocation();
+  const navigate = useNavigate();
   const isProtectedRoute = isKnownProtectedPath(location.pathname);
 
   const {
@@ -88,7 +89,7 @@ export default function App() {
     isAuthenticated,
     isPasswordRecovery,
     clearPasswordRecovery,
-    setIsAuthenticated,
+    beginAuthTransition,
     logout,
   } = useAuthBootstrap();
   const isWorkspaceReady = Boolean(isAuthenticated && user?.hasCompletedOnboarding);
@@ -180,7 +181,10 @@ export default function App() {
       content = (
         <Auth
           initialMode={location.pathname === ROUTES.SIGNUP ? 'signup' : 'login'}
-          onLogin={() => setIsAuthenticated(true)}
+          onLogin={() => {
+            beginAuthTransition();
+            navigate(ROUTES.DASHBOARD, { replace: true });
+          }}
         />
       );
     }
@@ -213,8 +217,8 @@ export default function App() {
     const workspaceScope = getWorkspaceScope(user);
     content = (
       <AppShell key={workspaceScope} unreadCount={unreadCount} onLogout={logout}>
-        <Suspense fallback={<RouteProgressBar delayMs={150} />}>
-          <Routes location={location}>
+        <Suspense fallback={<RouteSkeleton pathname={location.pathname} />}>
+          <Routes location={location} key={location.pathname}>
             <Route path={ROUTES.DASHBOARD} element={<Dashboard />} />
             <Route path={ROUTES.INVENTORY} element={<Inventory />} />
             <Route path={ROUTES.INVENTORY_ASSET_DETAIL} element={<AssetDetails />} />

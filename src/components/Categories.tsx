@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ActionSheetModal } from '@/components/shared';
+import { ActionSheetModal, ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   ConfirmDialog,
@@ -23,6 +23,7 @@ import {
 } from '@/components/ui';
 import { DEFAULT_PAGE_SIZE, ROUTES } from '@/constants';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import {
   useCategoriesQuery,
   useCreateCategoryMutation,
@@ -38,7 +39,9 @@ export default function Categories() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: categories = [], isLoading } = useCategoriesQuery();
+  const categoriesQuery = useCategoriesQuery();
+  const { data: categories = [], isLoading } = categoriesQuery;
+  const isSlow = useSlowLoading(isLoading, { isRetrying: categoriesQuery.failureCount > 0 });
   const createMutation = useCreateCategoryMutation();
   const updateMutation = useUpdateCategoryMutation();
   const deleteMutation = useDeleteCategoryMutation();
@@ -132,12 +135,15 @@ export default function Categories() {
           )}
 
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-              <SkeletonCard />
-              <SkeletonCard />
-              <SkeletonCard />
-              <div className="hidden xl:block">
+            <div className="space-y-4">
+              {isSlow && <ServerWakeBanner retryCount={categoriesQuery.failureCount} />}
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
                 <SkeletonCard />
+                <SkeletonCard />
+                <SkeletonCard />
+                <div className="hidden xl:block">
+                  <SkeletonCard />
+                </div>
               </div>
             </div>
           ) : categories.length === 0 ? (
