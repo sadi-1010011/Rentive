@@ -5,7 +5,7 @@ export { CancelBookingDialog } from './CancelBookingDialog';
 export { DemoBanner } from './DemoBanner';
 export { ErrorBoundary } from './ErrorBoundary';
 export { HandoverConfirmDialog } from './HandoverConfirmDialog';
-export { PwaStatusBanner } from './PwaStatusBanner';
+export { PwaStatusBanner, type PwaInstallPlacement } from './PwaStatusBanner';
 export { QueryErrorState, ServerWakeBanner } from './QueryState';
 export { ReturnBookingModal } from './ReturnBookingModal';
 export { RouteProgressBar } from './RouteProgressBar';

@@ -8,7 +8,14 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISS_KEY = 'rentive_pwa_install_dismissed';
 
-export function PwaStatusBanner() {
+export type PwaInstallPlacement = 'workspace' | 'desktop-only' | 'hidden';
+
+interface PwaStatusBannerProps {
+  /** Controls where the install prompt card appears; offline warning always shows on all routes. */
+  installPlacement?: PwaInstallPlacement;
+}
+
+export function PwaStatusBanner({ installPlacement = 'workspace' }: PwaStatusBannerProps) {
   const [offline, setOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   );
@@ -52,7 +59,7 @@ export function PwaStatusBanner() {
     );
   }
 
-  if (!installEvent || dismissed) return null;
+  if (!installEvent || dismissed || installPlacement === 'hidden') return null;
 
   const handleInstall = async () => {
     await installEvent.prompt();
@@ -71,8 +78,12 @@ export function PwaStatusBanner() {
     }
   };
 
+  const visibilityClass = installPlacement === 'desktop-only' ? 'hidden md:flex' : 'flex';
+
   return (
-    <div className="bg-surface border-edge-strong fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-45 flex items-center gap-3 rounded-2xl border p-3 shadow-xl md:inset-x-auto md:right-4 md:bottom-5 md:w-full md:max-w-xs">
+    <div
+      className={`bg-surface border-edge-strong fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-45 ${visibilityClass} items-center gap-3 rounded-2xl border p-3 shadow-xl md:inset-x-auto md:right-4 md:bottom-5 md:w-full md:max-w-xs`}
+    >
       <img src="/favicon.svg" alt="" className="h-9 w-9 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <p className="text-ink truncate text-xs font-bold">Install Rentive App</p>

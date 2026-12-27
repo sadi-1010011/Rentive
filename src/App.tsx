@@ -11,7 +11,7 @@ import { getWorkspaceScope, useUnreadNotificationCountQuery } from '@/hooks/quer
 import { hasAuthCallbackParams } from '@/lib/authCallback';
 import { prefetchCoreRoutesOnIdle, workspaceRouteLoaders } from '@/lib/routePrefetch';
 import { AppShell } from '@/components/layout';
-import { BrandLoader, PwaStatusBanner, RouteSkeleton } from '@/components/shared';
+import { BrandLoader, PwaStatusBanner, RouteSkeleton, type PwaInstallPlacement } from '@/components/shared';
 
 import LandingPage from './components/landing/LandingPage';
 import Splash from './components/Splash';
@@ -238,9 +238,23 @@ export default function App() {
     );
   }
 
+  const isAuthFlowRoute =
+    location.pathname === ROUTES.LOGIN ||
+    location.pathname === ROUTES.SIGNUP ||
+    location.pathname === ROUTES.VERIFY_EMAIL ||
+    location.pathname === ROUTES.AUTH_CALLBACK ||
+    location.pathname === ROUTES.RESET_PASSWORD;
+  const installPlacement: PwaInstallPlacement = isAuthFlowRoute
+    ? 'hidden'
+    : isProtectedRoute
+      ? isWorkspaceReady && !(showSplash && !user?.isDemo)
+        ? 'workspace'
+        : 'hidden'
+      : 'desktop-only';
+
   return (
     <>
-      <PwaStatusBanner />
+      <PwaStatusBanner installPlacement={installPlacement} />
       {content}
     </>
   );

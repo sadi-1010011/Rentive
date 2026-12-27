@@ -22,7 +22,6 @@ import {
   sanitizeSearchQuery,
 } from '../utils/pagination';
 import {
-  getEndOfToday,
   optionalNonNegativeNumber,
   optionalString,
   parseValidDateRange,
@@ -33,7 +32,6 @@ import {
 
 type BookingInsert = Database['public']['Tables']['bookings']['Insert'];
 type BookingUpdate = Database['public']['Tables']['bookings']['Update'];
-type BookingAssetInsert = Database['public']['Tables']['booking_assets']['Insert'];
 
 const BOOKING_STATUSES = [
   'Draft',
@@ -479,7 +477,6 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   if (validatedReturnAt !== undefined) updates.actual_return_at = validatedReturnAt;
 
   if (updates.status && updates.status !== existingBooking.status) {
-    const todayEnd = getEndOfToday();
     const isHandoverTarget = updates.status === 'Active' || updates.status === 'Out for Delivery';
 
     if (isHandoverTarget && effectiveStart.getTime() > Date.now() && confirm_early_handover !== true) {
