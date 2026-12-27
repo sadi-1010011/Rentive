@@ -57,15 +57,15 @@ const SECTIONS = [
     id: 'retention-deletion',
     title: '7. Data Retention & Account Deletion',
     body: [
-      'We retain your workspace data for as long as your account remains active or as needed to provide the service. After a free trial ends or a paid subscription expires, workspace access pauses until a plan is selected. While signed in, you can download a JSON or CSV export of your assets, customers, bookings, payment ledger, and invoice metadata from Profile → Export Workspace Data, and download PDF invoices.',
-      'You can permanently delete your account and workspace records (including uploaded ID document files in storage) directly from Profile → Delete Account & Data by typing DELETE, or by emailing support from your registered address.',
+      'We retain your workspace data for as long as your account remains active or as needed to provide the service. After a free trial ends or a paid subscription expires, workspace access pauses until a plan is selected. While signed in, you can download a JSON or CSV export of your assets, customers, bookings, payment ledger, and invoice metadata from Settings → Security & Data → Export Workspace Data, and download PDF invoices.',
+      'You can permanently delete your account and workspace records (including uploaded ID document files in storage) directly from Settings → Security & Data → Delete Account & Data by typing DELETE, or by emailing support from your registered address.',
     ],
   },
   {
     id: 'your-rights',
     title: '8. Your Rights & Privacy Choices',
     body: [
-      'Depending on your jurisdiction, you have the right to access, correct, export, restrict, or delete personal information we hold about you, as well as withdraw optional consent such as notification preferences inside your Profile settings.',
+      'Depending on your jurisdiction, you have the right to access, correct, export, restrict, or delete personal information we hold about you, as well as withdraw optional consent such as notification preferences inside Settings → Notifications.',
     ],
   },
   {

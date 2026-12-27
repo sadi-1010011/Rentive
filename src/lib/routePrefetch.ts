@@ -18,6 +18,7 @@ export const workspaceRouteLoaders = {
   [ROUTES.BOOKINGS]: () => import('@/components/Bookings'),
   [ROUTES.ANALYTICS]: () => import('@/components/Analytics'),
   [ROUTES.PROFILE]: () => import('@/components/Profile'),
+  [ROUTES.SETTINGS]: () => import('@/components/Settings'),
   [ROUTES.NOTIFICATIONS]: () => import('@/components/Notifications'),
   [ROUTES.CALENDAR]: () => import('@/components/CalendarView'),
 } satisfies Record<string, ModuleLoader>;
@@ -47,6 +48,7 @@ const CORE_PREFETCH_ROUTES = [
   ROUTES.MAINTENANCE,
   ROUTES.NOTIFICATIONS,
   ROUTES.PROFILE,
+  ROUTES.SETTINGS,
 ] as const;
 
 /** Silently warms main workspace route chunks during browser idle time. */

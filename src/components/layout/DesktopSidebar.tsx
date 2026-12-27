@@ -8,6 +8,7 @@ import {
   LayoutGridIcon,
   LogOut,
   Package,
+  Settings,
   User,
   Users,
   Wrench,
@@ -55,6 +56,7 @@ export function DesktopSidebar({
       icon: Bell,
       badge: unreadCount,
     },
+    { id: 'settings', path: ROUTES.SETTINGS, label: 'Settings', icon: Settings, badge: 0 },
   ];
 
   return (

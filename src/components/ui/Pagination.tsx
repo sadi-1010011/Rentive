@@ -54,9 +54,12 @@ export function PaginationBar({
         className,
       )}
     >
-      <p className="text-ink-muted text-xs font-medium tabular-nums">
-        Showing <span className="text-ink font-bold">{start}</span>–
-        <span className="text-ink font-bold">{end}</span> of{' '}
+      <p className="text-ink-muted text-xs font-medium whitespace-normal tabular-nums">
+        {'Showing '}
+        <span className="text-ink font-bold">{start}</span>
+        {'–'}
+        <span className="text-ink font-bold">{end}</span>
+        {' of '}
         <span className="text-ink font-bold">{total}</span>
         {isFetching && (
           <Loader2 className="text-brand ml-2 inline h-3.5 w-3.5 animate-spin align-middle" />
@@ -180,8 +183,8 @@ export function LoadMoreFooter({
           </span>
         </button>
       ) : null}
-      <p className="text-ink-muted text-[11px] font-medium tabular-nums">
-        Showing {Math.min(loadedCount, total)} of {total} {label}
+      <p className="text-ink-muted text-[11px] font-medium whitespace-normal tabular-nums">
+        {`Showing ${Math.min(loadedCount, total)} of ${total} ${label}`}
       </p>
     </div>
   );

@@ -16,7 +16,11 @@ interface RouteSkeletonProps {
 export function RouteSkeleton({ pathname = '' }: RouteSkeletonProps) {
   const isSlow = useSlowLoading(true);
   const isMetricsRoute = pathname === ROUTES.DASHBOARD || pathname === ROUTES.ANALYTICS;
-  const isListRoute = pathname === ROUTES.NOTIFICATIONS || pathname === ROUTES.BOOKINGS;
+  const isListRoute =
+    pathname === ROUTES.NOTIFICATIONS ||
+    pathname === ROUTES.BOOKINGS ||
+    pathname === ROUTES.SETTINGS ||
+    pathname === ROUTES.PROFILE;
 
   return (
     <div

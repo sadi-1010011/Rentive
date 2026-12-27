@@ -80,7 +80,8 @@ export function AppShell({ unreadCount, onLogout, children }: AppShellProps) {
     isRouteActive(ROUTES.CALENDAR) ||
     isRouteActive(ROUTES.ANALYTICS) ||
     isRouteActive(ROUTES.CATEGORIES) ||
-    isRouteActive(ROUTES.PROFILE);
+    isRouteActive(ROUTES.PROFILE) ||
+    isRouteActive(ROUTES.SETTINGS);
 
   const hideMobileDock = currentPath.startsWith('/inventory/asset/') || isMobileDockHidden;
 

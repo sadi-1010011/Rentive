@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   Check,
@@ -10,7 +11,9 @@ import {
 import { billingApi, type BillingSubscriptionResponse } from '@/api';
 import { Button, Card, CardContent } from '@/components/ui';
 import { toast } from '@/hooks/useToast';
+import { getStoredBillingCycle, setStoredBillingCycle } from '@/lib/billingPreference';
 import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
+import { SPRING_SNAPPY } from '@/lib/motion';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import { getErrorMessage } from '@/types/api';
@@ -79,7 +82,13 @@ export function SubscriptionCard() {
   const [data, setData] = useState<BillingSubscriptionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [billingCycle, setBillingCycle] = useState<BillingCycle>('annual');
+  const [billingCycle, setBillingCycleState] = useState<BillingCycle>(() =>
+    getStoredBillingCycle(),
+  );
+  const setBillingCycle = useCallback((cycle: BillingCycle) => {
+    setBillingCycleState(cycle);
+    setStoredBillingCycle(cycle);
+  }, []);
   const [checkingOutPlan, setCheckingOutPlan] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<'idle' | 'confirming' | 'delayed'>('idle');
   const [localFailure, setLocalFailure] = useState<{
@@ -464,21 +473,36 @@ export function SubscriptionCard() {
 
         {/* Billing Cycle Toggle */}
         <div className="flex items-center justify-end">
-          <div className="bg-surface-muted border-edge inline-flex rounded-xl border p-1">
-            {(['monthly', 'annual'] as const).map((cycle) => (
-              <button
-                key={cycle}
-                type="button"
-                onClick={() => setBillingCycle(cycle)}
-                className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-bold capitalize transition-colors ${
-                  billingCycle === cycle
-                    ? 'bg-surface text-ink border-edge border shadow-xs'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                {cycle === 'annual' ? 'Annual (-20%)' : 'Monthly'}
-              </button>
-            ))}
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="bg-surface-muted border-edge inline-flex rounded-xl border p-1"
+          >
+            {(['monthly', 'annual'] as const).map((cycle) => {
+              const isSelected = billingCycle === cycle;
+              return (
+                <button
+                  key={cycle}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setBillingCycle(cycle)}
+                  className={`relative cursor-pointer rounded-lg px-3 py-1 text-xs font-bold capitalize transition-colors ${
+                    isSelected ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="subscriptionBillingToggle"
+                      transition={SPRING_SNAPPY}
+                      className="bg-surface border-edge absolute inset-0 rounded-lg border shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">
+                    {cycle === 'annual' ? 'Annual (-20%)' : 'Monthly'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

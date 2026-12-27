@@ -1,17 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   CalendarDays,
   Check,
+  ChevronDown,
   Download,
+  FilePenLine,
   Link2,
   Loader2,
   MessageCircle,
+  MoreHorizontal,
   Phone,
   Shield,
   Store,
   Truck,
+  XCircle,
 } from 'lucide-react';
 import { bookingsApi } from '@/api';
 import { getBookingLedger } from '@/api/mappers';
@@ -20,6 +25,7 @@ import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constant
 import { queryKeys, scopeQueryKey, useWorkspaceScope } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
 import { computeGstSplit, getBookingAssetIssue, resolveSnapshotShopState } from '@/lib/domain';
+import { DURATION_FAST, EASE_OUT_EXPO } from '@/lib/motion';
 import { formatCurrency, getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
@@ -60,6 +66,29 @@ export function BookingDetailsModal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [reversalBalanceWarning, setReversalBalanceWarning] = useState<number | null>(null);
+  const [openMenu, setOpenMenu] = useState<'more' | 'invoice' | null>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (footerRef.current && !footerRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [openMenu]);
 
   // Shares the exact same React Query cache entry as BookingPaymentsLedger (single request)
   const paymentsQuery = useQuery({
@@ -76,6 +105,7 @@ export function BookingDetailsModal({
     setCopiedLink(false);
     setShareUrl(null);
     setReversalBalanceWarning(null);
+    setOpenMenu(null);
     onClose();
   };
 
@@ -118,15 +148,6 @@ export function BookingDetailsModal({
       })()
     : 0;
 
-  const hasBookingActions = Boolean(
-    onRequestCancel ||
-    onEditDraft ||
-    onConfirmDraft ||
-    onHandover ||
-    onMarkReturned ||
-    onDownloadInvoice,
-  );
-
   const assetIssue =
     booking && booking.status !== 'Completed' && booking.status !== 'Cancelled'
       ? getBookingAssetIssue(booking)
@@ -134,65 +155,221 @@ export function BookingDetailsModal({
 
   const isEarlyHandover = booking ? isBookingFuture(booking.rawStartDate) : false;
 
+  const canCancel = Boolean(
+    booking &&
+      onRequestCancel &&
+      ['Draft', 'Upcoming', 'Ready for Pickup', 'Overdue Payment'].includes(booking.status),
+  );
+  const canEditDraft = Boolean(booking && booking.status === 'Draft' && onEditDraft);
+  const hasMoreMenuActions = canCancel || canEditDraft;
+
+  const hasPrimaryAction = Boolean(
+    booking &&
+      ((booking.status === 'Draft' && onConfirmDraft) ||
+        ((booking.status === 'Ready for Pickup' || booking.status === 'Upcoming') && onHandover) ||
+        ((booking.status === 'Active' || booking.status === 'Out for Delivery') &&
+          onMarkReturned)),
+  );
+
   const footer = booking ? (
-    hasBookingActions ? (
-      <div className="w-full space-y-2">
-        {assetIssue &&
-          ['Ready for Pickup', 'Upcoming', 'Active', 'Out for Delivery'].includes(
-            booking.status,
-          ) && (
-            <p
-              id="booking-details-action-reason"
-              className="text-warning text-xs font-medium"
-            >
-              Action disabled: {assetIssue.message}
-            </p>
-          )}
-        <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
-          {onRequestCancel &&
-            ['Draft', 'Upcoming', 'Ready for Pickup', 'Overdue Payment'].includes(
-              booking.status,
-            ) && (
+    <div ref={footerRef} className="w-full space-y-2">
+      {assetIssue &&
+        ['Ready for Pickup', 'Upcoming', 'Active', 'Out for Delivery'].includes(booking.status) && (
+          <p id="booking-details-action-reason" className="text-warning text-xs font-medium">
+            Action disabled: {assetIssue.message}
+          </p>
+        )}
+
+      <div className="flex w-full items-center justify-between gap-2">
+        {/* Left cluster: Overflow menu (•••) + mobile icon-only invoice/share */}
+        <div className="flex items-center gap-1.5">
+          {hasMoreMenuActions && (
+            <div className="relative">
               <button
                 type="button"
-                onClick={onRequestCancel}
-                className="text-danger hover:bg-danger-tint order-last w-full cursor-pointer rounded-lg px-4 py-2.5 text-center text-xs font-bold transition-colors sm:order-first sm:w-auto"
+                aria-label="More booking actions"
+                aria-haspopup="menu"
+                aria-expanded={openMenu === 'more'}
+                onClick={() => setOpenMenu((prev) => (prev === 'more' ? null : 'more'))}
+                className="bg-surface border-edge-strong text-ink hover:bg-surface-muted focus-visible:ring-focus focus-visible:ring-offset-surface flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98]"
               >
-                Cancel Booking
+                <MoreHorizontal className="h-5 w-5" />
               </button>
+
+              <AnimatePresence>
+                {openMenu === 'more' && (
+                  <motion.div
+                    role="menu"
+                    initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                    transition={{ duration: DURATION_FAST, ease: EASE_OUT_EXPO }}
+                    className="bg-surface-raised border-edge-strong absolute bottom-[calc(100%+0.5rem)] left-0 z-30 min-w-44 overflow-hidden rounded-xl border p-1.5 shadow-xl"
+                  >
+                    {canEditDraft && onEditDraft && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={(e) => {
+                          setOpenMenu(null);
+                          onEditDraft(e, booking);
+                        }}
+                        className="text-ink hover:bg-surface-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors"
+                      >
+                        <FilePenLine className="text-ink-muted h-4 w-4 shrink-0" />
+                        Edit Draft
+                      </button>
+                    )}
+                    {canCancel && onRequestCancel && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          onRequestCancel();
+                        }}
+                        className="text-danger hover:bg-danger-tint flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-bold transition-colors"
+                      >
+                        <XCircle className="h-4 w-4 shrink-0" />
+                        Cancel Booking
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
+          {/* Mobile compact 1-tap icon buttons */}
+          {onDownloadInvoice && (
+            <button
+              type="button"
+              aria-label="Download Invoice PDF"
+              title="Download Invoice PDF"
+              onClick={() =>
+                onDownloadInvoice({
+                  ...booking,
+                  ledger: ledgerSummary ?? booking.ledger,
+                })
+              }
+              className="bg-surface border-edge-strong text-ink hover:bg-surface-muted focus-visible:ring-focus focus-visible:ring-offset-surface flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:hidden"
+            >
+              <Download className="h-4.5 w-4.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label={copiedLink ? 'Invoice link copied' : 'Copy share link'}
+            title={copiedLink ? 'Copied!' : 'Copy Share Link'}
+            disabled={sharingLink}
+            onClick={() => {
+              void handleCopyInvoiceLink();
+            }}
+            className="bg-surface border-edge-strong text-ink hover:bg-surface-muted focus-visible:ring-focus focus-visible:ring-offset-surface flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] disabled:opacity-50 sm:hidden"
+          >
+            {sharingLink ? (
+              <Loader2 className="h-4.5 w-4.5 animate-spin" />
+            ) : copiedLink ? (
+              <Check className="text-success h-4.5 w-4.5" />
+            ) : (
+              <Link2 className="h-4.5 w-4.5" />
             )}
+          </button>
+        </div>
 
-          <div className="hidden sm:block sm:flex-1" />
+        {/* Right cluster: Desktop Invoice dropdown + single primary CTA */}
+        <div className={`flex items-center gap-2 ${hasPrimaryAction ? 'flex-1 sm:flex-none' : ''}`}>
+          <div className="relative hidden sm:block">
+            <Button
+              variant="secondary"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === 'invoice'}
+              icon={
+                sharingLink ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : copiedLink ? (
+                  <Check className="text-success h-4 w-4" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )
+              }
+              onClick={() => setOpenMenu((prev) => (prev === 'invoice' ? null : 'invoice'))}
+            >
+              <span>{copiedLink ? 'Copied' : 'Invoice'}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  openMenu === 'invoice' ? 'rotate-180' : ''
+                }`}
+              />
+            </Button>
 
-          {booking.status === 'Draft' && (
-            <>
-              {onEditDraft && (
-                <Button
-                  variant="secondary"
-                  className="w-full sm:w-auto"
-                  onClick={(e) => onEditDraft(e, booking)}
+            <AnimatePresence>
+              {openMenu === 'invoice' && (
+                <motion.div
+                  role="menu"
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                  transition={{ duration: DURATION_FAST, ease: EASE_OUT_EXPO }}
+                  className="bg-surface-raised border-edge-strong absolute right-0 bottom-[calc(100%+0.5rem)] z-30 min-w-48 overflow-hidden rounded-xl border p-1.5 shadow-xl"
                 >
-                  Edit Draft
-                </Button>
+                  {onDownloadInvoice && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenMenu(null);
+                        onDownloadInvoice({
+                          ...booking,
+                          ledger: ledgerSummary ?? booking.ledger,
+                        });
+                      }}
+                      className="text-ink hover:bg-surface-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors"
+                    >
+                      <Download className="text-brand-text h-4 w-4 shrink-0" />
+                      Download PDF
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={sharingLink}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleCopyInvoiceLink();
+                    }}
+                    className="text-ink hover:bg-surface-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {sharingLink ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    ) : copiedLink ? (
+                      <Check className="text-success h-4 w-4 shrink-0" />
+                    ) : (
+                      <Link2 className="text-brand-text h-4 w-4 shrink-0" />
+                    )}
+                    {copiedLink ? 'Link Copied' : 'Copy Share Link'}
+                  </button>
+                </motion.div>
               )}
-              {onConfirmDraft && (
-                <Button
-                  variant="primary"
-                  className="w-full sm:w-auto"
-                  disabled={isUpdating}
-                  onClick={(e) => onConfirmDraft(e, booking)}
-                >
-                  Confirm
-                </Button>
-              )}
-            </>
+            </AnimatePresence>
+          </div>
+
+          {booking.status === 'Draft' && onConfirmDraft && (
+            <Button
+              variant="primary"
+              className="flex-1 sm:flex-none"
+              disabled={isUpdating}
+              onClick={(e) => onConfirmDraft(e, booking)}
+            >
+              Confirm
+            </Button>
           )}
 
           {(booking.status === 'Ready for Pickup' || booking.status === 'Upcoming') &&
             onHandover && (
               <Button
                 variant="primary"
-                className="w-full sm:w-auto"
+                className="flex-1 sm:flex-none"
                 disabled={isUpdating || Boolean(assetIssue)}
                 aria-describedby={assetIssue ? 'booking-details-action-reason' : undefined}
                 onClick={(e) => onHandover(e, booking)}
@@ -205,7 +382,7 @@ export function BookingDetailsModal({
             onMarkReturned && (
               <Button
                 variant="primary"
-                className="bg-success text-success-contrast hover:bg-success/90 w-full border-transparent sm:w-auto"
+                className="bg-success text-success-contrast hover:bg-success/90 flex-1 border-transparent sm:flex-none"
                 disabled={isUpdating || Boolean(assetIssue)}
                 aria-describedby={assetIssue ? 'booking-details-action-reason' : undefined}
                 onClick={(e) => onMarkReturned(e, booking)}
@@ -213,53 +390,9 @@ export function BookingDetailsModal({
                 Mark Returned
               </Button>
             )}
-
-          {onDownloadInvoice && (
-            <Button
-              variant="secondary"
-              className="w-full sm:w-auto"
-              icon={<Download className="h-4 w-4" />}
-              onClick={() =>
-                onDownloadInvoice({
-                  ...booking,
-                  ledger: ledgerSummary ?? booking.ledger,
-                })
-              }
-            >
-              Invoice
-            </Button>
-          )}
-
-          <Button
-            variant="secondary"
-            className="w-full sm:w-auto"
-            disabled={sharingLink}
-            icon={
-              sharingLink ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : copiedLink ? (
-                <Check className="text-success h-4 w-4" />
-              ) : (
-                <Link2 className="h-4 w-4" />
-              )
-            }
-            onClick={() => {
-              void handleCopyInvoiceLink();
-            }}
-          >
-            {copiedLink ? 'Copied' : 'Share Link'}
-          </Button>
-
-          <Button variant="secondary" className="hidden sm:inline-flex" onClick={handleClose}>
-            Close
-          </Button>
         </div>
       </div>
-    ) : (
-      <Button variant="secondary" onClick={handleClose}>
-        Close
-      </Button>
-    )
+    </div>
   ) : undefined;
 
   return (

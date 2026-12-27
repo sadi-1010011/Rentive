@@ -7,23 +7,30 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod/v4';
-import { User, BellRing, ShieldCheck, KeyRound, LogOut, Palette } from 'lucide-react';
 import {
-  PageHeader,
+  BellRing,
+  ChevronRight,
+  Lock,
+  LogOut,
+  Palette,
+  ReceiptText,
+  Save,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { profileApi } from '@/api';
+import {
   Button,
+  Card,
+  CardContent,
   ConfirmDialog,
   FileUploadButton,
   Input,
-  SelectInput,
-  Card,
-  CardContent,
-  ThemeSwitcher,
+  PageHeader,
 } from '@/components/ui';
-import { AccountSecurityCard } from '@/components/profile/AccountSecurityCard';
-import { BillingSettingsCard } from '@/components/profile/BillingSettingsCard';
-import { SubscriptionCard } from '@/components/profile/SubscriptionCard';
-import { profileApi } from '@/api';
-import { CURRENCY_OPTIONS, DEFAULT_USER_NOTIFICATION_PREFS, TIMEZONE_OPTIONS } from '@/constants';
+import { DEFAULT_USER_NOTIFICATION_PREFS, ROUTES } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
 import { supabase } from '@/lib/supabase';
@@ -41,12 +48,41 @@ const profileFormSchema = profileSchema.extend({
 
 type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
+const SETTINGS_SHORTCUTS = [
+  {
+    id: 'general',
+    tab: 'general',
+    title: 'General & Appearance',
+    desc: 'Theme mode, currency & timezone',
+    icon: Palette,
+  },
+  {
+    id: 'notifications',
+    tab: 'notifications',
+    title: 'Notifications',
+    desc: 'SMS, email digest & inventory alerts',
+    icon: BellRing,
+  },
+  {
+    id: 'billing',
+    tab: 'billing',
+    title: 'Billing & Tax',
+    desc: 'Subscription plan, GST & invoice setup',
+    icon: ReceiptText,
+  },
+  {
+    id: 'security',
+    tab: 'security',
+    title: 'Security & Data',
+    desc: 'Password, workspace export & deletion',
+    icon: Lock,
+  },
+] as const;
+
 export default function Profile({ onLogout }: ProfileProps) {
+  const navigate = useNavigate();
   const { user, updateUser } = useAppStore();
 
-  const [notifications, setNotifications] = useState(
-    user?.notifications || { ...DEFAULT_USER_NOTIFICATION_PREFS },
-  );
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -85,9 +121,6 @@ export default function Profile({ onLogout }: ProfileProps) {
         timezone: user.timezone || 'IST',
         avatarUrl: user.avatar || '',
       });
-      if (user.notifications) {
-        setNotifications(user.notifications);
-      }
     }
   }, [user, reset]);
 
@@ -105,6 +138,9 @@ export default function Profile({ onLogout }: ProfileProps) {
     const cleanedPhone = values.phone?.trim() || '';
     const cleanedCompany = values.company?.trim() || '';
     const cleanedAvatar = values.avatarUrl?.trim() || '';
+    const preservedCurrency = user.currency || values.currency || 'INR';
+    const preservedTimezone = user.timezone || values.timezone || 'IST';
+    const preservedNotifications = user.notifications || { ...DEFAULT_USER_NOTIFICATION_PREFS };
 
     try {
       await profileApi.updateProfile({
@@ -112,10 +148,10 @@ export default function Profile({ onLogout }: ProfileProps) {
         email: cleanedEmail,
         phone: cleanedPhone,
         company: cleanedCompany,
-        currency: values.currency,
-        timezone: values.timezone,
+        currency: preservedCurrency,
+        timezone: preservedTimezone,
         avatarUrl: cleanedAvatar,
-        notifications,
+        notifications: preservedNotifications,
       });
 
       await supabase.auth.refreshSession();
@@ -125,13 +161,10 @@ export default function Profile({ onLogout }: ProfileProps) {
         email: cleanedEmail,
         phone: cleanedPhone,
         businessName: cleanedCompany,
-        currency: values.currency,
-        timezone: values.timezone,
-        notifications,
         avatar: cleanedAvatar,
       });
 
-      toast.success('Profile preferences saved successfully!');
+      toast.success('Profile updated successfully!');
     } catch (error: unknown) {
       const msg = getErrorMessage(error, 'An unexpected error occurred while saving.');
       setErrorMessage(msg);
@@ -144,8 +177,19 @@ export default function Profile({ onLogout }: ProfileProps) {
   return (
     <div className="animate-fadeIn space-y-4 md:space-y-6">
       <PageHeader
-        title="Global Workspace Hub"
-        subtitle="Configure your merchant profile and core business settings"
+        title="Profile"
+        subtitle="Manage your personal account and store operator details"
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            icon={<SettingsIcon className="h-4 w-4" />}
+            onClick={() => navigate(ROUTES.SETTINGS)}
+          >
+            Workspace Settings
+          </Button>
+        }
       />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 md:space-y-6">
@@ -168,26 +212,6 @@ export default function Profile({ onLogout }: ProfileProps) {
                 Merchant Account ID:{' '}
                 {user?.id ? `RNT-${user.id.substring(0, 6).toUpperCase()}` : 'RNT-902-11A'}
               </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-4 p-4 md:p-5">
-            <div className="border-edge flex items-center gap-2 border-b pb-2">
-              <Palette className="text-brand h-5 w-5" />
-              <h3 className="text-ink-muted text-xs font-bold tracking-widest uppercase">
-                Appearance
-              </h3>
-            </div>
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-ink text-sm font-semibold">Theme Mode</p>
-                <p className="text-ink-muted text-xs">
-                  Choose Light, Dark, or follow your device System setting.
-                </p>
-              </div>
-              <ThemeSwitcher layoutId="profileThemeSwitcher" />
             </div>
           </CardContent>
         </Card>
@@ -236,95 +260,6 @@ export default function Profile({ onLogout }: ProfileProps) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="space-y-4 p-4 md:p-5">
-            <h3 className="text-ink-muted border-edge border-b pb-2 text-xs font-bold tracking-widest uppercase">
-              Rental Preferences
-            </h3>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <SelectInput
-                label="Currency Module"
-                options={CURRENCY_OPTIONS}
-                registration={register('currency')}
-                error={errors.currency}
-              />
-              <SelectInput
-                label="Timezone Location"
-                options={TIMEZONE_OPTIONS}
-                registration={register('timezone')}
-                error={errors.timezone}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="space-y-3 p-4 md:space-y-4 md:p-5">
-            <div className="border-edge flex items-center gap-2 border-b pb-2">
-              <BellRing className="text-brand h-5 w-5" />
-              <h3 className="text-ink-subtle text-xs font-bold tracking-widest uppercase">
-                Dispatch Notification Alerts
-              </h3>
-            </div>
-            <div className="space-y-2 md:space-y-3">
-              {[
-                {
-                  key: 'smsAlerts' as const,
-                  title: 'SMS Handover Reminders',
-                  desc: 'Notify renters automatically 2 hours prior to checkout',
-                  checked: notifications.smsAlerts,
-                },
-                {
-                  key: 'emailAlerts' as const,
-                  title: 'Daily Activity Digest',
-                  desc: 'Receive comprehensive morning agendas via email',
-                  checked: notifications.emailAlerts,
-                },
-                {
-                  key: 'lowInventory' as const,
-                  title: 'Low Inventory / Overdue Warnings',
-                  desc: 'Warning alerts when stock utilization rises past 90%',
-                  checked: notifications.lowInventory,
-                },
-                {
-                  key: 'weeklyReports' as const,
-                  title: 'Weekly Summary Reports',
-                  desc: 'Receive weekly revenue and fleet utilization summaries',
-                  checked: notifications.weeklyReports,
-                },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="switch"
-                  aria-checked={item.checked}
-                  onClick={() =>
-                    setNotifications((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
-                  }
-                  className="hover:bg-surface-alt dark:hover:bg-surface-muted flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl p-2.5 text-left transition-colors md:p-3"
-                >
-                  <div>
-                    <span className="text-ink block text-sm font-semibold">{item.title}</span>
-                    <span className="text-ink-muted text-xs">{item.desc}</span>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ${
-                      item.checked ? 'bg-brand' : 'bg-edge-strong'
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                        item.checked ? 'translate-x-5' : 'translate-x-0'
-                      }`}
-                    />
-                  </span>
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
         <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
           <Button
             type="button"
@@ -340,10 +275,10 @@ export default function Profile({ onLogout }: ProfileProps) {
             variant="primary"
             size="lg"
             loading={isSaving}
-            icon={<KeyRound className="h-4 w-4" />}
-            className="w-full min-w-52 sm:w-auto"
+            icon={<Save className="h-4 w-4" />}
+            className="w-full min-w-48 sm:w-auto"
           >
-            Save Profile Settings
+            Save Profile
           </Button>
         </div>
 
@@ -357,11 +292,49 @@ export default function Profile({ onLogout }: ProfileProps) {
         )}
       </form>
 
-      <SubscriptionCard />
-
-      <BillingSettingsCard />
-
-      <AccountSecurityCard onAccountDeleted={onLogout} />
+      <Card>
+        <CardContent className="space-y-3 p-4 md:p-5">
+          <div className="border-edge flex items-center justify-between gap-2 border-b pb-2">
+            <div className="flex items-center gap-2">
+              <SettingsIcon className="text-brand h-4.5 w-4.5" />
+              <h3 className="text-ink-muted text-xs font-bold tracking-widest uppercase">
+                Workspace Settings
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.SETTINGS)}
+              className="text-brand-text hover:text-brand-hover cursor-pointer text-xs font-bold hover:underline"
+            >
+              Open All
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {SETTINGS_SHORTCUTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigate(`${ROUTES.SETTINGS}?tab=${item.tab}`)}
+                  className="bg-surface-field border-edge hover:border-brand/40 hover:bg-surface-muted group flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 active:scale-[0.99]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="bg-brand-tint text-brand-text flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+                      <Icon className="h-4.5 w-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-ink truncate text-sm font-bold">{item.title}</p>
+                      <p className="text-ink-muted truncate text-xs">{item.desc}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="text-ink-faint group-hover:text-brand h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       <ConfirmDialog
         isOpen={showLogoutConfirm}

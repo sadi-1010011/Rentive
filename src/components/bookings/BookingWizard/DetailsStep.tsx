@@ -348,7 +348,7 @@ export function DetailsStep({
               />
               {!shopStateConfigured && (
                 <p className="text-ink-muted text-[11px]">
-                  Set Shop State in Profile → Tax, GST &amp; Invoice Settings to split GST into
+                  Set Shop State in Settings → Billing &amp; Tax to split GST into
                   CGST + SGST or IGST.
                 </p>
               )}

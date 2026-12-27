@@ -1,4 +1,13 @@
-import { BarChart3, CalendarDays, FolderTree, Sparkles, User, Users, Wrench } from 'lucide-react';
+import {
+  BarChart3,
+  CalendarDays,
+  FolderTree,
+  Settings,
+  Sparkles,
+  User,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Modal, ThemeSwitcher } from '@/components/ui';
@@ -52,8 +61,15 @@ const WORKSPACE_ITEMS = [
     id: 'profile',
     path: ROUTES.PROFILE,
     label: 'Profile',
-    desc: 'Store & currency',
+    desc: 'Account & operator',
     icon: User,
+  },
+  {
+    id: 'settings',
+    path: ROUTES.SETTINGS,
+    label: 'Settings',
+    desc: 'Theme, GST & plan',
+    icon: Settings,
   },
 ] as const;
 
@@ -91,22 +107,33 @@ export function WorkspaceMenuModal({
                   onClose();
                   navigate(item.path);
                 }}
-                className={`flex cursor-pointer flex-col items-start gap-2.5 rounded-2xl border p-3.5 text-left transition-colors ${
+                className={`flex cursor-pointer gap-2.5 rounded-2xl border p-3.5 text-left transition-colors ${
+                  item.id === 'settings' ? 'col-span-2 flex-row items-center' : 'flex-col items-start'
+                } ${
                   isActive
                     ? 'bg-brand-tint border-brand/30 text-brand-text'
                     : 'bg-surface-field border-edge text-ink hover:bg-surface-muted'
                 }`}
               >
-                <div className="flex w-full items-center justify-between">
+                <div
+                  className={`flex items-center justify-between ${
+                    item.id === 'settings' ? 'shrink-0' : 'w-full'
+                  }`}
+                >
                   <div className="bg-surface border-edge text-brand-text flex h-9 w-9 items-center justify-center rounded-xl border">
                     <Icon className="h-4.5 w-4.5" />
                   </div>
-                  {isActive && <Sparkles className="text-brand-text h-3.5 w-3.5" />}
+                  {item.id !== 'settings' && isActive && (
+                    <Sparkles className="text-brand-text h-3.5 w-3.5" />
+                  )}
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="text-ink block text-sm font-bold">{item.label}</span>
-                  <span className="text-ink-muted text-[11px]">{item.desc}</span>
+                  <span className="text-ink-muted block truncate text-[11px]">{item.desc}</span>
                 </div>
+                {item.id === 'settings' && isActive && (
+                  <Sparkles className="text-brand-text h-3.5 w-3.5 shrink-0" />
+                )}
               </motion.button>
             );
           })}

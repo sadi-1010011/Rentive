@@ -36,14 +36,16 @@ export function AssetHeroGallery({
       </section>
 
       <section className="hidden p-1 md:block" data-purpose="product-info">
-        <div className="flex items-start justify-between">
-          <div>
-            <h2 className="text-ink text-2xl font-bold">{asset.name}</h2>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 title={asset.name} className="text-ink break-words text-2xl font-bold">
+              {asset.name}
+            </h2>
             <p className="text-ink-subtle mt-1 text-sm">
               SKU: <span className="text-ink font-bold">{asset.sku}</span>
             </p>
           </div>
-          <div className="flex">
+          <div className="flex shrink-0">
             <StatusBadge status={effectiveStatus} type="asset" />
           </div>
         </div>

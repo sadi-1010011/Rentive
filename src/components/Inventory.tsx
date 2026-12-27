@@ -224,7 +224,7 @@ export default function Inventory() {
 
   return (
     <>
-      <div className="animate-fadeIn space-y-4 md:space-y-6 md:pb-24">
+      <div className="animate-fadeIn space-y-4 md:space-y-6 md:pb-28">
         {!showAddForm ? (
           <>
             <PageHeader
@@ -437,6 +437,7 @@ export default function Inventory() {
                   totalPages={Math.max(1, Math.ceil(filteredAssets.length / DEFAULT_PAGE_SIZE))}
                   total={filteredAssets.length}
                   limit={DEFAULT_PAGE_SIZE}
+                  className="md:pr-24"
                   onPageChange={(nextPage) => {
                     setPage(nextPage);
                     window.scrollTo({ top: 0, behavior: 'smooth' });

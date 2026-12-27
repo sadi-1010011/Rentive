@@ -10,12 +10,17 @@ import {
   type PricingCurrency,
 } from '@/constants/marketing';
 import { trackEvent } from '@/lib/analytics';
+import { getStoredBillingCycle, setStoredBillingCycle } from '@/lib/billingPreference';
 import { EASE_OUT_EXPO, SPRING_SNAPPY, VIEWPORT_ONCE } from '@/lib/motion';
 
 const CURRENCIES: PricingCurrency[] = ['INR', 'USD', 'EUR', 'GBP'];
 
 export function PricingSection() {
-  const [annual, setAnnual] = useState(true);
+  const [annual, setAnnualState] = useState(() => getStoredBillingCycle() === 'annual');
+  const setAnnual = (nextAnnual: boolean) => {
+    setAnnualState(nextAnnual);
+    setStoredBillingCycle(nextAnnual ? 'annual' : 'monthly');
+  };
   const [currency, setCurrency] = useState<PricingCurrency>('INR');
 
   const meta = PRICING_CURRENCY_META[currency];

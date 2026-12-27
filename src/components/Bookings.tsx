@@ -861,7 +861,7 @@ export default function Bookings() {
 
   return (
     <>
-      <div className="animate-fadeIn space-y-4 md:space-y-6 md:pb-24">
+      <div className="animate-fadeIn space-y-4 md:space-y-6 md:pb-28">
         {isMainDashboardVisible && (
           <>
             <PageHeader
@@ -1018,6 +1018,7 @@ export default function Bookings() {
                   totalPages={Math.max(1, Math.ceil(filteredBookings.length / DEFAULT_PAGE_SIZE))}
                   total={filteredBookings.length}
                   limit={DEFAULT_PAGE_SIZE}
+                  className="md:pr-24"
                   onPageChange={(nextPage) => {
                     setPage(nextPage);
                     window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -37,6 +37,7 @@ const CustomerDetails = lazy(workspaceRouteLoaders[ROUTES.CUSTOMER_DETAIL]);
 const Bookings = lazy(workspaceRouteLoaders[ROUTES.BOOKINGS]);
 const Analytics = lazy(workspaceRouteLoaders[ROUTES.ANALYTICS]);
 const Profile = lazy(workspaceRouteLoaders[ROUTES.PROFILE]);
+const Settings = lazy(workspaceRouteLoaders[ROUTES.SETTINGS]);
 const Notifications = lazy(workspaceRouteLoaders[ROUTES.NOTIFICATIONS]);
 const CalendarView = lazy(workspaceRouteLoaders[ROUTES.CALENDAR]);
 
@@ -63,6 +64,7 @@ const PROTECTED_PREFIXES = [
   ROUTES.CALENDAR,
   ROUTES.NOTIFICATIONS,
   ROUTES.PROFILE,
+  ROUTES.SETTINGS,
 ] as const;
 
 function isKnownProtectedPath(pathname: string): boolean {
@@ -229,6 +231,7 @@ export default function App() {
             <Route path={ROUTES.BOOKINGS} element={<Bookings />} />
             <Route path={ROUTES.ANALYTICS} element={<Analytics />} />
             <Route path={ROUTES.PROFILE} element={<Profile onLogout={logout} />} />
+            <Route path={ROUTES.SETTINGS} element={<Settings onLogout={logout} />} />
             <Route path={ROUTES.NOTIFICATIONS} element={<Notifications />} />
             <Route path={ROUTES.CALENDAR} element={<CalendarView />} />
             <Route path="*" element={<Navigate to={ROUTES.DASHBOARD} replace />} />

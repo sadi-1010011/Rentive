@@ -28,6 +28,7 @@ export const ROUTES = {
   CALENDAR: '/calendar',
   NOTIFICATIONS: '/notifications',
   PROFILE: '/profile',
+  SETTINGS: '/settings',
 } as const;
 
 export function getAssetDetailsRoute(assetId: string): string {
@@ -396,6 +397,7 @@ export const PAYMENT_STATUS_STYLES: Record<string, StatusStyleEntry> = {
 
 export const STORAGE_KEYS = {
   THEME: 'rentive-theme',
+  BILLING_CYCLE: 'rentive_billing_cycle',
   SPLASH_SEEN: 'rentive_splash_seen',
   ASSETS: 'rentive_assets',
   BOOKINGS: 'rentive_bookings',

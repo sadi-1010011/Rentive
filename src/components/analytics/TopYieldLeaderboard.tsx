@@ -30,7 +30,9 @@ export function TopYieldLeaderboard({
                 <img src={asset.image} alt={asset.name} className="h-full w-full object-cover" />
               </div>
               <div className="min-w-0 flex-1">
-                <strong className="text-ink block truncate text-sm font-bold">{asset.name}</strong>
+                <strong title={asset.name} className="text-ink block truncate text-sm font-bold">
+                  {asset.name}
+                </strong>
                 <span className="text-ink-muted block font-mono text-[11px]">{asset.id}</span>
                 <span className="text-success text-[11px] font-semibold">
                   {asset.insurance}
@@ -77,7 +79,7 @@ export function TopYieldLeaderboard({
                         />
                       </div>
                       <div className="min-w-0">
-                        <strong className="block max-w-[260px] truncate font-bold">
+                        <strong title={asset.name} className="block max-w-[260px] truncate font-bold">
                           {asset.name}
                         </strong>
                         <span className="text-ink-muted block text-[10px]">
