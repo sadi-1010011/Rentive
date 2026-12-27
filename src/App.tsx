@@ -11,7 +11,13 @@ import { getWorkspaceScope, useUnreadNotificationCountQuery } from '@/hooks/quer
 import { hasAuthCallbackParams } from '@/lib/authCallback';
 import { prefetchCoreRoutesOnIdle, workspaceRouteLoaders } from '@/lib/routePrefetch';
 import { AppShell } from '@/components/layout';
-import { BrandLoader, PwaStatusBanner, RouteSkeleton, type PwaInstallPlacement } from '@/components/shared';
+import {
+  BrandLoader,
+  PublicRouteSkeleton,
+  PwaStatusBanner,
+  RouteSkeleton,
+  type PwaInstallPlacement,
+} from '@/components/shared';
 
 import LandingPage from './components/landing/LandingPage';
 import Splash from './components/Splash';
@@ -125,7 +131,7 @@ export default function App() {
     );
   } else if (location.pathname === ROUTES.VERIFY_EMAIL) {
     content = (
-      <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+      <Suspense fallback={<RouteFallback label="Loading page" />}>
         <VerifyEmailPage />
       </Suspense>
     );
@@ -134,7 +140,7 @@ export default function App() {
       isAuthenticated === null && !isPasswordRecovery ? (
         <RouteFallback label="Checking reset session" />
       ) : (
-        <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+        <Suspense fallback={<RouteFallback label="Loading page" />}>
           <ResetPasswordPage
             hasSession={Boolean(isAuthenticated || isPasswordRecovery)}
             onPasswordReset={clearPasswordRecovery}
@@ -145,31 +151,31 @@ export default function App() {
     content = <LandingPage isAuthenticated={isAuthenticated === true} />;
   } else if (location.pathname === ROUTES.ABOUT) {
     content = (
-      <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+      <Suspense fallback={<PublicRouteSkeleton />}>
         <AboutPage isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   } else if (location.pathname === ROUTES.CONTACT) {
     content = (
-      <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+      <Suspense fallback={<PublicRouteSkeleton />}>
         <ContactPage isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   } else if (location.pathname === ROUTES.PRIVACY) {
     content = (
-      <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+      <Suspense fallback={<PublicRouteSkeleton />}>
         <PrivacyPolicy isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   } else if (location.pathname === ROUTES.TERMS) {
     content = (
-      <Suspense fallback={<RouteFallback label="Loading page" delayMs={180} />}>
+      <Suspense fallback={<PublicRouteSkeleton />}>
         <TermsOfService isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   } else if (location.pathname.startsWith('/i/')) {
     content = (
-      <Suspense fallback={<RouteFallback label="Loading invoice" delayMs={180} />}>
+      <Suspense fallback={<PublicRouteSkeleton />}>
         <Routes location={location}>
           <Route path={ROUTES.PUBLIC_INVOICE} element={<PublicInvoicePage />} />
           <Route path="*" element={<NotFoundPage isAuthenticated={isAuthenticated === true} />} />

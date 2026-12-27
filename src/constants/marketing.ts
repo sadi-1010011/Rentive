@@ -261,7 +261,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How do the free trial, cancellations, refunds, and data retention work?',
     answer:
-      'Every plan starts with a 14-day free trial with no credit card required. You can cancel anytime, and cancellations take effect at the end of your current billing period. Subscription fees are non-refundable for partial billing periods except where required by law. After a trial ends or subscription expires, workspace access pauses until you choose a plan; you may contact support to request a data export or permanent deletion.',
+      'Every plan starts with a 14-day free trial with no credit card required. You can cancel anytime, and cancellations take effect at the end of your current billing period. Subscription fees are non-refundable for partial billing periods except where required by law. After trial/subscription expiry or cancellation, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
   },
   {
     question: 'How can I reach support or request a walkthrough?',

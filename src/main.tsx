@@ -5,8 +5,16 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
 import { initTheme } from './hooks/useTheme';
+import { tryAutoReloadForChunkError } from './lib/chunkRecovery';
 import { queryClient } from './lib/queryClient';
 import './index.css';
+
+// Recover once automatically if a lazy-loaded Vite chunk is missing after a fresh deploy.
+window.addEventListener('vite:preloadError', (event) => {
+  if (tryAutoReloadForChunkError()) {
+    event.preventDefault();
+  }
+});
 
 initTheme();
 

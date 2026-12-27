@@ -57,8 +57,8 @@ const SECTIONS = [
     id: 'retention-deletion',
     title: '7. Data Retention & Account Deletion',
     body: [
-      'We retain your workspace data for as long as your account remains active or as needed to provide the service. After a free trial ends or a paid subscription expires, workspace access pauses until a plan is selected. While signed in, you can download a JSON or CSV export of your assets, customers, bookings, payment ledger, and invoice metadata from Settings → Security & Data → Export Workspace Data, and download PDF invoices.',
-      'You can permanently delete your account and workspace records (including uploaded ID document files in storage) directly from Settings → Security & Data → Delete Account & Data by typing DELETE, or by emailing support from your registered address.',
+      'We retain your workspace data for as long as your account remains active or as needed to provide the service. After trial/subscription expiry or cancellation, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
+      'While signed in, you can download a JSON or CSV export of your assets, customers, bookings, payment ledger, and invoice metadata from Settings → Security & Data → Export Workspace Data, and download PDF invoices. You can also delete your account and workspace records (including uploaded ID document files in storage) from Settings → Security & Data → Delete Account & Data by typing DELETE, except where a longer retention period is required by law, tax, security, or dispute-resolution obligations.',
     ],
   },
   {

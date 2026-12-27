@@ -1,9 +1,17 @@
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { SUPPORT_CONTACT } from '@/constants';
+import {
+  isChunkLoadError,
+  reloadFreshApp,
+  tryAutoReloadForChunkError,
+} from '@/lib/chunkRecovery';
+import { BrandLoader } from './BrandLoader';
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  isChunkError: boolean;
+  autoReloading: boolean;
   message: string;
 }
 
@@ -13,20 +21,43 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = {
+      hasError: false,
+      isChunkError: false,
+      autoReloading: false,
+      message: '',
+    };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const isChunkError = isChunkLoadError(error);
     return {
       hasError: true,
+      isChunkError,
+      autoReloading: false,
       message: error?.message || 'An unexpected error occurred while rendering this page.',
     };
+  }
+
+  override componentDidCatch(error: Error): void {
+    if (isChunkLoadError(error) && tryAutoReloadForChunkError()) {
+      this.setState({ autoReloading: true });
+    }
   }
 
   override render() {
     if (!this.state.hasError) {
       return this.props.children;
     }
+
+    if (this.state.autoReloading) {
+      return <BrandLoader label="Updating to latest version" />;
+    }
+
+    const heading = this.state.isChunkError ? 'Update available' : 'Something went wrong';
+    const description = this.state.isChunkError
+      ? 'A newer version of Rentive was deployed and this page could not load automatically. Reload to fetch the latest files.'
+      : this.state.message;
 
     return (
       <div className="bg-canvas text-ink flex min-h-screen flex-col items-center justify-center px-4 text-center">
@@ -35,14 +66,12 @@ export class ErrorBoundary extends React.Component<
             <AlertTriangle className="h-6 w-6" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="font-display text-xl font-bold">Something went wrong</h1>
-            <p className="text-ink-secondary text-xs leading-relaxed break-words">
-              {this.state.message}
-            </p>
+            <h1 className="font-display text-xl font-bold">{heading}</h1>
+            <p className="text-ink-secondary text-xs leading-relaxed break-words">{description}</p>
           </div>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => reloadFreshApp()}
             className="bg-brand hover:bg-brand-hover text-brand-contrast inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition-colors"
           >
             <RefreshCw className="h-4 w-4" />

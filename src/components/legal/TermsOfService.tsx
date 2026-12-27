@@ -32,7 +32,7 @@ const SECTIONS = [
     title: '4. Free Trial, Subscriptions & Billing',
     body: [
       'New workspaces may start with a 14-day free trial with no credit card required. Paid subscription tiers (Starter, Growth, Business, or custom arrangements) are billed monthly or annually at the GST-inclusive prices displayed on our pricing page, with no extra GST added at checkout.',
-      'You may cancel anytime; cancellations take effect at the end of the current billing period. Subscription fees are non-refundable for partial billing periods except where required by applicable law. After a trial ends or subscription expires, workspace access pauses until a plan is selected; you may request export or deletion of your data via support.',
+      'You may cancel anytime; cancellations take effect at the end of the current billing period. Subscription fees are non-refundable for partial billing periods except where required by applicable law. After trial/subscription expiry or cancellation, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
     ],
   },
   {

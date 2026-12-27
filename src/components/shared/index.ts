@@ -9,5 +9,5 @@ export { PwaStatusBanner, type PwaInstallPlacement } from './PwaStatusBanner';
 export { QueryErrorState, ServerWakeBanner } from './QueryState';
 export { ReturnBookingModal } from './ReturnBookingModal';
 export { RouteProgressBar } from './RouteProgressBar';
-export { RouteSkeleton } from './RouteSkeleton';
+export { PublicRouteSkeleton, RouteSkeleton } from './RouteSkeleton';
 export { SeoHead } from './SeoHead';
