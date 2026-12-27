@@ -50,7 +50,8 @@ import {
 } from '@/hooks/queries';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
-import { getCurrencySymbol } from '@/lib/utils';
+import { computeCustomerBookingStats } from '@/lib/domain';
+import { formatCurrency, getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { CustomerTier } from '@/types';
 
@@ -133,30 +134,10 @@ export default function CustomerDetails() {
     setEditAvatar(customer.avatar || '');
   }, [customer]);
 
-  const lifetimeStats = useMemo(() => {
-    let collected = 0;
-    let totalBilled = 0;
-    let activeCount = 0;
-    let outstanding = 0;
-    for (const b of customerBookings) {
-      const ledger = getBookingLedger(b);
-      if (b.status !== 'Draft') {
-        collected += ledger.collected;
-        outstanding += ledger.amountDue;
-        totalBilled += ledger.totalCharged;
-      }
-      if (b.status === 'Active' || b.status === 'Out for Delivery') {
-        activeCount += 1;
-      }
-    }
-    return {
-      collected,
-      outstanding,
-      totalBilled,
-      activeCount,
-      totalBookings: bookingsTotal || customerBookings.length,
-    };
-  }, [customerBookings, bookingsTotal]);
+  const lifetimeStats = useMemo(
+    () => computeCustomerBookingStats(customerBookings),
+    [customerBookings],
+  );
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,30 +286,55 @@ export default function CustomerDetails() {
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 sm:gap-5">
-            <div
-              className="min-w-0"
-              title={`Total Billed: ${currencySymbol}${Math.round(lifetimeStats.totalBilled).toLocaleString()}`}
-            >
-              <p className="text-ink-muted text-[10px] font-bold uppercase">Collected</p>
-              <p className="text-ink truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
-                {currencySymbol}
-                {Math.round(lifetimeStats.collected).toLocaleString()}
-              </p>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-5">
+              <div className="min-w-0">
+                <p className="text-ink-muted text-[10px] font-bold uppercase">Total Billed</p>
+                <p className="text-ink truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
+                  {formatCurrency(lifetimeStats.totalBilled, currencySymbol)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-ink-muted text-[10px] font-bold uppercase">Collected</p>
+                <p className="text-ink truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
+                  {formatCurrency(lifetimeStats.collected, currencySymbol)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-ink-muted text-[10px] font-bold uppercase">Outstanding</p>
+                <p className="text-danger truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
+                  {formatCurrency(lifetimeStats.outstanding, currencySymbol)}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-ink-muted text-[10px] font-bold uppercase">Rentals</p>
+                <p className="text-brand-text truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
+                  {lifetimeStats.bookingCount}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-ink-muted text-[10px] font-bold uppercase">Outstanding</p>
-              <p className="text-danger truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
-                {currencySymbol}
-                {Math.round(lifetimeStats.outstanding).toLocaleString()}
+            {(lifetimeStats.cancelledCount > 0 || lifetimeStats.cancelledCollected > 0 || lifetimeStats.overpaid > 0) && (
+              <p className="text-ink-muted text-[11px] tabular-nums">
+                {[
+                  lifetimeStats.cancelledCount > 0
+                    ? `Cancelled (${lifetimeStats.cancelledCount}) excluded${
+                        lifetimeStats.cancelledCollected > 0
+                          ? ` · ${formatCurrency(lifetimeStats.cancelledCollected, currencySymbol)} collected on cancelled`
+                          : ''
+                      }${
+                        lifetimeStats.cancelledBilled > 0
+                          ? ` · ${formatCurrency(lifetimeStats.cancelledBilled, currencySymbol)} billed on cancelled`
+                          : ''
+                      }`
+                    : null,
+                  lifetimeStats.overpaid > 0
+                    ? `Overpaid credit: ${formatCurrency(lifetimeStats.overpaid, currencySymbol)}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
-            </div>
-            <div className="min-w-0">
-              <p className="text-ink-muted text-[10px] font-bold uppercase">Rentals</p>
-              <p className="text-brand-text truncate text-sm font-bold tabular-nums sm:text-base md:text-lg">
-                {lifetimeStats.totalBookings}
-              </p>
-            </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -390,16 +396,17 @@ export default function CustomerDetails() {
                   <div className="flex items-center justify-between gap-4 sm:justify-end">
                     <div
                       className="text-left sm:text-right"
-                      title={`Total Billed: ${currencySymbol}${ledger.totalCharged.toLocaleString()}`}
+                      title={`Total Billed: ${formatCurrency(ledger.totalCharged, currencySymbol)}`}
                     >
                       <p className="text-ink text-sm font-bold tabular-nums">
-                        {currencySymbol}
-                        {ledger.collected.toLocaleString()}
+                        {formatCurrency(ledger.collected, currencySymbol)}
                       </p>
                       <p className="text-ink-muted text-[11px] tabular-nums">
-                        {ledger.amountDue > 0
-                          ? `Outstanding: ${currencySymbol}${ledger.amountDue.toLocaleString()}`
-                          : 'Settled'}
+                        {booking.status === 'Cancelled'
+                          ? 'Cancelled (excluded)'
+                          : ledger.amountDue > 0
+                            ? `Outstanding: ${formatCurrency(ledger.amountDue, currencySymbol)}`
+                            : 'Settled'}
                       </p>
                     </div>
                     <ExternalLink className="text-ink-faint h-4 w-4 shrink-0" />

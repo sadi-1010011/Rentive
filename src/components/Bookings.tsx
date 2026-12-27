@@ -600,6 +600,7 @@ export default function Bookings() {
         sku: a.sku,
         rate: a.rate,
       })),
+      ledger: apiBooking?.ledger,
     });
 
     if (editingDraftId) {
@@ -1137,28 +1138,41 @@ export default function Bookings() {
           onClose={() => setShowCalendarPicker(false)}
         />
 
-        {showSuccessScreen && (
-          <BookingSuccessView
-            customer={selectedCustomer}
-            bookingIds={lastCreatedBookingIds}
-            advancePaid={advanceNum}
-            securityDeposit={depositNum}
-            balanceDue={balanceDue}
-            currencySymbol={currencySymbol}
-            onViewDetails={(targetId) => {
-              setShowSuccessScreen(false);
-              resetWizardState();
-              setActiveTab('Upcoming');
-              const found = bookings.find((b) => b.id === targetId) || lastCreatedBooking;
-              if (found) setViewingBooking(found);
-            }}
-            onBackToBookings={() => {
-              setShowSuccessScreen(false);
-              resetWizardState();
-              setActiveTab('Upcoming');
-            }}
-          />
-        )}
+        {showSuccessScreen && (() => {
+          const createdLedger = lastCreatedBooking ? getBookingLedger(lastCreatedBooking) : null;
+          const confirmationCustomer = lastCreatedBooking
+            ? {
+                id: lastCreatedBooking.customerId || '',
+                name: lastCreatedBooking.customerName,
+                email: lastCreatedBooking.customerEmail,
+                phone: lastCreatedBooking.customerPhone || '',
+                avatar: lastCreatedBooking.customerAvatar,
+                tier: lastCreatedBooking.customerTier,
+              }
+            : selectedCustomer;
+          return (
+            <BookingSuccessView
+              customer={confirmationCustomer}
+              bookingIds={lastCreatedBookingIds}
+              advancePaid={createdLedger?.paymentsCollected ?? lastCreatedBooking?.advancePaid ?? 0}
+              securityDeposit={createdLedger?.depositHeld ?? lastCreatedBooking?.securityDeposit ?? 0}
+              balanceDue={createdLedger?.amountDue ?? 0}
+              currencySymbol={currencySymbol}
+              onViewDetails={(targetId) => {
+                setShowSuccessScreen(false);
+                resetWizardState();
+                setActiveTab('Upcoming');
+                const found = bookings.find((b) => b.id === targetId) || lastCreatedBooking;
+                if (found) setViewingBooking(found);
+              }}
+              onBackToBookings={() => {
+                setShowSuccessScreen(false);
+                resetWizardState();
+                setActiveTab('Upcoming');
+              }}
+            />
+          );
+        })()}
 
         <BookingDetailsModal
           booking={activeViewingBooking}

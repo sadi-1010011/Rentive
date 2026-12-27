@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { getBookingLedger } from '@/api/mappers';
 import { BookingSuccessView } from '@/components/bookings/BookingSuccessView';
-import type { Customer } from '@/types';
+import type { Booking, Customer } from '@/types';
 
 const customer: Customer = {
   id: 'c-1',
@@ -53,5 +54,94 @@ describe('BookingSuccessView', () => {
     expect(screen.getByText('Security Deposit (held, refundable)')).toBeInTheDocument();
     expect(screen.getByText('₹5,000')).toBeInTheDocument();
     expect(screen.getByText('₹1,950')).toBeInTheDocument();
+  });
+
+  it('regression: partially-paid booking reads ₹980 due from ledger (same source as detail modal, never ₹0 after wizard reset)', () => {
+    const partiallyPaidBooking: Booking = {
+      id: 'fabd8b67-ea8d-4b38-924c-981527ced937',
+      customerId: customer.id,
+      customerName: customer.name,
+      customerEmail: customer.email,
+      customerPhone: customer.phone,
+      customerTier: customer.tier,
+      assetName: 'S1TEST Lens Beta',
+      startDate: '10 Jan 2027',
+      endDate: '10 Jan 2027',
+      status: 'Ready for Pickup',
+      details: '',
+      total: 1180,
+      subtotal: 1000,
+      taxAmount: 180,
+      taxRate: 18,
+      advancePaid: 200,
+      securityDeposit: 500,
+      deliveryType: 'Pickup',
+      insuranceType: 'None',
+      ledger: {
+        rentCharged: 1180,
+        lateFees: 0,
+        damageFees: 0,
+        extraFees: 0,
+        totalCharged: 1180,
+        paymentsCollected: 200,
+        depositApplied: 0,
+        collected: 200,
+        amountDue: 980,
+        overpaid: 0,
+        depositHeld: 500,
+        depositRefunded: 0,
+        depositBalance: 500,
+      },
+    };
+
+    // Mirrors Bookings.tsx after resetWizardState(): reads strictly from lastCreatedBooking ledger.
+    const ledger = getBookingLedger(partiallyPaidBooking);
+    const { rerender } = render(
+      <BookingSuccessView
+        customer={customer}
+        bookingIds={[partiallyPaidBooking.id]}
+        advancePaid={ledger.paymentsCollected}
+        securityDeposit={ledger.depositHeld}
+        balanceDue={ledger.amountDue}
+        currencySymbol="₹"
+        onViewDetails={vi.fn()}
+        onBackToBookings={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Amount Paid')).toBeInTheDocument();
+    expect(screen.getByText('₹200')).toBeInTheDocument();
+    expect(screen.getByText('₹500')).toBeInTheDocument();
+    expect(screen.getByText('Total Balance Due')).toBeInTheDocument();
+    expect(screen.getByText('₹980')).toBeInTheDocument();
+    expect(screen.queryByText('₹0')).not.toBeInTheDocument();
+
+    // Unpaid ₹1,180 booking
+    const unpaidBooking: Booking = {
+      ...partiallyPaidBooking,
+      id: '2b5baaa8-fc4a-4010-a3fb-06cfcae8a8e7',
+      advancePaid: 0,
+      ledger: {
+        ...partiallyPaidBooking.ledger!,
+        paymentsCollected: 0,
+        collected: 0,
+        amountDue: 1180,
+      },
+    };
+    const unpaidLedger = getBookingLedger(unpaidBooking);
+    rerender(
+      <BookingSuccessView
+        customer={customer}
+        bookingIds={['2b5baaa8-fc4a-4010-a3fb-06cfcae8a8e7']}
+        advancePaid={unpaidLedger.paymentsCollected}
+        securityDeposit={unpaidLedger.depositHeld}
+        balanceDue={unpaidLedger.amountDue}
+        currencySymbol="₹"
+        onViewDetails={vi.fn()}
+        onBackToBookings={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('₹1,180')).toBeInTheDocument();
+    expect(screen.queryByText('₹0')).not.toBeInTheDocument();
   });
 });

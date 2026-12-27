@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { ChevronRight, Mail, MessageCircle, Phone, Plus, Users } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getBookingLedger } from '@/api/mappers';
 import { QueryErrorState, ServerWakeBanner } from '@/components/shared';
 import {
   Button,
@@ -36,7 +35,8 @@ import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { EASE_OUT_EXPO } from '@/lib/motion';
-import { getCurrencySymbol } from '@/lib/utils';
+import { buildCustomerStatsMap, emptyCustomerBookingStats } from '@/lib/domain';
+import { formatCurrency, getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { CustomerTier } from '@/types';
 
@@ -119,43 +119,7 @@ export default function Customers() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [idDocUrl, setIdDocUrl] = useState('');
 
-  const statsByCustomer = useMemo(() => {
-    const map: Record<
-      string,
-      {
-        count: number;
-        collected: number;
-        outstanding: number;
-        totalBilled: number;
-        active: number;
-      }
-    > = {};
-    for (const b of bookings) {
-      if (!b.customerId) continue;
-      if (!map[b.customerId]) {
-        map[b.customerId] = {
-          count: 0,
-          collected: 0,
-          outstanding: 0,
-          totalBilled: 0,
-          active: 0,
-        };
-      }
-      const ledger = getBookingLedger(b);
-      if (b.status !== 'Draft') {
-        map[b.customerId].collected += ledger.collected;
-        map[b.customerId].outstanding += ledger.amountDue;
-        map[b.customerId].totalBilled += ledger.totalCharged;
-      }
-      if (b.status !== 'Cancelled' && b.status !== 'Draft') {
-        map[b.customerId].count += 1;
-      }
-      if (b.status === 'Active' || b.status === 'Out for Delivery') {
-        map[b.customerId].active += 1;
-      }
-    }
-    return map;
-  }, [bookings]);
+  const statsByCustomer = useMemo(() => buildCustomerStatsMap(bookings), [bookings]);
 
   const resetForm = () => {
     setName('');
@@ -329,13 +293,7 @@ export default function Customers() {
         <>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {customers.map((customer, index) => {
-              const stats = statsByCustomer[customer.id] || {
-                count: 0,
-                collected: 0,
-                outstanding: 0,
-                totalBilled: 0,
-                active: 0,
-              };
+              const stats = statsByCustomer[customer.id] || emptyCustomerBookingStats();
               const tierStyle = CUSTOMER_TIER_STYLES[customer.tier] || CUSTOMER_TIER_STYLES.Standard;
               const kycStyle =
                 KYC_STATUS_STYLES[customer.kycStatus || 'Pending'] || KYC_STATUS_STYLES.Pending;
@@ -387,9 +345,9 @@ export default function Customers() {
                       >
                         KYC: {customer.kycStatus || 'Pending'}
                       </span>
-                      {stats.active > 0 && (
+                      {stats.activeCount > 0 && (
                         <span className="bg-brand-tint text-brand-text border-brand/30 rounded-full border px-2 py-0.5 text-[10px] font-bold">
-                          {stats.active} Active
+                          {stats.activeCount} Active
                         </span>
                       )}
                     </div>
@@ -401,7 +359,15 @@ export default function Customers() {
                       title={
                         bookingsQuery.isLoading || bookingsQuery.isError
                           ? undefined
-                          : `Total Billed: ${currencySymbol}${Math.round(stats.totalBilled).toLocaleString()} · ${stats.count} booking${stats.count === 1 ? '' : 's'}`
+                          : `Total Billed: ${formatCurrency(stats.totalBilled, currencySymbol)} · ${stats.bookingCount} booking${stats.bookingCount === 1 ? '' : 's'}${
+                              stats.cancelledCount > 0
+                                ? ` · ${stats.cancelledCount} cancelled excluded${
+                                    stats.cancelledCollected > 0
+                                      ? ` (${formatCurrency(stats.cancelledCollected, currencySymbol)} collected)`
+                                      : ''
+                                  }`
+                                : ''
+                            }`
                       }
                     >
                       <span className="text-ink-muted block text-[10px] uppercase">Collected</span>
@@ -412,13 +378,11 @@ export default function Customers() {
                       ) : (
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           <span className="text-ink font-bold tabular-nums">
-                            {currencySymbol}
-                            {Math.round(stats.collected).toLocaleString()}
+                            {formatCurrency(stats.collected, currencySymbol)}
                           </span>
                           {stats.outstanding > 0 && (
                             <span className="text-danger text-[10.5px] font-semibold tabular-nums">
-                              Due {currencySymbol}
-                              {Math.round(stats.outstanding).toLocaleString()}
+                              Due {formatCurrency(stats.outstanding, currencySymbol)}
                             </span>
                           )}
                         </div>

@@ -5,3 +5,4 @@ export * from './agenda';
 export * from './analyticsExport';
 export * from './lateFee';
 export * from './gst';
+export * from './customerStats';
