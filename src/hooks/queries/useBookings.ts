@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -18,7 +17,12 @@ import {
   type ReturnBookingPayload,
   type UpdateBookingPayload,
 } from '@/types/api';
-import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
+import {
+  keepPreviousDataWithinScope,
+  queryKeys,
+  scopeQueryKey,
+  useWorkspaceScope,
+} from './queryKeys';
 
 export function useBookingsQuery() {
   const scope = useWorkspaceScope();
@@ -62,7 +66,7 @@ export function usePaginatedBookingsQuery(params: {
         tab: params.tab || undefined,
         customer_id: params.customerId || undefined,
       }),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousDataWithinScope(scope),
     enabled: params.enabled ?? true,
     select: (res) => {
       const items = getSafePageData<ApiBooking>(res).map(mapApiBooking);

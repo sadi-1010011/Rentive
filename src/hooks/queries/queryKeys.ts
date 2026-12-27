@@ -34,3 +34,25 @@ export function useWorkspaceScope(): string {
 export function scopeQueryKey<T extends readonly unknown[]>(baseKey: T, scope: string) {
   return [...baseKey, { scope }] as const;
 }
+
+/**
+ * Returns `previousData` only when the previous query belongs to the exact same
+ * workspace/account scope — preventing cross-session leakage even during rapid transitions.
+ */
+export function keepPreviousDataWithinScope<T>(scope: string) {
+  return (
+    previousData: T | undefined,
+    previousQuery: { queryKey: readonly unknown[] } | undefined,
+  ): T | undefined => {
+    const lastPart = previousQuery?.queryKey[previousQuery.queryKey.length - 1];
+    if (
+      lastPart &&
+      typeof lastPart === 'object' &&
+      'scope' in lastPart &&
+      (lastPart as { scope?: unknown }).scope === scope
+    ) {
+      return previousData;
+    }
+    return undefined;
+  };
+}

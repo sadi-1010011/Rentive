@@ -4,6 +4,7 @@ import { publicApi } from '@/api';
 import { ROUTES } from '@/constants';
 import { toast } from '@/hooks/useToast';
 import { DEMO_UNAVAILABLE_MESSAGE, saveDemoSession } from '@/lib/demoSession';
+import { resetWorkspaceCache } from '@/lib/queryClient';
 import { getErrorMessage } from '@/types/api';
 
 export function useTryDemo() {
@@ -15,6 +16,7 @@ export function useTryDemo() {
     setStartingDemo(true);
     try {
       const session = await publicApi.createDemoSession();
+      resetWorkspaceCache();
       saveDemoSession({ token: session.token, expiresAt: session.expiresAt });
       navigate(ROUTES.DASHBOARD);
     } catch (err) {

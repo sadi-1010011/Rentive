@@ -9,6 +9,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   Card,
@@ -26,6 +27,7 @@ import {
 } from '@/components/ui';
 import { DEFAULT_ASSET_IMAGE, getAssetDetailsRoute } from '@/constants';
 import { useIsMobileViewport } from '@/hooks/useIsMobileViewport';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import {
   MAINTENANCE_PAGE_SIZE,
   useAssetsQuery,
@@ -114,6 +116,10 @@ export default function Maintenance() {
         meta: res.meta,
       };
     },
+  });
+
+  const isQueueSlow = useSlowLoading(queueQuery.isLoading && page === 1, {
+    isRetrying: queueQuery.failureCount > 0,
   });
 
   useEffect(() => {
@@ -284,6 +290,7 @@ export default function Maintenance() {
       {/* Queue List */}
       {queueQuery.isLoading && page === 1 ? (
         <div className="space-y-3">
+          {isQueueSlow && <ServerWakeBanner retryCount={queueQuery.failureCount} />}
           <SkeletonCard />
           <SkeletonCard />
         </div>

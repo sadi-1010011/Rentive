@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bell, Check, Package, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { ServerWakeBanner } from '@/components/shared';
 import {
   Button,
   EmptyState,
@@ -15,6 +16,7 @@ import {
   useMarkNotificationReadMutation,
   useUnreadNotificationCountQuery,
 } from '@/hooks/queries';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import type { NotificationType } from '@/types';
 
 const TYPE_VISUALS: Record<NotificationType, { bg: string; icon: typeof Info; iconClass: string }> =
@@ -51,8 +53,9 @@ export default function Notifications() {
   const [filter, setFilter] = useState<'All' | 'Unread'>('All');
 
   const { data: unreadCount = 0 } = useUnreadNotificationCountQuery();
-  const { data, isLoading, isError, refetch, isFetchingNextPage, fetchNextPage } =
+  const { data, isLoading, isError, failureCount, refetch, isFetchingNextPage, fetchNextPage } =
     useInfiniteNotificationsQuery(filter === 'Unread');
+  const isSlow = useSlowLoading(isLoading, { isRetrying: failureCount > 0 });
   const markAsReadMutation = useMarkNotificationReadMutation();
 
   const notifications = data?.items || [];
@@ -77,6 +80,7 @@ export default function Notifications() {
           backTo={ROUTES.DASHBOARD}
           icon={<Bell className="text-brand h-6 w-6" />}
         />
+        {isSlow && <ServerWakeBanner retryCount={failureCount} />}
         <div className="space-y-2.5 md:space-y-3">
           <SkeletonRow />
           <SkeletonRow />

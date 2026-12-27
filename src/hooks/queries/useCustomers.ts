@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -18,7 +17,12 @@ import {
   type CreateCustomerPayload,
   type UpdateCustomerPayload,
 } from '@/types/api';
-import { queryKeys, scopeQueryKey, useWorkspaceScope } from './queryKeys';
+import {
+  keepPreviousDataWithinScope,
+  queryKeys,
+  scopeQueryKey,
+  useWorkspaceScope,
+} from './queryKeys';
 
 export function useCustomersQuery() {
   const scope = useWorkspaceScope();
@@ -54,7 +58,7 @@ export function usePaginatedCustomersQuery(params: {
         search: params.search || undefined,
         tier: params.tier && params.tier !== 'All' ? params.tier : undefined,
       }),
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousDataWithinScope(scope),
     enabled: params.enabled ?? true,
     select: (res) => ({
       items: getSafePageData<ApiCustomer>(res).map(mapApiCustomer),

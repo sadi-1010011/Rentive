@@ -1,22 +1,25 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import { AxiosError } from 'axios';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { AxiosError, CanceledError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import {
   getWorkspaceScope,
+  keepPreviousDataWithinScope,
   queryKeys,
   scopeQueryKey,
   useAnalyticsReportQuery,
 } from '@/hooks/queries';
 import { useAuthBootstrap } from '@/hooks/useAuthBootstrap';
+import { RouteSkeleton } from '@/components/shared/RouteSkeleton';
+import { abortInFlightSessionRequests, getSessionEpoch } from '@/lib/api';
 import {
   DEMO_SESSION_STORAGE_KEY,
   clearDemoSession,
   getDemoSession,
   saveDemoSession,
 } from '@/lib/demoSession';
-import { queryClient, resetWorkspaceCache } from '@/lib/queryClient';
+import { isTransientError, queryClient, resetWorkspaceCache } from '@/lib/queryClient';
 import { useAppStore } from '@/store/useAppStore';
 import type { AnalyticsReportDto } from '@/types/api';
 
@@ -24,7 +27,11 @@ const mockGetReport = vi.fn<(timeframe: '7d' | '30d' | 'ytd') => Promise<Analyti
 const mockHydrateFromDemoToken = vi.fn();
 const mockHydrateFromSession = vi.fn();
 const mockGetSession = vi.fn();
-const mockOnAuthStateChange = vi.fn();
+let authStateCallback: ((event: string, session: unknown) => void) | null = null;
+const mockOnAuthStateChange = vi.fn((cb: (event: string, session: unknown) => void) => {
+  authStateCallback = cb;
+  return { data: { subscription: { unsubscribe: vi.fn() } } };
+});
 const mockSignOut = vi.fn();
 
 vi.mock('@/api', () => ({
@@ -42,7 +49,8 @@ vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
       getSession: () => mockGetSession(),
-      onAuthStateChange: (cb: unknown) => mockOnAuthStateChange(cb),
+      onAuthStateChange: (cb: (event: string, session: unknown) => void) =>
+        mockOnAuthStateChange(cb),
       signOut: () => mockSignOut(),
     },
   },
@@ -87,18 +95,17 @@ function AnalyticsProbe() {
   return <div>{data?.summary?.grossRevenue}</div>;
 }
 
-describe('workspace cache isolation & demo hydration retry', () => {
+describe('workspace cache isolation, request abort & route skeletons', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     queryClient.clear();
     useAppStore.getState().setUser(null);
+    authStateCallback = null;
     mockGetReport.mockReset();
     mockHydrateFromDemoToken.mockReset();
     mockHydrateFromSession.mockReset();
     mockGetSession.mockReset().mockResolvedValue({ data: { session: null } });
-    mockOnAuthStateChange.mockReset().mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
-    });
+    mockOnAuthStateChange.mockClear();
     mockSignOut.mockReset().mockResolvedValue({});
   });
 
@@ -126,8 +133,35 @@ describe('workspace cache isolation & demo hydration retry', () => {
     expect(queryClient.getQueryState(realKey)?.isInvalidated).toBe(true);
   });
 
+  it('keepPreviousDataWithinScope reuses data only within the exact same scope', () => {
+    const keepForUserA = keepPreviousDataWithinScope<string>('user:a');
+    expect(keepForUserA('prev', { queryKey: ['bookings', { scope: 'user:a' }] })).toBe('prev');
+    expect(keepForUserA('prev', { queryKey: ['bookings', { scope: 'demo:d1' }] })).toBeUndefined();
+    expect(keepForUserA('prev', { queryKey: ['bookings', { scope: 'user:b' }] })).toBeUndefined();
+    expect(keepForUserA('prev', undefined)).toBeUndefined();
+  });
+
+  it('never retries mutations and never retries cancelled/aborted requests', () => {
+    expect(queryClient.getDefaultOptions().mutations?.retry).toBe(false);
+    expect(isTransientError(new CanceledError('Session scope changed'))).toBe(false);
+    expect(isTransientError(new AxiosError('canceled', 'ERR_CANCELED'))).toBe(false);
+    expect(isTransientError(new AxiosError('timeout', 'ECONNABORTED'))).toBe(true);
+  });
+
+  it('resetWorkspaceCache increments session epoch and clears all cached data', () => {
+    const beforeEpoch = getSessionEpoch();
+    const key = scopeQueryKey(queryKeys.analytics('30d'), 'demo:d1');
+    queryClient.setQueryData(key, makeReport('₹9,99,999'));
+    expect(queryClient.getQueryData(key)).toBeDefined();
+
+    resetWorkspaceCache();
+
+    expect(getSessionEpoch()).toBeGreaterThan(beforeEpoch);
+    expect(queryClient.getQueryData(key)).toBeUndefined();
+    expect(abortInFlightSessionRequests()).toBeGreaterThan(beforeEpoch + 1);
+  });
+
   it('never shows demo analytics inside signed-in account after exiting demo', async () => {
-    // 1. Render in demo workspace and populate cache
     useAppStore.getState().setUser({
       id: 'demo-id',
       name: 'Demo User',
@@ -142,7 +176,6 @@ describe('workspace cache isolation & demo hydration retry', () => {
     const { rerender } = render(<AnalyticsProbe />, { wrapper: Wrapper });
     await waitFor(() => expect(screen.getByText('₹8,88,888')).toBeInTheDocument());
 
-    // 2. Exit demo -> reset cache -> sign in as real user while real request is still pending
     let resolveReal!: (val: AnalyticsReportDto) => void;
     mockGetReport.mockReturnValueOnce(
       new Promise<AnalyticsReportDto>((res) => {
@@ -163,20 +196,83 @@ describe('workspace cache isolation & demo hydration retry', () => {
 
     rerender(<AnalyticsProbe />);
 
-    // Must show loading, never demo figures
     expect(screen.getByText('loading')).toBeInTheDocument();
     expect(screen.queryByText('₹8,88,888')).not.toBeInTheDocument();
 
-    // Real request resolves
     resolveReal(makeReport('₹12,500'));
     await waitFor(() => expect(screen.getByText('₹12,500')).toBeInTheDocument());
+  });
+
+  it('synchronously clears Account A user/cache on SIGNED_IN switch to Account B', async () => {
+    const accountA = {
+      id: 'user-a',
+      name: 'Alice Rental',
+      email: 'alice@test.com',
+      businessName: 'Alice Studio',
+      avatar: '',
+      hasCompletedOnboarding: true,
+      isDemo: false,
+    };
+    const accountB = {
+      id: 'user-b',
+      name: 'Bob Rental',
+      email: 'bob@test.com',
+      businessName: 'Bob Gear',
+      avatar: '',
+      hasCompletedOnboarding: true,
+      isDemo: false,
+    };
+
+    mockGetSession.mockResolvedValueOnce({
+      data: { session: { user: { id: 'user-a', email: 'alice@test.com' } } },
+    });
+    mockHydrateFromSession.mockResolvedValueOnce(accountA);
+
+    function AuthSwitchProbe() {
+      const { user, isAuthenticated } = useAuthBootstrap();
+      return (
+        <div>
+          <span data-testid="auth">{isAuthenticated === null ? 'loading' : String(isAuthenticated)}</span>
+          <span data-testid="biz">{user?.businessName || 'none'}</span>
+        </div>
+      );
+    }
+
+    render(<AuthSwitchProbe />, { wrapper: Wrapper });
+    await waitFor(() => expect(screen.getByTestId('biz')).toHaveTextContent('Alice Studio'));
+
+    const keyA = scopeQueryKey(queryKeys.analytics('30d'), 'user:user-a');
+    queryClient.setQueryData(keyA, makeReport('₹7,77,777'));
+
+    let resolveB!: (u: typeof accountB) => void;
+    mockHydrateFromSession.mockReturnValueOnce(
+      new Promise<typeof accountB>((res) => {
+        resolveB = res;
+      }),
+    );
+
+    const epochBeforeSwitch = getSessionEpoch();
+    act(() => {
+      authStateCallback?.('SIGNED_IN', { user: { id: 'user-b', email: 'bob@test.com' } });
+    });
+
+    // Immediately after SIGNED_IN (before Bob's profile finishes), Alice & cache MUST be gone!
+    expect(screen.getByTestId('auth')).toHaveTextContent('loading');
+    expect(screen.getByTestId('biz')).toHaveTextContent('none');
+    expect(queryClient.getQueryData(keyA)).toBeUndefined();
+    expect(getSessionEpoch()).toBeGreaterThan(epochBeforeSwitch);
+
+    act(() => {
+      resolveB(accountB);
+    });
+    await waitFor(() => expect(screen.getByTestId('biz')).toHaveTextContent('Bob Gear'));
+    expect(screen.getByTestId('auth')).toHaveTextContent('true');
   });
 
   it('does not clear demo session until hydrateFromDemoToken retries are exhausted', async () => {
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     saveDemoSession({ token: 'rnt_demo.abc.def', expiresAt });
 
-    // First call triggers retry inside hydrateFromDemoToken and succeeds before rejecting
     mockHydrateFromDemoToken.mockImplementationOnce(async () => ({
       id: 'demo-1',
       name: 'Demo User',
@@ -211,5 +307,18 @@ describe('workspace cache isolation & demo hydration retry', () => {
     render(<AuthProbe />, { wrapper: Wrapper });
     await waitFor(() => expect(screen.getByText('false')).toBeInTheDocument());
     expect(getDemoSession()).toBeNull();
+  });
+
+  it('RouteSkeleton shows skeleton immediately and ServerWakeBanner after ~5s', () => {
+    vi.useFakeTimers();
+    render(<RouteSkeleton pathname="/bookings" />);
+
+    expect(screen.getByRole('status', { name: 'Loading page' })).toBeInTheDocument();
+    expect(screen.queryByText(/Waking up server/i)).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(5_100);
+    });
+    expect(screen.getByText(/Waking up server/i)).toBeInTheDocument();
   });
 });

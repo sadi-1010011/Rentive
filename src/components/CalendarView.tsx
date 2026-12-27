@@ -9,14 +9,20 @@ import {
   Plus,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { HandoverConfirmDialog, ReturnBookingModal } from '@/components/shared';
-import { EmptyState, PageHeader, StatusBadge } from '@/components/ui';
+import {
+  HandoverConfirmDialog,
+  QueryErrorState,
+  ReturnBookingModal,
+  ServerWakeBanner,
+} from '@/components/shared';
+import { EmptyState, PageHeader, SkeletonCard, SkeletonMetric, StatusBadge } from '@/components/ui';
 import { getAssetDetailsRoute, ROUTES } from '@/constants';
 import {
   useBookingsQuery,
   useReturnBookingMutation,
   useUpdateBookingMutation,
 } from '@/hooks/queries';
+import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { buildCalendarAgendaItems, type AgendaItem } from '@/lib/domain';
 import { formatDate, getCurrencySymbol, parseLocalDate, toLocalDateKey } from '@/lib/utils';
@@ -30,7 +36,11 @@ export default function CalendarView() {
   const navigate = useNavigate();
   const { user } = useAppStore();
   const currencySymbol = getCurrencySymbol(user?.currency);
-  const { data: bookings = [] } = useBookingsQuery();
+  const bookingsQuery = useBookingsQuery();
+  const { data: bookings = [] } = bookingsQuery;
+  const isSlow = useSlowLoading(bookingsQuery.isLoading, {
+    isRetrying: bookingsQuery.failureCount > 0,
+  });
   const updateBookingMutation = useUpdateBookingMutation();
   const returnBookingMutation = useReturnBookingMutation();
 
@@ -157,6 +167,43 @@ export default function CalendarView() {
       },
     );
   };
+
+  if (bookingsQuery.isLoading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Calendar"
+          subtitle="Manage your daily agenda and schedules."
+          backTo={ROUTES.DASHBOARD}
+        />
+        {isSlow && <ServerWakeBanner retryCount={bookingsQuery.failureCount} />}
+        <div className="grid grid-cols-1 gap-6 md:gap-5 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <SkeletonCard className="h-80" />
+          </div>
+          <SkeletonMetric />
+        </div>
+      </div>
+    );
+  }
+
+  if (bookingsQuery.isError) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Calendar"
+          subtitle="Manage your daily agenda and schedules."
+          backTo={ROUTES.DASHBOARD}
+        />
+        <QueryErrorState
+          title="Could not load calendar"
+          description="We ran into a problem fetching your schedule. Please try again."
+          isRetrying={bookingsQuery.isFetching}
+          onRetry={() => void bookingsQuery.refetch()}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fadeIn space-y-6">
