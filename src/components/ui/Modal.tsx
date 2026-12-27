@@ -131,7 +131,7 @@ export function Modal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="bg-scrim absolute inset-0 backdrop-blur-sm"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -144,24 +144,24 @@ export function Modal({
             exit={{ opacity: 0, y: 36, scale: 0.98 }}
             transition={SPRING_SHEET}
             className={cn(
-              'bg-surface border-edge relative w-full rounded-t-3xl border shadow-2xl md:rounded-2xl',
+              'bg-surface-raised border-edge relative w-full rounded-t-3xl border shadow-2xl md:rounded-2xl',
               'flex max-h-[92dvh] flex-col overflow-hidden md:max-h-[90dvh]',
               sizeStyles[size],
               className,
             )}
           >
             {/* Mobile Sheet Grabber */}
-            <div className="bg-surface-field flex shrink-0 justify-center pt-2.5 pb-1 md:hidden">
+            <div className="bg-surface-raised flex shrink-0 justify-center pt-2.5 pb-1 md:hidden">
               <div className="bg-edge-strong h-1 w-10 rounded-full" />
             </div>
 
             {/* Header */}
             {(title || showCloseButton) && (
-              <div className="border-edge bg-surface-field flex shrink-0 items-center justify-between border-b px-5 py-4 md:p-5">
+              <div className="border-edge bg-surface-raised flex shrink-0 items-center justify-between border-b px-5 py-4 md:p-5">
                 <div className="min-w-0 flex-1 pr-2">
                   {title && <h2 className="text-ink truncate text-lg font-bold">{title}</h2>}
                   {subtitle && (
-                    <p className="text-brand mt-0.5 truncate font-mono text-xs">{subtitle}</p>
+                    <p className="text-brand-text mt-0.5 truncate font-mono text-xs">{subtitle}</p>
                   )}
                 </div>
                 {showCloseButton && (
@@ -184,7 +184,7 @@ export function Modal({
 
             {/* Footer */}
             {footer && (
-              <div className="border-edge bg-surface-field flex shrink-0 items-center justify-end gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
+              <div className="border-edge bg-surface-raised flex shrink-0 items-center justify-end gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
                 {footer}
               </div>
             )}

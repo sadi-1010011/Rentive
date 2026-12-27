@@ -120,7 +120,7 @@ export function DetailsStep({
       </button>
 
       {isBackdated && (
-        <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/60 dark:bg-amber-950/30">
+        <section className="border-warning-border bg-warning-tint space-y-3 rounded-2xl border p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-ink flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
@@ -160,7 +160,7 @@ export function DetailsStep({
                 type="datetime-local"
                 value={actualHandoverAt}
                 onChange={(e) => onActualHandoverAtChange?.(e.target.value)}
-                className="bg-surface border-edge-strong text-ink focus:ring-brand-accent/30 focus:border-brand-accent w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none sm:max-w-xs"
+                className="bg-surface-field border-edge-strong text-ink focus:ring-focus focus:border-brand w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none sm:max-w-xs"
               />
               {actualHandoverAt && !isNaN(new Date(actualHandoverAt).getTime()) && (
                 <p className="text-ink-muted ml-0.5 text-[11px]">

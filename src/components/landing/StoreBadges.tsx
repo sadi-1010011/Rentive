@@ -35,7 +35,7 @@ export function StoreBadges({
   const baseClass =
     variant === 'dark'
       ? 'bg-white/10 hover:bg-white/16 border-white/20 text-white'
-      : 'bg-[#171715] hover:bg-[#2a2924] text-[#f5f4f0] border-[#2a2924] dark:bg-white dark:hover:bg-[#efeeeb] dark:text-[#111111] dark:border-white';
+      : 'bg-ink hover:bg-ink-secondary text-canvas border-ink';
 
   const padClass = size === 'sm' ? 'px-3.5 py-2 gap-2.5' : 'px-4.5 py-2.5 gap-3';
   const iconClass = size === 'sm' ? 'h-4.5 w-4.5' : 'h-5.5 w-5.5';
@@ -64,7 +64,7 @@ export function StoreBadges({
         onClick={() => handleClick('android')}
         className={`inline-flex cursor-pointer items-center rounded-xl border text-left transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 ${baseClass} ${padClass}`}
       >
-        <PlayIcon className={`${iconClass} shrink-0 text-[#d4af37]`} />
+        <PlayIcon className={`${iconClass} shrink-0 text-accent-bright`} />
         <span className="flex flex-col leading-tight">
           <span className="text-[10px] font-medium tracking-wide uppercase opacity-75">
             {APP_DOWNLOAD_LINKS.android ? 'Get it on' : 'Coming soon on'}

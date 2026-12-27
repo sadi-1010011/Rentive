@@ -12,19 +12,19 @@ function TrendBadge({ trend }: { trend?: AnalyticsTrendItem }) {
   const isNeutral = ['0%', 'Stable', 'New'].includes(trend.value);
   return (
     <span
-      className={`flex items-center rounded px-2 py-0.5 text-[10px] font-bold ${
+      className={`flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${
         isNeutral
-          ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+          ? 'bg-info-tint text-info border-info-border'
           : trend.positive
-            ? 'bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400'
-            : 'text-danger bg-red-50 dark:bg-red-950/60 dark:text-red-400'
+            ? 'bg-success-tint text-success border-success-border'
+            : 'bg-danger-tint text-danger border-danger-border'
       }`}
     >
       {!isNeutral &&
         (trend.positive ? (
-          <ArrowUpRight className="mr-0.5 h-3 w-3" />
+          <ArrowUpRight className="mr-0.5 h-3 w-3" aria-hidden="true" />
         ) : (
-          <ArrowDownRight className="mr-0.5 h-3 w-3" />
+          <ArrowDownRight className="mr-0.5 h-3 w-3" aria-hidden="true" />
         ))}
       {trend.value}
     </span>
@@ -39,7 +39,7 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
       <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-3.5 lg:grid-cols-4 lg:gap-4">
         <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
           <div className="flex flex-wrap items-start justify-between gap-1.5">
-            <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            <span className="text-ink-muted text-xs font-bold tracking-wider capitalize">
               Collected Revenue
             </span>
             <TrendBadge trend={summary?.trends?.profit} />
@@ -47,7 +47,7 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
           <p className="text-ink text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.grossRevenue || zero}
           </p>
-          <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          <span className="text-ink-muted block text-[10px] font-semibold uppercase">
             {summary?.totalProfit
               ? `Net ${summary.totalProfit} · ${summary.totalExpenses || zero} maint.`
               : 'Payments & deposit applied'}
@@ -56,26 +56,26 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
 
         <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
           <div className="flex flex-wrap items-start justify-between gap-1.5">
-            <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            <span className="text-ink-muted text-xs font-bold tracking-wider capitalize">
               Receivables
             </span>
             {typeof summary?.openBalancesCount === 'number' && summary.openBalancesCount > 0 && (
-              <span className="shrink-0 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="bg-warning-tint text-warning border-warning-border shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold">
                 {summary.openBalancesCount} open
               </span>
             )}
           </div>
-          <p className="text-brand text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
+          <p className="text-brand-text text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.receivables || zero}
           </p>
-          <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          <span className="text-ink-muted block text-[10px] font-semibold uppercase">
             Unpaid balances due
           </span>
         </div>
 
         <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
           <div className="flex flex-wrap items-start justify-between gap-1.5">
-            <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            <span className="text-ink-muted text-xs font-bold tracking-wider capitalize">
               Avg. Util
             </span>
             <TrendBadge trend={summary?.trends?.utilization} />
@@ -83,14 +83,14 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
           <p className="text-ink text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.avgUtil || '0%'}
           </p>
-          <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          <span className="text-ink-muted block text-[10px] font-semibold uppercase">
             {summary?.serviceTickets || '0 Active'} maint.
           </span>
         </div>
 
         <div className="bg-surface border-edge min-w-0 space-y-2 rounded-2xl border p-3.5 shadow-sm sm:p-5 md:p-4 lg:p-5">
           <div className="flex flex-wrap items-start justify-between gap-1.5">
-            <span className="dark:text-ink-muted text-xs font-bold tracking-wider text-gray-400 capitalize">
+            <span className="text-ink-muted text-xs font-bold tracking-wider capitalize">
               Avg. Rental Term
             </span>
             <TrendBadge trend={summary?.trends?.avgRentalTerm} />
@@ -98,14 +98,15 @@ export function AnalyticsKpiGrid({ summary, currencySymbol }: AnalyticsKpiGridPr
           <p className="text-ink text-lg font-bold tracking-tight break-words tabular-nums sm:text-2xl md:text-[22px] lg:text-[26px]">
             {summary?.avgRentalTerm || '0 Days'}
           </p>
-          <span className="dark:text-ink-muted block text-[10px] font-semibold text-gray-400 uppercase">
+          <span className="text-ink-muted block text-[10px] font-semibold uppercase">
             Average loop cycle
           </span>
         </div>
       </div>
 
       <p className="text-ink-muted px-1 text-[11px] font-medium tabular-nums">
-        Deposits held (refundable): {summary?.depositsHeld || zero} — excluded from revenue and profit.
+        Deposits held (refundable): {summary?.depositsHeld || zero} — excluded from revenue and
+        profit.
       </p>
     </div>
   );

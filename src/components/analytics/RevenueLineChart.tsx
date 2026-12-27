@@ -43,9 +43,9 @@ export function RevenueLineChart({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-ink text-lg font-bold">Revenue Stream Index</h3>
-          <p className="text-ink-subtle mt-0.5 text-xs">Gross collections monthly timeline</p>
+          <p className="text-ink-muted mt-0.5 text-xs">Gross collections monthly timeline</p>
         </div>
-        <span className="bg-brand-tint text-brand border-brand/10 dark:border-brand-accent/30 shrink-0 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap">
+        <span className="bg-brand-tint text-brand-text border-brand/25 shrink-0 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap tabular-nums">
           {ytdRevenue || `YTD ${currencySymbol}0`}
         </span>
       </div>
@@ -54,7 +54,7 @@ export function RevenueLineChart({
         <svg viewBox="-10 -10 520 220" className="h-full w-full">
           <defs>
             <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-brand)" stopOpacity="0.18" />
+              <stop offset="0%" stopColor="var(--color-brand)" stopOpacity="0.2" />
               <stop offset="100%" stopColor="var(--color-brand)" stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -66,8 +66,7 @@ export function RevenueLineChart({
               y1={yPos}
               x2="500"
               y2={yPos}
-              stroke="currentColor"
-              className="text-edge"
+              stroke="var(--color-edge)"
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -98,13 +97,13 @@ export function RevenueLineChart({
                   cx={cx}
                   cy={cy}
                   r={isHovered ? 6 : isLast ? 5 : 3.5}
-                  fill={isHovered || isLast ? 'var(--color-brand)' : 'var(--color-brand-accent)'}
-                  stroke="white"
+                  fill={isHovered || isLast ? 'var(--color-brand)' : 'var(--color-brand-text)'}
+                  stroke="var(--color-surface)"
                   strokeWidth="2"
                   tabIndex={0}
                   role="button"
                   aria-label={`${pointData?.month}: ${formatCurrency(Number(pointData?.value || 0), currencySymbol)}`}
-                  className="cursor-pointer transition-all outline-none"
+                  className="focus-visible:stroke-focus cursor-pointer transition-all outline-none"
                   onMouseEnter={() => setHoveredPointIdx(idx)}
                   onMouseLeave={() => setHoveredPointIdx(null)}
                   onFocus={() => setHoveredPointIdx(idx)}
@@ -121,14 +120,14 @@ export function RevenueLineChart({
             );
           })}
         </svg>
-        <div className="text-ink-secondary dark:text-ink bg-surface-field border-edge absolute top-2 left-2 rounded-lg border px-2.5 py-1 text-[10px] font-bold tabular-nums shadow-xs">
+        <div className="text-ink bg-surface-raised border-edge-strong absolute top-2 left-2 rounded-lg border px-2.5 py-1 text-[10px] font-bold tabular-nums shadow-sm">
           {hoveredPointIdx !== null && revenueData[hoveredPointIdx]
             ? `${revenueData[hoveredPointIdx].month}: ${formatCurrency(Number(revenueData[hoveredPointIdx].value), currencySymbol)}`
             : `Peak: ${formatCurrency(maxRevenue, currencySymbol)}`}
         </div>
       </div>
 
-      <div className="dark:text-ink-muted flex justify-between gap-1 px-1 text-[10px] font-bold tracking-normal text-gray-400 uppercase sm:tracking-wider">
+      <div className="text-ink-muted flex justify-between gap-1 px-1 text-[10px] font-bold tracking-normal uppercase sm:tracking-wider">
         {revenueData.map((d, idx) => (
           <span
             key={d.month}

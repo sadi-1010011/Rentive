@@ -93,15 +93,15 @@ export function WorkspaceMenuModal({
                 }}
                 className={`flex cursor-pointer flex-col items-start gap-2.5 rounded-2xl border p-3.5 text-left transition-colors ${
                   isActive
-                    ? 'bg-brand-tint border-brand/25 dark:border-brand-accent/40 text-brand'
-                    : 'bg-surface-field border-edge text-ink hover:bg-surface-muted dark:hover:bg-surface-subtle'
+                    ? 'bg-brand-tint border-brand/30 text-brand-text'
+                    : 'bg-surface-field border-edge text-ink hover:bg-surface-muted'
                 }`}
               >
                 <div className="flex w-full items-center justify-between">
-                  <div className="bg-surface border-edge text-brand flex h-9 w-9 items-center justify-center rounded-xl border">
+                  <div className="bg-surface border-edge text-brand-text flex h-9 w-9 items-center justify-center rounded-xl border">
                     <Icon className="h-4.5 w-4.5" />
                   </div>
-                  {isActive && <Sparkles className="text-brand h-3.5 w-3.5" />}
+                  {isActive && <Sparkles className="text-brand-text h-3.5 w-3.5" />}
                 </div>
                 <div>
                   <span className="text-ink block text-sm font-bold">{item.label}</span>

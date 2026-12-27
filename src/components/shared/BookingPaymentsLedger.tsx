@@ -26,43 +26,43 @@ const KIND_META: Record<
   },
   rent_credit: {
     label: 'Rent Credit',
-    badgeClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    badgeClass: 'bg-success-tint text-success border border-success-border',
     prefix: '-',
     isSystem: true,
   },
   advance: {
     label: 'Advance',
-    badgeClass: 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300',
+    badgeClass: 'bg-success-tint text-success border border-success-border',
     prefix: '+',
   },
   balance: {
     label: 'Balance',
-    badgeClass: 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300',
+    badgeClass: 'bg-success-tint text-success border border-success-border',
     prefix: '+',
   },
   deposit_hold: {
     label: 'Deposit Hold',
-    badgeClass: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+    badgeClass: 'bg-info-tint text-info border border-info-border',
     prefix: '',
   },
   deposit_refund: {
     label: 'Deposit Refund',
-    badgeClass: 'bg-surface-muted text-ink-secondary',
+    badgeClass: 'bg-neutral-status-tint text-neutral-status border border-neutral-status-border',
     prefix: '-',
   },
   deposit_applied: {
     label: 'Deposit Applied',
-    badgeClass: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+    badgeClass: 'bg-brand-tint text-brand-text border border-brand/25',
     prefix: '+',
   },
   damage_fee: {
     label: 'Damage Fee',
-    badgeClass: 'bg-[#ffdad6] text-[#93000a] dark:bg-red-950/60 dark:text-red-300',
+    badgeClass: 'bg-danger-tint text-danger border border-danger-border',
     prefix: '+',
   },
   late_fee: {
     label: 'Late Fee',
-    badgeClass: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+    badgeClass: 'bg-warning-tint text-warning border border-warning-border',
     prefix: '+',
   },
 };
@@ -292,9 +292,9 @@ export function BookingPaymentsLedger({
       {localReversalBalance !== null && localReversalBalance > 0 && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+          className="border-warning-border bg-warning-tint text-warning flex items-start gap-2 rounded-xl border p-3 text-xs font-semibold"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             Balance due {formatCurrency(localReversalBalance, currencySymbol)} after reversal —
             review before handover.
@@ -344,9 +344,9 @@ export function BookingPaymentsLedger({
       {isCancelled && advanceOverpaid > 0 && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+          className="border-warning-border bg-warning-tint text-warning flex items-start gap-2 rounded-xl border p-3 text-xs"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             <strong>Advance paid: {formatCurrency(advanceOverpaid, currencySymbol)}.</strong>{' '}
             Refund or credit this amount to the customer (use the reverse button on the advance row
@@ -381,7 +381,7 @@ export function BookingPaymentsLedger({
               onClick={() => handleOpenPreset('deposit_hold', defaultDepositAmount, 'UPI')}
               className="border-edge bg-surface-field hover:bg-surface-subtle text-ink inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
             >
-              <ShieldCheck className="h-3 w-3 text-blue-600" />
+              <ShieldCheck className="text-info h-3 w-3" />
               Hold Deposit ({formatCurrency(defaultDepositAmount, currencySymbol)})
             </button>
           )}
@@ -513,7 +513,7 @@ export function BookingPaymentsLedger({
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                           isReversal
-                            ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                            ? 'bg-danger-tint text-danger border border-danger-border'
                             : meta.badgeClass
                         }`}
                       >
@@ -522,7 +522,7 @@ export function BookingPaymentsLedger({
                       {isReversed && (
                         <span
                           title={matchingReversal?.note || 'This entry was reversed'}
-                          className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                          className="bg-warning-tint text-warning border-warning-border rounded-full border px-2 py-0.5 text-[10px] font-bold"
                         >
                           Reversed
                         </span>
@@ -560,7 +560,7 @@ export function BookingPaymentsLedger({
                           setReversingId(isConfirmingReverse ? null : entry.id);
                           setReversalReason('');
                         }}
-                        className="text-ink-muted flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors hover:text-amber-700 dark:hover:text-amber-400"
+                        className="text-ink-muted hover:text-warning flex min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg p-1.5 transition-colors"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                       </button>

@@ -358,8 +358,8 @@ export default function Maintenance() {
                             log.status === 'Completed'
                               ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
                               : isOverdue
-                                ? 'bg-[#ffdad6] text-[#93000a] dark:bg-red-950/60 dark:text-red-300'
-                                : 'bg-brand-tint text-brand dark:bg-amber-950/60 dark:text-amber-300'
+                                ? 'bg-danger-tint text-danger border-danger-border border'
+                                : 'bg-warning-tint text-warning border-warning-border border'
                           }`}
                         >
                           {log.status === 'Completed'

@@ -97,7 +97,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                   href={SUPPORT_CONTACT.mailtoUrl}
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
-                  <Mail className="text-brand-accent h-3.5 w-3.5 shrink-0" />
+                  <Mail className="text-brand-text h-3.5 w-3.5 shrink-0" />
                   {SUPPORT_CONTACT.email}
                 </a>
               </li>
@@ -106,7 +106,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                   href={SUPPORT_CONTACT.telUrl}
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
-                  <Phone className="text-brand-accent h-3.5 w-3.5 shrink-0" />
+                  <Phone className="text-brand-text h-3.5 w-3.5 shrink-0" />
                   {SUPPORT_CONTACT.phone}
                 </a>
               </li>

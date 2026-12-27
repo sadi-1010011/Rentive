@@ -32,7 +32,7 @@ export function TrustSecuritySection() {
             const Icon = item.icon;
             return (
               <div key={item.title} className="space-y-3">
-                <div className="bg-surface border-edge text-brand-accent flex h-10 w-10 items-center justify-center rounded-xl border shadow-xs">
+                <div className="bg-surface border-edge text-brand-text flex h-10 w-10 items-center justify-center rounded-xl border shadow-xs">
                   <Icon className="h-5 w-5" />
                 </div>
                 <h3 className="font-display text-ink text-base font-bold">{item.title}</h3>

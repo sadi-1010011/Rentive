@@ -114,7 +114,7 @@ export function BookingCard({
               <span
                 className={`text-[11px] font-bold tabular-nums ${
                   balanceDue > 0
-                    ? 'text-warning dark:text-amber-300'
+                    ? 'text-warning'
                     : 'text-success dark:text-green-400'
                 }`}
               >
@@ -128,9 +128,9 @@ export function BookingCard({
           {assetIssue && (
             <div
               role="alert"
-              className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200"
+              className="border-warning-border bg-warning-tint text-warning flex items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
             >
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>{assetIssue.message}</span>
             </div>
           )}
@@ -219,7 +219,7 @@ export function BookingCard({
           ) && (
             <p
               id={`booking-action-reason-${booking.id}`}
-              className="text-right text-[11px] font-medium text-amber-800 dark:text-amber-300"
+              className="text-warning text-right text-[11px] font-medium"
             >
               {assetIssue.kind === 'missing'
                 ? 'Action disabled: linked asset was deleted.'

@@ -19,13 +19,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand hover:bg-brand-hover text-brand-contrast shadow-sm border border-brand active:scale-[0.98]',
+    'bg-brand hover:bg-brand-hover active:bg-brand-active text-brand-contrast shadow-sm border border-transparent active:scale-[0.98]',
   secondary:
-    'bg-surface dark:bg-surface-muted hover:bg-surface-muted dark:hover:bg-surface-subtle text-brand dark:text-brand-hover border border-edge-strong shadow-sm active:scale-[0.98]',
+    'bg-surface hover:bg-surface-muted text-ink border border-edge-strong shadow-sm active:scale-[0.98]',
   ghost:
-    'bg-transparent hover:bg-surface-muted dark:hover:bg-surface-subtle text-ink-secondary active:scale-[0.98]',
+    'bg-transparent hover:bg-brand-tint/60 active:bg-brand-tint text-brand-text active:scale-[0.98]',
   danger:
-    'bg-danger hover:bg-[#93000a] text-white shadow-sm border border-danger active:scale-[0.98]',
+    'bg-danger hover:bg-danger/90 text-danger-contrast shadow-sm border border-danger active:scale-[0.98]',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -49,7 +49,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'focus-visible:ring-brand-accent/60 inline-flex cursor-pointer items-center justify-center font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none',
+        'focus-visible:ring-focus focus-visible:ring-offset-canvas inline-flex cursor-pointer items-center justify-center font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
         variantStyles[variant],
         sizeStyles[size],
         (disabled || loading) && 'pointer-events-none cursor-not-allowed opacity-50',

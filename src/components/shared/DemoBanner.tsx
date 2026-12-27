@@ -8,10 +8,10 @@ export function DemoBanner({ onCreateAccount }: DemoBannerProps) {
   return (
     <div
       role="status"
-      className="bg-brand-tint border-brand-accent/40 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs shadow-xs sm:px-4"
+      className="bg-accent-tint border-accent/35 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs shadow-xs sm:px-4"
     >
       <div className="text-ink flex items-center gap-2 font-semibold">
-        <Eye className="text-brand-accent h-4 w-4 shrink-0" />
+        <Eye className="text-accent h-4 w-4 shrink-0" />
         <span>Demo Workspace · Sample camera-rental data</span>
       </div>
       <button

@@ -44,7 +44,7 @@ export function PwaStatusBanner() {
     return (
       <div
         role="status"
-        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 bg-amber-600 px-4 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 text-center text-xs font-bold text-white shadow-sm"
+        className="bg-warning-tint text-warning border-warning-border fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 border-b px-4 pt-[max(0.375rem,env(safe-area-inset-top))] pb-1.5 text-center text-xs font-bold shadow-sm"
       >
         <WifiOff className="h-3.5 w-3.5 shrink-0" />
         You&apos;re offline — showing cached data where available.

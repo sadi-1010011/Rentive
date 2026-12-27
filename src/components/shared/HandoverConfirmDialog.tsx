@@ -53,8 +53,8 @@ export function HandoverConfirmDialog({
     >
       {booking && (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="border-warning-border bg-warning-tint text-warning flex items-start gap-2.5 rounded-xl border p-3 text-xs">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="space-y-0.5">
               <p className="font-bold">
                 Scheduled to start on {booking.startDate}.
@@ -83,7 +83,7 @@ export function HandoverConfirmDialog({
                 setHandoverInput(e.target.value);
                 if (error) setError('');
               }}
-              className="bg-surface-field border-edge text-ink focus:ring-brand-accent/30 focus:border-brand-accent focus:bg-surface w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none"
+              className="bg-surface-field border-edge-strong text-ink focus:ring-focus focus:border-brand focus:bg-surface w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium focus:ring-2 focus:outline-none"
             />
             {handoverInput && !isNaN(new Date(handoverInput).getTime()) && (
               <p className="text-ink-muted ml-0.5 text-[11px]">

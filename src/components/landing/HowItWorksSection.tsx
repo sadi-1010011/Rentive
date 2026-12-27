@@ -31,7 +31,7 @@ export function HowItWorksSection() {
     <section id="how-it-works" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+          <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             How It Works
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
@@ -57,7 +57,7 @@ export function HowItWorksSection() {
                   </div>
                   <span className="font-display text-ink-faint text-2xl font-bold">{step.num}</span>
                 </div>
-                <span className="text-brand dark:text-brand-accent mb-1.5 text-[11px] font-bold tracking-wider uppercase">
+                <span className="text-brand-text mb-1.5 text-[11px] font-bold tracking-wider uppercase">
                   {step.time}
                 </span>
                 <h3 className="font-display text-ink text-xl font-bold">{step.title}</h3>

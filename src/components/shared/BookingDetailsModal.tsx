@@ -143,7 +143,7 @@ export function BookingDetailsModal({
           ) && (
             <p
               id="booking-details-action-reason"
-              className="text-xs font-medium text-amber-800 dark:text-amber-300"
+              className="text-warning text-xs font-medium"
             >
               Action disabled: {assetIssue.message}
             </p>
@@ -156,7 +156,7 @@ export function BookingDetailsModal({
               <button
                 type="button"
                 onClick={onRequestCancel}
-                className="order-last w-full cursor-pointer rounded-lg px-4 py-2.5 text-center text-xs font-bold text-red-600 transition-colors hover:bg-red-50 sm:order-first sm:w-auto dark:hover:bg-red-950/40"
+                className="text-danger hover:bg-danger-tint order-last w-full cursor-pointer rounded-lg px-4 py-2.5 text-center text-xs font-bold transition-colors sm:order-first sm:w-auto"
               >
                 Cancel Booking
               </button>
@@ -205,7 +205,7 @@ export function BookingDetailsModal({
             onMarkReturned && (
               <Button
                 variant="primary"
-                className="bg-success w-full border-transparent text-white hover:bg-[#1a4a20] sm:w-auto"
+                className="bg-success text-success-contrast hover:bg-success/90 w-full border-transparent sm:w-auto"
                 disabled={isUpdating || Boolean(assetIssue)}
                 aria-describedby={assetIssue ? 'booking-details-action-reason' : undefined}
                 onClick={(e) => onMarkReturned(e, booking)}
@@ -217,7 +217,7 @@ export function BookingDetailsModal({
           {onDownloadInvoice && (
             <Button
               variant="secondary"
-              className="border-brand text-brand hover:bg-brand-tint dark:bg-surface-muted w-full bg-[#fffcf5] sm:w-auto"
+              className="w-full sm:w-auto"
               icon={<Download className="h-4 w-4" />}
               onClick={() =>
                 onDownloadInvoice({
@@ -309,7 +309,7 @@ export function BookingDetailsModal({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 sm:h-8 sm:w-8 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
+                    className="border-success-border bg-success-tint text-success hover:bg-success-tint/70 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-8 sm:w-8"
                     title={`WhatsApp ${booking.customerName}`}
                     aria-label={`WhatsApp ${booking.customerName}`}
                   >
@@ -324,16 +324,16 @@ export function BookingDetailsModal({
           {assetIssue && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+              className="border-warning-border bg-warning-tint text-warning flex items-start gap-2.5 rounded-xl border p-3.5 text-xs font-semibold"
             >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{assetIssue.message}</span>
             </div>
           )}
 
           {booking.status === 'Cancelled' && booking.cancellationReason && (
-            <div className="rounded-xl border border-[#93000a]/20 bg-[#ffdad6]/50 p-4 dark:bg-red-950/40">
-              <p className="mb-1 block text-[10px] font-bold tracking-widest text-[#93000a] uppercase dark:text-red-300">
+            <div className="border-danger-border bg-danger-tint rounded-xl border p-4">
+              <p className="text-danger mb-1 block text-[10px] font-bold tracking-widest uppercase">
                 Cancellation Reason
               </p>
               <p className="text-ink text-sm font-medium">{booking.cancellationReason}</p>
@@ -374,7 +374,7 @@ export function BookingDetailsModal({
               )}
             </div>
 
-            <div className="bg-brand-tint border-brand/20 dark:border-brand-accent/30 grid grid-cols-2 gap-3 rounded-xl border p-4 sm:gap-4">
+            <div className="bg-brand-tint border-brand/25 grid grid-cols-2 gap-3 rounded-xl border p-4 sm:gap-4">
               <div className="min-w-0">
                 <p className="text-brand mb-1 block text-[10px] font-bold tracking-widest uppercase">
                   Start Date
@@ -470,9 +470,9 @@ export function BookingDetailsModal({
           {reversalBalanceWarning !== null && reversalBalanceWarning > 0 && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+              className="border-warning-border bg-warning-tint text-warning flex items-start gap-2 rounded-xl border p-3 text-xs font-semibold"
             >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 Balance due {formatCurrency(reversalBalanceWarning, currencySymbol)} after reversal
                 — review before handover.
@@ -510,7 +510,7 @@ export function BookingDetailsModal({
                 </div>
               )}
               {(booking.discount || 0) > 0 && (
-                <div className="flex items-center justify-between font-semibold text-[#25D366]">
+                <div className="text-success flex items-center justify-between font-semibold">
                   <span>Discount Applied</span>
                   <span className="tabular-nums">
                     -{formatCurrency(booking.discount || 0, currencySymbol)}
@@ -625,7 +625,7 @@ export function BookingDetailsModal({
                         </span>
                       </div>
                     )}
-                    <div className="border-edge-strong flex items-center justify-between border-t border-dashed pt-2 font-bold text-[#93000a] dark:text-red-400">
+                    <div className="border-edge-strong text-danger flex items-center justify-between border-t border-dashed pt-2 font-bold">
                       <span>Balance Due</span>
                       <span className="tabular-nums">
                         {formatCurrency(ledgerSummary.amountDue, currencySymbol)}

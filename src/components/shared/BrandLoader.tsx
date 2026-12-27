@@ -35,14 +35,10 @@ export function BrandLoader({
         fullScreen ? 'min-h-dvh' : 'min-h-[60dvh] rounded-3xl py-12'
       }`}
     >
-      {/* Ambient antique-gold radial glow */}
+      {/* Ambient indigo radial glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl sm:h-72 sm:w-72 dark:opacity-25"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(212, 175, 55, 0.28) 0%, rgba(115, 92, 0, 0.08) 45%, transparent 72%)',
-        }}
+        className="bg-brand/20 pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl sm:h-72 sm:w-72"
       />
 
       <div className="animate-fadeIn relative z-10 flex flex-col items-center gap-5 sm:gap-6">
@@ -64,7 +60,7 @@ export function BrandLoader({
             />
           </svg>
 
-          {/* Animated gold sweep arc */}
+          {/* Animated indigo sweep arc with subtle brass tail */}
           <svg
             aria-hidden="true"
             viewBox="0 0 100 100"
@@ -72,9 +68,9 @@ export function BrandLoader({
           >
             <defs>
               <linearGradient id="rentiveLoaderArc" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#d4af37" stopOpacity="1" />
-                <stop offset="55%" stopColor="#b8921f" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="#735c00" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--color-brand)" stopOpacity="1" />
+                <stop offset="65%" stopColor="var(--color-accent-bright)" stopOpacity="0.65" />
+                <stop offset="100%" stopColor="var(--color-brand)" stopOpacity="0" />
               </linearGradient>
             </defs>
             <circle
@@ -92,7 +88,7 @@ export function BrandLoader({
           {/* Subtle breathing inner halo */}
           <div
             aria-hidden="true"
-            className="bg-brand-tint/80 border-brand-accent/25 absolute inset-2.5 rounded-full border shadow-inner sm:inset-3"
+            className="bg-brand-tint/80 border-brand/25 absolute inset-2.5 rounded-full border shadow-inner sm:inset-3"
           />
 
           {/* Rentive monogram emblem */}
@@ -118,7 +114,7 @@ export function BrandLoader({
             aria-hidden="true"
             className="bg-edge relative h-0.5 w-28 overflow-hidden rounded-full sm:w-36"
           >
-            <span className="from-brand/0 via-brand-accent to-brand/0 absolute inset-y-0 left-0 w-1/2 animate-[rentiveShimmer_1.4s_ease-in-out_infinite] rounded-full bg-gradient-to-r motion-reduce:hidden" />
+            <span className="from-brand/0 via-brand to-brand/0 absolute inset-y-0 left-0 w-1/2 animate-[rentiveShimmer_1.4s_ease-in-out_infinite] rounded-full bg-gradient-to-r motion-reduce:hidden" />
           </div>
         </div>
       </div>

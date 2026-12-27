@@ -25,11 +25,11 @@ export function ServerWakeBanner({
       role="status"
       aria-live="polite"
       className={cn(
-        'bg-brand-tint border-brand-accent/30 text-ink flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-xs',
+        'bg-brand-tint border-brand/25 text-ink flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-xs',
         className,
       )}
     >
-      <Loader2 className="text-brand-accent h-4 w-4 shrink-0 animate-spin" />
+      <Loader2 className="text-brand-text h-4 w-4 shrink-0 animate-spin" />
       <div className="min-w-0">
         <p className="font-semibold">{message}</p>
         <p className="text-ink-muted text-xs">

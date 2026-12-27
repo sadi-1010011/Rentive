@@ -44,9 +44,9 @@ export function HeroSection({
       id="top"
       className="relative overflow-hidden pt-10 pb-16 sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-20"
     >
-      {/* Subtle luxury warm ambient glows */}
-      <div className="bg-brand-accent/12 pointer-events-none absolute top-[-12%] left-[8%] h-[420px] w-[420px] rounded-full blur-3xl" />
-      <div className="bg-brand/6 pointer-events-none absolute top-[18%] right-[2%] h-[360px] w-[360px] rounded-full blur-3xl" />
+      {/* Subtle indigo + brass ambient glows */}
+      <div className="bg-brand/10 pointer-events-none absolute top-[-12%] left-[8%] h-[420px] w-[420px] rounded-full blur-3xl" />
+      <div className="bg-accent-bright/10 pointer-events-none absolute top-[18%] right-[2%] h-[360px] w-[360px] rounded-full blur-3xl" />
 
       <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10">
         {/* Left: Copy & CTAs */}
@@ -56,16 +56,16 @@ export function HeroSection({
           transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
           className="lg:col-span-6"
         >
-          <div className="bg-brand-tint border-edge-strong/60 mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5">
-            <span className="bg-brand-accent h-2 w-2 rounded-full" />
-            <span className="text-brand text-xs font-bold tracking-wide">
+          <div className="bg-brand-tint border-brand/25 mb-6 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5">
+            <span className="bg-accent-bright h-2 w-2 rounded-full" />
+            <span className="text-brand-text text-xs font-bold tracking-wide">
               Works on Web · Mobile Apps Coming Soon
             </span>
           </div>
 
           <h1 className="font-display text-ink text-4xl leading-[1.08] font-bold tracking-tight sm:text-[2.65rem] lg:text-[2.85rem] xl:text-[3.1rem]">
             Run your entire rental business.{' '}
-            <span className="text-brand dark:text-brand-accent">Without spreadsheet chaos.</span>
+            <span className="text-brand-text">Without spreadsheet chaos.</span>
           </h1>
 
           <p className="text-ink-secondary mt-5 max-w-xl text-base leading-relaxed sm:text-[15.5px] lg:text-[16.5px]">
@@ -94,7 +94,7 @@ export function HeroSection({
                 href="#features"
                 className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all sm:px-5 sm:py-3"
               >
-                <Compass className="text-brand-accent h-4.5 w-4.5" />
+                <Compass className="text-brand-text h-4.5 w-4.5" />
                 Explore Features
               </a>
             ) : (
@@ -105,9 +105,9 @@ export function HeroSection({
                 className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-60 sm:px-5 sm:py-3"
               >
                 {startingDemo ? (
-                  <Loader2 className="text-brand-accent h-4.5 w-4.5 animate-spin" />
+                  <Loader2 className="text-brand-text h-4.5 w-4.5 animate-spin" />
                 ) : (
-                  <Play className="text-brand-accent h-4.5 w-4.5" />
+                  <Play className="text-brand-text h-4.5 w-4.5" />
                 )}
                 {startingDemo ? 'Opening Demo...' : 'Try Live Demo'}
               </button>
@@ -136,21 +136,21 @@ export function HeroSection({
           transition={{ duration: 0.6, delay: 0.1, ease: EASE_OUT_EXPO }}
           className="relative mx-auto w-full max-w-lg lg:col-span-6 lg:max-w-none"
         >
-          {/* Main Luxury Obsidian Revenue Hero Card (mirrors Dashboard.tsx RevenueMetricCard) */}
-          <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#171715] to-[#111110] p-6 text-[#f5f4f0] shadow-2xl sm:p-7">
-            <div className="pointer-events-none absolute top-[-30%] right-[-15%] h-56 w-56 rounded-full bg-[#d4af37]/15 blur-3xl" />
+          {/* Main Dark Indigo-Charcoal Revenue Hero Card (stays dark in both modes per v2 spec) */}
+          <div className="relative overflow-hidden rounded-3xl border border-[#3730A3]/35 bg-gradient-to-br from-[#1E1B4B] via-[#171512] to-[#121110] p-6 text-[#F5F1E8] shadow-2xl sm:p-7">
+            <div className="pointer-events-none absolute top-[-30%] right-[-15%] h-56 w-56 rounded-full bg-[#818CF8]/18 blur-3xl" />
 
             <div className="relative flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <img src="/favicon.svg" alt="" className="h-8 w-8 rounded-lg" />
                 <div>
-                  <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-[#948d7e] uppercase">
+                  <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-[#B8AFA0] uppercase">
                     Sample Revenue
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tracking-normal text-[#ead078] normal-case">
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold tracking-normal text-[#E3B341] normal-case">
                       Sample data
                     </span>
                   </p>
-                  <p className="text-xs font-medium text-[#c8c2b4]">Lumiere Studio Rentals (sample)</p>
+                  <p className="text-xs font-medium text-[#D6CFC2]">Lumiere Studio Rentals (sample)</p>
                 </div>
               </div>
 
@@ -163,14 +163,14 @@ export function HeroSection({
                       type="button"
                       onClick={() => setPeriod(p.id)}
                       className={`relative cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors sm:py-1 ${
-                        isActive ? 'text-[#111111]' : 'text-[#c8c2b4] hover:text-white'
+                        isActive ? 'text-[#17132E]' : 'text-[#D6CFC2] hover:text-white'
                       }`}
                     >
                       {isActive && (
                         <motion.span
                           layoutId="heroRevenuePill"
                           transition={SPRING_SNAPPY}
-                          className="absolute inset-0 rounded-lg bg-[#d4af37]"
+                          className="absolute inset-0 rounded-lg bg-[#A5B4FC]"
                         />
                       )}
                       <span className="relative z-10">{p.label}</span>
@@ -191,8 +191,8 @@ export function HeroSection({
                 >
                   {active.amount}
                 </motion.p>
-                <p className="mt-1.5 flex items-center gap-2 text-xs text-[#c8c2b4]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-300">
+                <p className="mt-1.5 flex items-center gap-2 text-xs text-[#D6CFC2]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#123524] border border-[#1F5C3A] px-2 py-0.5 font-semibold text-[#6EE7A8]">
                     <TrendingUp className="h-3 w-3" />
                     {active.growth}
                   </span>
@@ -201,23 +201,23 @@ export function HeroSection({
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-right">
-                <p className="text-[10px] font-semibold tracking-wider text-[#948d7e] uppercase">
+                <p className="text-[10px] font-semibold tracking-wider text-[#B8AFA0] uppercase">
                   Fleet Utilized
                 </p>
-                <p className="font-display tabular-nums text-xl font-bold text-[#d4af37]">84%</p>
+                <p className="font-display tabular-nums text-xl font-bold text-[#E3B341]">84%</p>
               </div>
             </div>
 
             {/* Mini Inventory Health Bar */}
             <div className="relative mt-6 space-y-2 border-t border-white/10 pt-4">
-              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] font-medium text-[#c8c2b4]">
+              <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] font-medium text-[#D6CFC2]">
                 <span>Inventory Health</span>
                 <span className="tabular-nums">42 Available · 26 Rented · 3 Service</span>
               </div>
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/10">
-                <div className="w-[59%] bg-emerald-400" />
-                <div className="w-[36%] bg-[#d4af37]" />
-                <div className="w-[5%] bg-rose-400" />
+                <div className="w-[59%] bg-[#34D399]" />
+                <div className="w-[36%] bg-[#818CF8]" />
+                <div className="w-[5%] bg-[#FBBF24]" />
               </div>
             </div>
           </div>
@@ -228,10 +228,10 @@ export function HeroSection({
             <div className="bg-surface border-edge rounded-2xl border p-4 shadow-lg sm:col-span-7">
               <div className="mb-3 flex items-center justify-between">
                 <span className="text-ink flex items-center gap-1.5 text-xs font-bold">
-                  <CalendarCheck2 className="text-brand-accent h-4 w-4" />
+                  <CalendarCheck2 className="text-brand-text h-4 w-4" />
                   Today&apos;s Agenda
                 </span>
-                <span className="bg-brand-tint text-brand rounded-full px-2 py-0.5 text-[10px] font-bold">
+                <span className="bg-brand-tint text-brand-text border-brand/20 rounded-full border px-2 py-0.5 text-[10px] font-bold">
                   2 due
                 </span>
               </div>
@@ -250,7 +250,7 @@ export function HeroSection({
                     <p className="text-ink truncate text-xs font-semibold">PS5 Dual Bundle</p>
                     <p className="text-ink-muted truncate text-[10.5px]">Priya S. · Return 17:30</p>
                   </div>
-                  <span className="shrink-0 rounded-lg bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <span className="bg-success-tint text-success border-success-border shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold">
                     Check In
                   </span>
                 </div>
@@ -260,7 +260,7 @@ export function HeroSection({
             {/* Instant Invoice & WhatsApp Toast Card */}
             <div className="bg-surface border-edge flex flex-col justify-between rounded-2xl border p-4 shadow-lg sm:col-span-5">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                <span className="bg-success-tint text-success border-success-border flex h-7 w-7 items-center justify-center rounded-full border">
                   <CheckCircle2 className="h-4 w-4" />
                 </span>
                 <div>
@@ -278,7 +278,7 @@ export function HeroSection({
                   <span className="text-ink tabular-nums font-semibold">₹5,000</span>
                 </div>
               </div>
-              <div className="mt-3 rounded-lg bg-emerald-600/10 px-2.5 py-1.5 text-center text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+              <div className="bg-success-tint text-success border-success-border mt-3 rounded-lg border px-2.5 py-1.5 text-center text-[10.5px] font-bold">
                 Ready to share on WhatsApp
               </div>
             </div>

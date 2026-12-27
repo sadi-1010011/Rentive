@@ -90,7 +90,7 @@ export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardPro
     return (
       <Card>
         <CardContent className="flex items-start gap-3 p-4 md:p-5">
-          <div className="bg-brand-tint text-brand-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+          <div className="bg-brand-tint text-brand-text flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
             <Eye className="h-4.5 w-4.5" />
           </div>
           <div>

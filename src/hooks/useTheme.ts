@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { STORAGE_KEYS } from '@/constants';
 
+export const THEME_COLOR_LIGHT = '#F7F5F0';
+export const THEME_COLOR_DARK = '#121110';
+
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -13,7 +16,7 @@ function getStoredTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'system';
   try {
     const stored = localStorage.getItem(STORAGE_KEYS.THEME);
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+    if (stored === 'light' || stored === 'dark') {
       return stored;
     }
   } catch {
@@ -34,7 +37,10 @@ function applyThemeToDOM(mode: ThemeMode): ResolvedTheme {
     root.style.colorScheme = resolved;
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', resolved === 'dark' ? '#0e0e0d' : '#faf9f6');
+      metaThemeColor.setAttribute(
+        'content',
+        resolved === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT,
+      );
     }
   }
   return resolved;
@@ -55,7 +61,11 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   setTheme: (theme) => {
     if (typeof window !== 'undefined') {
       try {
-        localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        if (theme === 'system') {
+          localStorage.removeItem(STORAGE_KEYS.THEME);
+        } else {
+          localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        }
       } catch {
         // Ignore storage access errors
       }

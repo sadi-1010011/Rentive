@@ -151,7 +151,7 @@ export default function Profile({ onLogout }: ProfileProps) {
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4 md:space-y-6">
         <Card>
           <CardContent className="flex flex-col items-center gap-4 p-4 sm:flex-row md:gap-6 md:p-6">
-            <div className="bg-surface-subtle text-ink border-brand-tint dark:border-brand-accent/30 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 text-2xl font-bold shadow-sm md:h-20 md:w-20">
+            <div className="bg-surface-subtle text-ink border-brand/25 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 text-2xl font-bold shadow-sm md:h-20 md:w-20">
               {watchedAvatar ? (
                 <img src={watchedAvatar} alt="Avatar" className="h-full w-full object-cover" />
               ) : (

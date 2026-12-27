@@ -76,7 +76,7 @@ export function QuickActionModal({ isOpen, onClose, onTriggerHaptic }: QuickActi
               }}
               className={`flex cursor-pointer flex-col items-start gap-2.5 rounded-2xl border p-4 text-left transition-colors ${
                 action.accent
-                  ? 'bg-brand-tint border-brand/25 dark:border-brand-accent/35'
+                  ? 'bg-brand-tint border-brand/30'
                   : 'bg-surface-field border-edge hover:bg-surface-muted'
               }`}
             >
@@ -84,7 +84,7 @@ export function QuickActionModal({ isOpen, onClose, onTriggerHaptic }: QuickActi
                 className={`flex h-10 w-10 items-center justify-center rounded-xl ${
                   action.accent
                     ? 'bg-brand text-brand-contrast shadow-xs'
-                    : 'bg-surface border-edge text-brand border'
+                    : 'bg-surface border-edge text-brand-text border'
                 }`}
               >
                 <Icon className="h-5 w-5" />

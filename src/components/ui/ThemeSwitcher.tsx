@@ -31,7 +31,7 @@ export function ThemeSwitcher({
       role="radiogroup"
       aria-label="Theme preference"
       className={cn(
-        'bg-surface-subtle dark:border-edge-strong inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[#e3e2e0]/60 p-1',
+        'bg-surface-subtle border-edge inline-flex shrink-0 items-center gap-0.5 rounded-xl border p-1',
         compact ? 'w-auto' : 'w-full sm:w-auto',
         className,
       )}
@@ -56,15 +56,15 @@ export function ThemeSwitcher({
                   : 'gap-1 px-2 py-1.5 text-[11px]'
                 : 'min-h-9.5 flex-1 gap-1.5 px-3.5 py-2 text-xs',
               isActive
-                ? 'text-brand dark:text-ink'
-                : 'text-ink-secondary dark:text-ink-muted hover:text-ink',
+                ? 'text-brand-text'
+                : 'text-ink-secondary hover:text-ink',
             )}
           >
             {isActive && (
               <motion.span
                 layoutId={layoutId}
                 transition={SPRING_SNAPPY}
-                className="bg-surface border-edge dark:border-edge-strong absolute inset-0 rounded-lg border shadow-sm"
+                className="bg-surface border-edge absolute inset-0 rounded-lg border shadow-sm"
               />
             )}
             <Icon className={cn('relative z-10 shrink-0', compact ? 'h-3.5 w-3.5' : 'h-4 w-4')} />

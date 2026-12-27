@@ -19,7 +19,7 @@ export default function NotFoundPage({ isAuthenticated = false }: { isAuthentica
             <div className="bg-brand-tint text-brand mb-6 flex h-16 w-16 items-center justify-center rounded-2xl">
               <Compass className="h-8 w-8" />
             </div>
-            <p className="text-brand dark:text-brand-accent text-xs font-bold tracking-widest uppercase">
+            <p className="text-brand-text text-xs font-bold tracking-widest uppercase">
               Error 404
             </p>
             <h1 className="font-display text-ink mt-2 text-3xl font-bold tracking-tight sm:text-4xl">

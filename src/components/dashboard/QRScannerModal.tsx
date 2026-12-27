@@ -215,7 +215,7 @@ export function QRScannerModal({ isOpen, onClose, assets }: QRScannerModalProps)
         </div>
 
         {cameraError && (
-          <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+          <div className="bg-warning-tint border-warning-border text-warning flex items-start gap-2 rounded-xl border p-3 text-xs font-medium">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{cameraError} You can still look up the asset manually below.</span>
           </div>
@@ -232,10 +232,10 @@ export function QRScannerModal({ isOpen, onClose, assets }: QRScannerModalProps)
 
           {scannedResult && (
             <div
-              className={`flex items-center gap-2 rounded-xl p-3 text-xs font-semibold ${
+              className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold ${
                 scannedResult.type === 'success'
-                  ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
-                  : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                  ? 'bg-success-tint border-success-border text-success'
+                  : 'bg-danger-tint border-danger-border text-danger'
               }`}
             >
               {scannedResult.type === 'success' ? (

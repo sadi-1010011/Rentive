@@ -157,7 +157,7 @@ function InventoryMockup() {
     <div className="bg-surface border-edge space-y-4 rounded-2xl border p-4 shadow-lg sm:p-6">
       <div className="flex items-center justify-between gap-2">
         <div className="bg-surface-field border-edge flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-          <CalendarDays className="text-brand-accent h-4 w-4 shrink-0" />
+          <CalendarDays className="text-brand-text h-4 w-4 shrink-0" />
           <span className="text-ink truncate font-medium">Check Dates: Dec 21 – Dec 24</span>
         </div>
         <div className="bg-brand text-brand-contrast flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
@@ -182,7 +182,7 @@ function InventoryMockup() {
                 item.status === 'Available'
                   ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
                   : item.status === 'Rented'
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    ? 'bg-warning-tint text-warning border border-warning-border'
                     : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
               }`}
             >
@@ -274,7 +274,7 @@ function AnalyticsMockup() {
             <div key={bar.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
               <div className="flex w-full flex-1 items-end">
                 <div
-                  className="from-brand to-brand-accent w-full rounded-t-lg bg-gradient-to-t transition-all duration-500"
+                  className="bg-brand w-full rounded-t-lg transition-all duration-500"
                   style={{ height: `${bar.pct}%` }}
                 />
               </div>
@@ -323,7 +323,7 @@ export function FeatureShowcase() {
     <section id="features" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-10 max-w-2xl text-center">
-          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+          <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             Everything Built In
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">

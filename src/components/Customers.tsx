@@ -236,7 +236,7 @@ export default function Customers() {
           {isLoading ? (
             <Skeleton className="mt-1 h-7 w-12 rounded-lg md:h-8" />
           ) : (
-            <p className="text-brand dark:text-brand-accent mt-1 text-xl font-bold tabular-nums md:text-2xl">
+            <p className="text-brand-text mt-1 text-xl font-bold tabular-nums md:text-2xl">
               {activeQuery.isError ? '—' : summary.vipCount}
             </p>
           )}

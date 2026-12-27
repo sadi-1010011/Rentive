@@ -20,7 +20,7 @@ export function IndustriesSection() {
     <section id="industries" className="border-edge bg-surface-alt border-y py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-10 max-w-2xl text-center">
-          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+          <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             Built For What You Rent
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
@@ -88,7 +88,7 @@ export function IndustriesSection() {
                     onClick={() =>
                       trackEvent('lp_cta_start_free_click', { location: `industry_${current.id}` })
                     }
-                    className="text-brand hover:text-brand-hover dark:text-brand-accent inline-flex items-center gap-1.5 text-sm font-bold transition-colors"
+                    className="text-brand-text hover:text-brand-hover inline-flex items-center gap-1.5 text-sm font-bold transition-colors"
                   >
                     Start your {current.label} workspace
                     <ArrowRight className="h-4 w-4" />

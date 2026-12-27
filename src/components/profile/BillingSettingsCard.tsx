@@ -224,7 +224,7 @@ export function BillingSettingsCard() {
           {taxEnabled && !resolveGstState(businessState, taxId) && (
             <div
               role="status"
-              className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+              className="border-warning-border bg-warning-tint text-warning rounded-xl border px-3.5 py-2.5 text-xs"
             >
               Set <strong>Shop State</strong> to split GST into CGST + SGST (intra-state) or IGST
               (inter-state) on invoices. Until set, invoices show a single GST line.

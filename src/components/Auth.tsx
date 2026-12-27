@@ -210,7 +210,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
         <ThemeSwitcher compact layoutId="authThemeSwitcher" />
       </div>
 
-      <div className="bg-brand-accent/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
+      <div className="bg-brand/10 pointer-events-none absolute top-[-10%] left-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
       <div className="bg-brand/5 pointer-events-none absolute right-[-10%] bottom-[-10%] h-[40%] w-[40%] rounded-full opacity-50 blur-3xl" />
 
       <div className="z-10 flex flex-1 items-center justify-center">
@@ -274,7 +274,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
                   <button
                     type="button"
                     onClick={() => switchMode('forgotPassword')}
-                    className="text-brand hover:text-brand-accent inline-flex min-h-[32px] cursor-pointer items-center px-1 py-1.5 text-[11px] font-bold transition-colors"
+                    className="text-brand-text hover:text-brand-hover inline-flex min-h-[32px] cursor-pointer items-center px-1 py-1.5 text-[11px] font-bold transition-colors"
                   >
                     Forgot password?
                   </button>
@@ -309,7 +309,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+              className="border-danger-border bg-danger-tint text-danger rounded-xl border p-3 text-sm"
             >
               {error}
             </div>
@@ -338,7 +338,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
             <div
               className={`flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
                 resetExpiry <= 0
-                  ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
+                  ? 'border-danger-border bg-danger-tint text-danger'
                   : 'border-edge bg-surface-field text-ink-secondary'
               }`}
             >
@@ -402,7 +402,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
               loading={startingDemo}
               disabled={loading}
               onClick={startDemo}
-              icon={<Play className="text-brand-accent h-4 w-4" />}
+              icon={<Play className="text-brand-text h-4 w-4" />}
               className="border-edge mt-3 w-full border font-semibold"
             >
               Try Live Demo (Read-Only)
@@ -413,7 +413,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
               <button
                 type="button"
                 onClick={() => switchMode(mode === 'login' ? 'signup' : 'login')}
-                className="text-brand-accent hover:text-brand dark:hover:text-brand-hover cursor-pointer font-bold underline-offset-4 transition-colors hover:underline"
+                className="text-brand-text hover:text-brand-hover cursor-pointer font-bold underline-offset-4 transition-colors hover:underline"
               >
                 {mode === 'login' ? 'Sign up' : 'Log in'}
               </button>
