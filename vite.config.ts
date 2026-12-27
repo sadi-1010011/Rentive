@@ -12,6 +12,29 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: 'script-defer',
+        workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/fonts\//],
+          runtimeCaching: [
+            {
+              urlPattern: /\/fonts\/.+\.ttf$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'rentive-invoice-fonts',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
+        },
         includeAssets: [
           'favicon.ico',
           'favicon.svg',

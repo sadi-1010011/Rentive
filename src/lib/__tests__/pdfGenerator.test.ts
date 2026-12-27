@@ -446,4 +446,129 @@ describe('generateInvoicePdf (vector A4 + real text extraction)', () => {
     expect(text).toContain('₹12,980');
     expect(text).toContain('Payments Collected');
   });
+
+  it('T27-02 regression: old same-state booking stays CGST/SGST with original shop identity after changing to Tamil Nadu, while new inter-state booking gets IGST', async () => {
+    const fonts = loadLocalNotoFonts();
+
+    const oldBooking: Booking = {
+      id: 'fabd8b67-ea8d-4b38-924c-981527ced937',
+      customerName: 'T2702 ORIG Customer',
+      customerEmail: 't2702orig@example.com',
+      customerPhone: '+919999900272',
+      customerTier: 'Standard',
+      assetName: 'S1TEST Lens Beta',
+      startDate: '10 Jan 2027',
+      endDate: '10 Jan 2027',
+      rawStartDate: '2027-01-10T12:00:00Z',
+      rawEndDate: '2027-01-10T12:00:00Z',
+      status: 'Ready for Pickup',
+      details: '',
+      total: 1180,
+      subtotal: 1000,
+      discount: 0,
+      taxAmount: 180,
+      taxRate: 18,
+      taxName: 'GST',
+      taxType: 'cgst_sgst',
+      taxMode: 'exclusive',
+      shopState: 'Kerala',
+      shopGstin: '32ABCDE1234F1Z5',
+      shopName: 'JustOff T27ORIG',
+      shopAddress: 'T27ORIG Test Address, Kochi, Kerala',
+      customerState: 'Kerala',
+      placeOfSupply: 'Kerala',
+      advancePaid: 200,
+      securityDeposit: 500,
+      deliveryType: 'Pickup',
+      insuranceType: 'None',
+      rentedAssets: [{ id: 'a1', name: 'S1TEST Lens Beta', sku: 'S1TEST-SKU-002', rate: 1000 }],
+    };
+
+    const changedShopBilling: BillingSettings = {
+      ...baseBilling,
+      businessState: 'Tamil Nadu',
+      businessAddress: 'T27CHANGED Test Address, Chennai, Tamil Nadu',
+      taxId: '33ABCDE1234F1Z6',
+      sacCode: '',
+      businessEmail: '',
+      invoiceTerms: '',
+    };
+
+    const oldLedger: PaymentLedgerSummary = {
+      rentCharged: 1180,
+      lateFees: 0,
+      damageFees: 0,
+      extraFees: 0,
+      totalCharged: 1180,
+      paymentsCollected: 200,
+      depositApplied: 0,
+      collected: 200,
+      amountDue: 980,
+      overpaid: 0,
+      depositHeld: 500,
+      depositRefunded: 0,
+      depositBalance: 500,
+    };
+
+    const oldDoc = await generateInvoicePdf({
+      booking: oldBooking,
+      businessName: 'JustOff T27CHANGED',
+      currency: 'INR',
+      billing: changedShopBilling,
+      ledgerOverride: oldLedger,
+      generatedDate: '2026-12-28T01:16:00+05:30',
+      fonts,
+    });
+
+    const oldResult = await extractPdfTextAndPages(oldDoc.output('arraybuffer'));
+    expect(oldResult.pageCount).toBe(1);
+    expect(oldResult.text).toContain('JustOff T27ORIG');
+    expect(oldResult.text).not.toContain('JustOff T27CHANGED');
+    expect(oldResult.text).toContain('T27ORIG Test Address, Kochi, Kerala');
+    expect(oldResult.text).toContain('State: Kerala (32)');
+    expect(oldResult.text).toContain('GSTIN: 32ABCDE1234F1Z5');
+    expect(oldResult.text).not.toContain('33ABCDE1234F1Z6');
+    expect(oldResult.text).toContain('CGST (9%)');
+    expect(oldResult.text).toContain('SGST (9%)');
+    expect(oldResult.text).toContain('₹90');
+    expect(oldResult.text).not.toContain('IGST');
+    expect(oldResult.text).toContain('₹1,180');
+    expect(oldResult.text).toContain('Date: 28 Dec 2026');
+    expect(oldResult.text).toContain('Payments Collected');
+
+    const newInterStateBooking: Booking = {
+      ...oldBooking,
+      id: '2b5baaa8-fc4a-4010-a3fb-06cfcae8a8e7',
+      taxType: 'igst',
+      shopState: 'Tamil Nadu',
+      shopGstin: '33ABCDE1234F1Z6',
+      shopName: 'JustOff T27CHANGED',
+      shopAddress: 'T27CHANGED Test Address, Chennai, Tamil Nadu',
+      customerState: 'Kerala',
+      placeOfSupply: 'Kerala',
+    };
+
+    const newDoc = await generateInvoicePdf({
+      booking: newInterStateBooking,
+      businessName: 'JustOff',
+      currency: 'INR',
+      billing: { ...changedShopBilling, businessState: 'Kerala', taxId: '' },
+      ledgerOverride: oldLedger,
+      generatedDate: '2026-12-28T01:18:00+05:30',
+      fonts,
+    });
+
+    const newResult = await extractPdfTextAndPages(newDoc.output('arraybuffer'));
+    expect(newResult.pageCount).toBe(1);
+    expect(newResult.text).toContain('JustOff T27CHANGED');
+    expect(newResult.text).toContain('T27CHANGED Test Address, Chennai, Tamil Nadu');
+    expect(newResult.text).toContain('State: Tamil Nadu (33)');
+    expect(newResult.text).toContain('GSTIN: 33ABCDE1234F1Z6');
+    expect(newResult.text).toContain('Place of Supply: Kerala (32)');
+    expect(newResult.text).toContain('IGST (18%)');
+    expect(newResult.text).toContain('₹180');
+    expect(newResult.text).not.toContain('CGST');
+    expect(newResult.text).not.toContain('SGST');
+    expect(newResult.text).toContain('₹1,180');
+  });
 });
