@@ -25,7 +25,7 @@ export function PricingSection() {
     <section id="pricing" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-10 max-w-2xl text-center">
-          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+          <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             Simple Pricing
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
@@ -110,7 +110,7 @@ export function PricingSection() {
                 transition={{ duration: 0.45, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
                 className={`bg-surface relative flex flex-col rounded-3xl border p-6 sm:p-6 lg:p-7 ${
                   tier.highlighted
-                    ? 'border-brand-accent ring-brand-accent/25 shadow-xl ring-1'
+                    ? 'border-accent/55 ring-accent/25 shadow-xl ring-1'
                     : 'border-edge shadow-sm'
                 }`}
               >

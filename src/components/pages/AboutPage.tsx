@@ -72,7 +72,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
 
           {/* Hero */}
           <section className="relative overflow-hidden py-14 sm:py-18 lg:py-20">
-            <div className="bg-brand-accent/12 pointer-events-none absolute top-[-15%] left-[10%] h-80 w-80 rounded-full blur-3xl" />
+            <div className="bg-brand/10 pointer-events-none absolute top-[-15%] left-[10%] h-80 w-80 rounded-full blur-3xl" />
             <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
               <motion.div
                 initial={{ opacity: 0, y: 14 }}
@@ -115,7 +115,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
           <section className="py-14 sm:py-20">
             <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12">
               <div className="space-y-4 lg:col-span-6">
-                <p className="text-brand dark:text-brand-accent text-xs font-bold tracking-widest uppercase">
+                <p className="text-brand-text text-xs font-bold tracking-widest uppercase">
                   Our Story
                 </p>
                 <h2 className="font-display text-ink text-2xl font-bold tracking-tight sm:text-3xl">
@@ -149,7 +149,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="bg-surface-field border-edge rounded-2xl border p-4">
-                    <Smartphone className="text-brand-accent mb-2 h-5 w-5" />
+                    <Smartphone className="text-brand-text mb-2 h-5 w-5" />
                     <p className="text-ink text-sm font-bold">Mobile-First</p>
                     <p className="text-ink-muted mt-1 text-xs leading-relaxed">
                       Handle handovers, returns, and reminders right from the shop floor on any
@@ -157,7 +157,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                     </p>
                   </div>
                   <div className="bg-surface-field border-edge rounded-2xl border p-4">
-                    <Globe2 className="text-brand-accent mb-2 h-5 w-5" />
+                    <Globe2 className="text-brand-text mb-2 h-5 w-5" />
                     <p className="text-ink text-sm font-bold">Global Ready</p>
                     <p className="text-ink-muted mt-1 text-xs leading-relaxed">
                       Supports INR, USD, EUR, and GBP with 6 timezones and Light/Dark themes out of
@@ -180,7 +180,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
           <section className="border-edge bg-surface-alt border-y py-14 sm:py-20">
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="mx-auto mb-10 max-w-2xl text-center">
-                <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+                <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
                   What Guides Us
                 </p>
                 <h2 className="font-display text-ink text-2xl font-bold tracking-tight sm:text-3xl">
@@ -213,7 +213,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
           {/* Industries Served */}
           <section className="py-14 sm:py-20">
             <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
-              <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+              <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
                 Industries We Serve
               </p>
               <h2 className="font-display text-ink mb-6 text-2xl font-bold tracking-tight sm:text-3xl">
@@ -224,7 +224,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                   <Link
                     key={ind.id}
                     to="/#industries"
-                    className="bg-surface border-edge hover:border-brand-accent text-ink rounded-full border px-4 py-2 text-xs font-semibold shadow-xs transition-colors sm:text-sm"
+                    className="bg-surface border-edge hover:border-brand text-ink rounded-full border px-4 py-2 text-xs font-semibold shadow-xs transition-colors sm:text-sm"
                   >
                     {ind.label}
                   </Link>
@@ -236,12 +236,12 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
           {/* CTA */}
           <section className="pb-16 sm:pb-20">
             <div className="mx-auto max-w-5xl px-4 sm:px-6">
-              <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] px-6 py-12 text-center text-[#f5f4f0] shadow-xl sm:px-10">
+              <div className="relative overflow-hidden rounded-3xl border border-[#3730A3]/35 bg-gradient-to-br from-[#1E1B4B] via-[#171512] to-[#121110] px-6 py-12 text-center text-[#F5F1E8] shadow-xl sm:px-10">
                 <div className="relative mx-auto max-w-xl space-y-5">
                   <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
                     Ready to see {BRAND_META.name} in action?
                   </h2>
-                  <p className="text-sm text-[#c8c2b4]">
+                  <p className="text-sm text-[#D6CFC2]">
                     Start your 14-day free trial or talk directly with our team about your rental
                     setup.
                   </p>
@@ -249,7 +249,7 @@ export default function AboutPage({ isAuthenticated = false }: AboutPageProps) {
                     <Link
                       to={ROUTES.SIGNUP}
                       onClick={() => trackEvent('lp_cta_start_free_click', { location: 'about' })}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#d4af37] px-6 py-3 text-sm font-bold text-[#111111] transition-colors hover:bg-[#e5c158] sm:w-auto"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#818CF8] px-6 py-3 text-sm font-bold text-[#17132E] transition-colors hover:bg-[#A5B4FC] sm:w-auto"
                     >
                       Start Free Trial
                       <ArrowRight className="h-4 w-4" />

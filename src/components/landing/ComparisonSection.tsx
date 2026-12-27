@@ -8,7 +8,7 @@ export function ComparisonSection() {
     <section className="border-edge bg-surface-alt border-y py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+          <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             Why Operators Switch
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">
@@ -49,7 +49,7 @@ export function ComparisonSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.45, delay: 0.08, ease: EASE_OUT_EXPO }}
-            className="bg-brand-tint/60 border-brand-accent/40 rounded-2xl border p-6 shadow-sm sm:p-8"
+            className="bg-brand-tint border-brand/30 rounded-2xl border p-6 shadow-sm sm:p-8"
           >
             <div className="mb-6 flex items-center gap-2.5">
               <span className="bg-brand text-brand-contrast flex h-8 w-8 items-center justify-center rounded-lg">

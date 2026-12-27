@@ -157,7 +157,7 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
                   href="#features"
                   className="border-edge-strong bg-surface-field text-ink inline-flex items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
                 >
-                  <Compass className="text-brand-accent h-3.5 w-3.5" />
+                  <Compass className="text-brand-text h-3.5 w-3.5" />
                   Features
                 </a>
               ) : (
@@ -168,9 +168,9 @@ export default function LandingPage({ isAuthenticated = false }: LandingPageProp
                   className="border-edge-strong bg-surface-field text-ink inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {startingDemo ? (
-                    <Loader2 className="text-brand-accent h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="text-brand-text h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Play className="text-brand-accent h-3.5 w-3.5" />
+                    <Play className="text-brand-text h-3.5 w-3.5" />
                   )}
                   {startingDemo ? 'Opening...' : 'Try Demo'}
                 </button>

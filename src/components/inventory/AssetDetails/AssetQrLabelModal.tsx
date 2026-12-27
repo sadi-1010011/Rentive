@@ -73,7 +73,7 @@ export function AssetQrLabelModal({
   <style>
     body { margin: 0; padding: 24px; font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; background: #fff; color: #1a1c1a; }
     .label { width: 280px; border: 2px solid #1a1c1a; border-radius: 14px; padding: 18px; text-align: center; }
-    .biz { font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #735c00; margin-bottom: 8px; }
+    .biz { font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #1a1c1a; margin-bottom: 8px; }
     .qr { width: 190px; height: 190px; display: block; margin: 0 auto 10px; }
     .name { font-size: 15px; font-weight: 800; margin: 0 0 4px; }
     .sku { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: #5f5e5e; margin: 0 0 6px; }
@@ -105,7 +105,7 @@ export function AssetQrLabelModal({
     >
       <div className="space-y-5">
         <div className="mx-auto max-w-[260px] rounded-2xl border-2 border-[#1a1c1a] bg-white p-5 text-center text-[#1a1c1a] shadow-sm">
-          <p className="mb-2 truncate text-[10px] font-extrabold tracking-[0.14em] text-[#735c00] uppercase">
+          <p className="mb-2 truncate text-[10px] font-extrabold tracking-[0.14em] text-[#1a1c1a] uppercase">
             {businessName || 'Rentive'}
           </p>
           {dataUrl ? (

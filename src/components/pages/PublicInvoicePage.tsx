@@ -3,7 +3,7 @@ import { Loader2, MessageCircle, Printer } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { publicApi, type PublicInvoicePayload } from '@/api';
 import { SeoHead } from '@/components/shared/SeoHead';
-import { Button, StatusBadge, ThemeSwitcher } from '@/components/ui';
+import { Button, StatusBadge } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import { computeGstSplit, formatStateWithCode } from '@/lib/domain';
 import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
@@ -30,7 +30,7 @@ export default function PublicInvoicePage() {
 
   if (loading) {
     return (
-      <div className="bg-canvas text-ink-muted flex min-h-screen items-center justify-center gap-2 text-sm">
+      <div className="invoice-light bg-canvas text-ink flex min-h-screen items-center justify-center gap-2 text-sm">
         <Loader2 className="h-4 w-4 animate-spin" />
         Loading invoice...
       </div>
@@ -39,7 +39,7 @@ export default function PublicInvoicePage() {
 
   if (error || !payload) {
     return (
-      <div className="bg-canvas text-ink flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
+      <div className="invoice-light bg-canvas text-ink flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
         <img src="/favicon.svg" alt="Rentive logo" className="h-12 w-12 rounded-xl" />
         <h1 className="font-display text-2xl font-bold">Invoice Unavailable</h1>
         <p className="text-ink-secondary max-w-md text-sm">{error}</p>
@@ -94,7 +94,7 @@ export default function PublicInvoicePage() {
   });
 
   return (
-    <div className="bg-canvas text-ink min-h-screen font-sans">
+    <div className="invoice-light bg-canvas text-ink min-h-screen font-sans">
       <style>{`@media print { @page { size: A4; margin: 10mm; } }`}</style>
       <SeoHead
         title={`Invoice ${invoiceNumber} — ${business.name}`}
@@ -111,7 +111,6 @@ export default function PublicInvoicePage() {
             <span className="font-display truncate text-sm font-bold">{business.name}</span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <ThemeSwitcher compact layoutId="publicInvoiceTheme" />
             <Button
               variant="primary"
               size="sm"
@@ -136,7 +135,7 @@ export default function PublicInvoicePage() {
                   className="mb-2.5 max-h-11 max-w-[160px] object-contain"
                 />
               )}
-              <h1 className="font-display text-brand dark:text-brand-accent text-2xl font-bold tracking-tight break-words">
+              <h1 className="font-display text-brand-text text-2xl font-bold tracking-tight break-words">
                 {business.name}
               </h1>
               {business.address && (
@@ -277,7 +276,7 @@ export default function PublicInvoicePage() {
               </div>
             )}
             {Number(booking.discount ?? 0) > 0 && (
-              <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+              <div className="text-success flex justify-between">
                 <span className="font-semibold">Discount</span>
                 <span className="tabular-nums font-semibold">
                   -{formatCurrency(Number(booking.discount), sym)}
@@ -293,7 +292,7 @@ export default function PublicInvoicePage() {
               </div>
             ))}
             {ledger.lateFees > 0 && (
-              <div className="flex justify-between text-red-600 dark:text-red-400">
+              <div className="text-danger flex justify-between">
                 <span>Late Fees</span>
                 <span className="tabular-nums font-semibold">
                   +{formatCurrency(ledger.lateFees, sym)}
@@ -301,7 +300,7 @@ export default function PublicInvoicePage() {
               </div>
             )}
             {ledger.damageFees > 0 && (
-              <div className="flex justify-between text-red-600 dark:text-red-400">
+              <div className="text-danger flex justify-between">
                 <span>Damage Fees</span>
                 <span className="tabular-nums font-semibold">
                   +{formatCurrency(ledger.damageFees, sym)}
@@ -310,12 +309,12 @@ export default function PublicInvoicePage() {
             )}
             <div className="border-edge-strong flex justify-between border-t pt-2.5 text-base font-bold">
               <span className="text-ink">Total Charges</span>
-              <span className="text-brand dark:text-brand-accent tabular-nums">
+              <span className="text-brand-text tabular-nums">
                 {formatCurrency(ledger.totalCharged, sym)}
               </span>
             </div>
             {ledger.paymentsCollected > 0 && (
-              <div className="flex justify-between pt-1 text-emerald-700 dark:text-emerald-400">
+              <div className="text-success flex justify-between pt-1">
                 <span>Payments Collected</span>
                 <span className="tabular-nums font-semibold">
                   -{formatCurrency(ledger.paymentsCollected, sym)}
@@ -323,7 +322,7 @@ export default function PublicInvoicePage() {
               </div>
             )}
             {ledger.depositApplied > 0 && (
-              <div className="flex justify-between text-indigo-700 dark:text-indigo-300">
+              <div className="text-brand-text flex justify-between">
                 <span>Deposit Applied</span>
                 <span className="tabular-nums font-semibold">
                   -{formatCurrency(ledger.depositApplied, sym)}
@@ -354,7 +353,7 @@ export default function PublicInvoicePage() {
                 </span>
               </div>
             )}
-            <div className="border-edge flex justify-between border-t pt-2 text-sm font-bold text-red-600 dark:text-red-400">
+            <div className="border-edge text-danger flex justify-between border-t pt-2 text-sm font-bold">
               <span>Balance Due</span>
               <span className="tabular-nums">{formatCurrency(ledger.amountDue, sym)}</span>
             </div>

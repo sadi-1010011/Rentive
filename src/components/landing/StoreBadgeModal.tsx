@@ -89,7 +89,7 @@ export function StoreBadgeModal({ platform, onClose }: StoreBadgeModalProps) {
       ) : (
         <div className="space-y-5">
           <div className="bg-brand-tint/70 border-edge flex items-start gap-3.5 rounded-xl border p-4">
-            <div className="bg-surface border-edge text-brand-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
+            <div className="bg-surface border-edge text-brand-text flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border">
               <Smartphone className="h-5 w-5" />
             </div>
             <div className="space-y-1">

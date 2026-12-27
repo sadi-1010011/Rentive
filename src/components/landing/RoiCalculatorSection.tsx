@@ -34,7 +34,7 @@ export function RoiCalculatorSection() {
           {/* Sliders */}
           <div className="space-y-6 lg:col-span-7">
             <div>
-              <span className="bg-brand-tint text-brand mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
+              <span className="bg-brand-tint text-brand-text mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
                 <Calculator className="h-3.5 w-3.5" />
                 Impact Estimator
               </span>
@@ -103,26 +103,26 @@ export function RoiCalculatorSection() {
           </div>
 
           {/* Output Card */}
-          <div className="rounded-2xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] to-[#111110] p-5 text-[#f5f4f0] shadow-lg sm:p-6 lg:col-span-5">
-            <p className="text-[10.5px] font-bold tracking-widest text-[#d4af37] uppercase">
+          <div className="rounded-2xl border border-[#3730A3]/35 bg-gradient-to-br from-[#1E1B4B] to-[#171512] p-5 text-[#F5F1E8] shadow-lg sm:p-6 lg:col-span-5">
+            <p className="text-[10.5px] font-bold tracking-widest text-[#E3B341] uppercase">
               Illustrative Monthly Estimate
             </p>
 
             <div className="mt-5 space-y-4">
               <div>
-                <p className="text-xs text-[#c8c2b4]">Est. Admin Time Saved</p>
+                <p className="text-xs text-[#D6CFC2]">Est. Admin Time Saved</p>
                 <p className="font-display flex flex-wrap items-baseline gap-x-1.5 text-2xl font-bold text-white tabular-nums sm:text-3xl">
                   {stats.hoursSavedMonthly} hrs
-                  <span className="text-xs font-medium text-[#948d7e]">/ month</span>
+                  <span className="text-xs font-medium text-[#B8AFA0]">/ month</span>
                 </p>
               </div>
               <div className="border-t border-white/10 pt-4">
-                <p className="text-xs text-[#c8c2b4]">Est. Revenue Protected</p>
-                <p className="font-display flex flex-wrap items-baseline gap-x-1.5 text-2xl font-bold text-[#d4af37] tabular-nums sm:text-3xl">
+                <p className="text-xs text-[#D6CFC2]">Est. Revenue Protected</p>
+                <p className="font-display flex flex-wrap items-baseline gap-x-1.5 text-2xl font-bold text-[#E3B341] tabular-nums sm:text-3xl">
                   {stats.monthlyProtectedFormatted}
-                  <span className="text-xs font-medium text-[#948d7e]">/ month</span>
+                  <span className="text-xs font-medium text-[#B8AFA0]">/ month</span>
                 </p>
-                <p className="mt-1 text-[10.5px] text-[#948d7e]">
+                <p className="mt-1 text-[10.5px] text-[#B8AFA0]">
                   Illustrative estimate only (assumes ~12 min/booking, ₹1,500 avg ticket, 3% slip
                   rate) — actual results vary.
                 </p>
@@ -130,8 +130,8 @@ export function RoiCalculatorSection() {
             </div>
 
             <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs">
-              <span className="text-[#c8c2b4]">Recommended Plan</span>
-              <span className="rounded-full bg-[#d4af37]/15 px-2.5 py-0.5 font-bold text-[#ead078]">
+              <span className="text-[#D6CFC2]">Recommended Plan</span>
+              <span className="rounded-full bg-[#E3B341]/15 px-2.5 py-0.5 font-bold text-[#E3B341]">
                 {stats.recommendedPlan}
               </span>
             </div>
@@ -141,7 +141,7 @@ export function RoiCalculatorSection() {
               onClick={() =>
                 trackEvent('lp_cta_start_free_click', { location: 'roi_calculator' })
               }
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#d4af37] px-5 py-3 text-xs font-bold text-[#111111] transition-colors hover:bg-[#e5c158] sm:text-sm"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#818CF8] px-5 py-3 text-xs font-bold text-[#17132E] transition-colors hover:bg-[#A5B4FC] sm:text-sm"
             >
               Start Free Trial
               <ArrowRight className="h-4 w-4" />

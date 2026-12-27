@@ -100,7 +100,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
           />
 
           <section className="relative overflow-hidden py-12 sm:py-16 lg:py-18">
-            <div className="bg-brand-accent/10 pointer-events-none absolute top-[-15%] right-[10%] h-80 w-80 rounded-full blur-3xl" />
+            <div className="bg-brand/10 pointer-events-none absolute top-[-15%] right-[10%] h-80 w-80 rounded-full blur-3xl" />
 
             <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               {/* Header */}
@@ -148,7 +148,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
 
                   <a
                     href={SUPPORT_CONTACT.telUrl}
-                    className="bg-surface border-edge hover:border-brand-accent/50 group flex items-start gap-4 rounded-2xl border p-5 shadow-xs transition-all"
+                    className="bg-surface border-edge hover:border-brand group flex items-start gap-4 rounded-2xl border p-5 shadow-xs transition-all"
                   >
                     <div className="bg-brand-tint text-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                       <Phone className="h-5 w-5" />
@@ -166,7 +166,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
 
                   <a
                     href={SUPPORT_CONTACT.mailtoUrl}
-                    className="bg-surface border-edge hover:border-brand-accent/50 group flex items-start gap-4 rounded-2xl border p-5 shadow-xs transition-all"
+                    className="bg-surface border-edge hover:border-brand group flex items-start gap-4 rounded-2xl border p-5 shadow-xs transition-all"
                   >
                     <div className="bg-brand-tint text-brand flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                       <Mail className="h-5 w-5" />
@@ -185,7 +185,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                   </a>
 
                   <div className="bg-surface-alt border-edge flex items-start gap-3.5 rounded-2xl border p-5">
-                    <Clock className="text-brand-accent mt-0.5 h-5 w-5 shrink-0" />
+                    <Clock className="text-brand-text mt-0.5 h-5 w-5 shrink-0" />
                     <div className="text-xs leading-relaxed">
                       <p className="text-ink font-bold">Support Hours</p>
                       <p className="text-ink-secondary mt-0.5">

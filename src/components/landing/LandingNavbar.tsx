@@ -58,7 +58,7 @@ export function LandingNavbar({ isAuthenticated = false }: LandingNavbarProps) {
                 to={item.to}
                 className={`text-sm font-medium transition-colors ${
                   isActive
-                    ? 'text-brand dark:text-brand-accent font-semibold'
+                    ? 'text-brand-text font-semibold'
                     : 'text-ink-secondary hover:text-ink'
                 }`}
               >

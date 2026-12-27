@@ -26,14 +26,14 @@ export function MobileAppsSection({
   return (
     <section id="apps" className="py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-3xl border border-[#2a2924] bg-gradient-to-br from-[#1f1f1c] via-[#151513] to-[#0e0e0d] p-7 text-[#f5f4f0] shadow-2xl sm:p-9 lg:p-11">
-          <div className="pointer-events-none absolute top-[-20%] right-[-10%] h-80 w-80 rounded-full bg-[#d4af37]/15 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-[-25%] left-[-10%] h-64 w-64 rounded-full bg-[#d4af37]/10 blur-3xl" />
+        <div className="relative overflow-hidden rounded-3xl border border-[#3730A3]/35 bg-gradient-to-br from-[#1E1B4B] via-[#171512] to-[#121110] p-7 text-[#F5F1E8] shadow-2xl sm:p-9 lg:p-11">
+          <div className="pointer-events-none absolute top-[-20%] right-[-10%] h-80 w-80 rounded-full bg-[#818CF8]/18 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-[-25%] left-[-10%] h-64 w-64 rounded-full bg-[#E3B341]/10 blur-3xl" />
 
           <div className="relative grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             {/* Copy + Badges */}
             <div className="space-y-6 lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-3.5 py-1.5 text-xs font-bold text-[#ead078]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#E3B341]/30 bg-[#E3B341]/10 px-3.5 py-1.5 text-xs font-bold text-[#E3B341]">
                 <Smartphone className="h-3.5 w-3.5" />
                 Mobile Apps Coming Soon
               </div>
@@ -42,7 +42,7 @@ export function MobileAppsSection({
                 Your entire rental counter. Right in your pocket.
               </h2>
 
-              <p className="max-w-lg text-sm leading-relaxed text-[#c8c2b4] sm:text-base">
+              <p className="max-w-lg text-sm leading-relaxed text-[#D6CFC2] sm:text-base">
                 Use Rentive today on any desktop or mobile browser to scan QR codes, verify
                 availability, confirm handovers, and share GST-ready PDF invoices via WhatsApp.
                 Native Android and iOS apps are coming soon — join the list for launch access.
@@ -56,13 +56,13 @@ export function MobileAppsSection({
                 />
               </div>
 
-              <p className="text-xs text-[#948d7e]">
+              <p className="text-xs text-[#B8AFA0]">
                 Store links will be published right here shortly. Want to start immediately?
               </p>
 
               <Link
                 to={isAuthenticated ? ROUTES.DASHBOARD : ROUTES.SIGNUP}
-                className="inline-flex items-center gap-2 text-sm font-bold text-[#d4af37] transition-colors hover:text-[#ead078]"
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#A5B4FC] transition-colors hover:text-[#C7D2FE]"
               >
                 <Globe className="h-4 w-4" />
                 {isAuthenticated ? 'Open Dashboard' : 'Open the installable Web App now'}
@@ -78,34 +78,34 @@ export function MobileAppsSection({
               transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
               className="flex items-center justify-center gap-4 sm:gap-6 lg:col-span-6 lg:justify-end"
             >
-              {/* Phone 1: Dashboard */}
-              <div className="w-[185px] rounded-[2rem] border-2 border-[#3d3a31] bg-[#0e0e0d] p-2.5 shadow-2xl sm:w-[215px]">
-                <div className="space-y-3 rounded-[1.5rem] bg-[#faf9f6] p-3 text-[#1a1c1a]">
-                  <div className="mx-auto h-1 w-10 rounded-full bg-[#d0c5af]" />
+              {/* Phone 1: Dashboard (Light v2 preview) */}
+              <div className="w-[185px] rounded-[2rem] border-2 border-[#332E27] bg-[#121110] p-2.5 shadow-2xl sm:w-[215px]">
+                <div className="space-y-3 rounded-[1.5rem] bg-[#F7F5F0] p-3 text-[#1C1917]">
+                  <div className="mx-auto h-1 w-10 rounded-full bg-[#8A8175]/50" />
                   <div className="flex items-center justify-between">
                     <span className="font-display text-xs font-bold">Rentive</span>
                     <img src="/favicon.svg" alt="" className="h-5 w-5 rounded-md" />
                   </div>
-                  <div className="rounded-xl bg-[#171715] p-3 text-white">
-                    <p className="text-[9px] text-[#948d7e] uppercase">This Month (Sample)</p>
+                  <div className="rounded-xl bg-gradient-to-br from-[#1E1B4B] to-[#171512] p-3 text-[#F5F1E8]">
+                    <p className="text-[9px] text-[#B8AFA0] uppercase">This Month (Sample)</p>
                     <p className="font-display tabular-nums text-lg font-bold">₹4,82,500</p>
-                    <p className="text-[9px] font-semibold text-emerald-400">+18.4% vs last mo</p>
+                    <p className="text-[9px] font-semibold text-[#6EE7A8]">+18.4% vs last mo</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-xl border border-[#efeeeb] bg-white p-2 text-center">
-                      <QrCode className="mx-auto h-4 w-4 text-[#735c00]" />
+                    <div className="rounded-xl border border-[#E7E2D8] bg-white p-2 text-center">
+                      <QrCode className="mx-auto h-4 w-4 text-[#4F46E5]" />
                       <p className="mt-1 text-[9px] font-bold">Scan QR</p>
                     </div>
-                    <div className="rounded-xl border border-[#efeeeb] bg-white p-2 text-center">
-                      <Plus className="mx-auto h-4 w-4 text-[#735c00]" />
+                    <div className="rounded-xl border border-[#E7E2D8] bg-white p-2 text-center">
+                      <Plus className="mx-auto h-4 w-4 text-[#4F46E5]" />
                       <p className="mt-1 text-[9px] font-bold">Book</p>
                     </div>
                   </div>
                   {/* Mini floating dock */}
-                  <div className="flex items-center justify-around rounded-xl border border-[#efeeeb] bg-white py-1.5 text-[#7f7663]">
-                    <LayoutGrid className="h-3.5 w-3.5 text-[#735c00]" />
+                  <div className="flex items-center justify-around rounded-xl border border-[#E7E2D8] bg-white py-1.5 text-[#57534E]">
+                    <LayoutGrid className="h-3.5 w-3.5 text-[#4F46E5]" />
                     <Package className="h-3.5 w-3.5" />
-                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#735c00] text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#4F46E5] text-white">
                       <Plus className="h-3 w-3" />
                     </span>
                     <CalendarCheck2 className="h-3.5 w-3.5" />
@@ -113,23 +113,23 @@ export function MobileAppsSection({
                 </div>
               </div>
 
-              {/* Phone 2: Dark Mode Handover */}
-              <div className="mt-10 hidden w-[185px] rounded-[2rem] border-2 border-[#3d3a31] bg-[#0e0e0d] p-2.5 shadow-2xl sm:block sm:w-[205px]">
-                <div className="space-y-3 rounded-[1.5rem] bg-[#171715] p-3 text-[#f5f4f0]">
-                  <div className="mx-auto h-1 w-10 rounded-full bg-[#3d3a31]" />
-                  <p className="text-[10px] font-bold text-[#d4af37] uppercase">Handover Queue</p>
+              {/* Phone 2: Dark Mode Handover (Dark v2 preview) */}
+              <div className="mt-10 hidden w-[185px] rounded-[2rem] border-2 border-[#332E27] bg-[#121110] p-2.5 shadow-2xl sm:block sm:w-[205px]">
+                <div className="space-y-3 rounded-[1.5rem] bg-[#1C1A17] p-3 text-[#F5F1E8]">
+                  <div className="mx-auto h-1 w-10 rounded-full bg-[#786E5F]/60" />
+                  <p className="text-[10px] font-bold text-[#E3B341] uppercase">Handover Queue</p>
                   <div className="space-y-2">
-                    <div className="rounded-xl border border-[#2a2924] bg-[#1f1f1c] p-2.5">
+                    <div className="rounded-xl border border-[#332E27] bg-[#24211D] p-2.5">
                       <p className="text-[10.5px] font-bold">DJI Ronin RS4</p>
-                      <p className="text-[9px] text-[#948d7e]">Today · Deposit ₹5,000</p>
-                      <div className="mt-2 rounded-lg bg-[#d4af37] py-1 text-center text-[9px] font-bold text-[#111111]">
+                      <p className="text-[9px] text-[#B8AFA0]">Today · Deposit ₹5,000</p>
+                      <div className="mt-2 rounded-lg bg-[#818CF8] py-1 text-center text-[9px] font-bold text-[#17132E]">
                         Mark Handed Over
                       </div>
                     </div>
-                    <div className="rounded-xl border border-[#2a2924] bg-[#1f1f1c] p-2.5">
+                    <div className="rounded-xl border border-[#332E27] bg-[#24211D] p-2.5">
                       <p className="text-[10.5px] font-bold">MacBook Pro M3</p>
-                      <p className="text-[9px] text-[#948d7e]">Return due · 5:00 PM</p>
-                      <div className="mt-2 rounded-lg bg-emerald-500/20 py-1 text-center text-[9px] font-bold text-emerald-300">
+                      <p className="text-[9px] text-[#B8AFA0]">Return due · 5:00 PM</p>
+                      <div className="mt-2 rounded-lg border border-[#1F5C3A] bg-[#123524] py-1 text-center text-[9px] font-bold text-[#6EE7A8]">
                         Share on WhatsApp
                       </div>
                     </div>

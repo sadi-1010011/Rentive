@@ -20,7 +20,7 @@ export function FaqSection() {
     <section id="faq" className="border-edge bg-surface-alt border-t py-16 sm:py-18 lg:py-20">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <div className="mb-10 text-center">
-          <p className="text-brand dark:text-brand-accent mb-2 text-xs font-bold tracking-widest uppercase">
+          <p className="text-brand-text mb-2 text-xs font-bold tracking-widest uppercase">
             FAQ
           </p>
           <h2 className="font-display text-ink text-3xl font-bold tracking-tight sm:text-[2rem] lg:text-[2.15rem]">

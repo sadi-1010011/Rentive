@@ -207,6 +207,50 @@ html.dark {
   --color-ink-subtle: var(--color-ink-muted);
 }
 
+/* Forces light v2 semantic tokens regardless of html.dark (used on PublicInvoicePage / print) */
+.invoice-light {
+  color-scheme: light;
+  --color-canvas: #F7F5F0;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #FBFAF7;
+  --color-surface-field: #FFFFFF;
+  --color-surface-muted: #F1EEE7;
+  --color-surface-subtle: #E8E3D9;
+  --color-surface-raised: #FFFFFF;
+  --color-ink: #1C1917;
+  --color-ink-secondary: #44403C;
+  --color-ink-muted: #57534E;
+  --color-ink-faint: #6B665F;
+  --color-edge: #E7E2D8;
+  --color-edge-strong: #8A8175;
+  --color-brand: #4F46E5;
+  --color-brand-hover: #4338CA;
+  --color-brand-active: #3730A3;
+  --color-brand-contrast: #FFFFFF;
+  --color-brand-text: #4338CA;
+  --color-brand-tint: #EEF2FF;
+  --color-accent: #8A5A00;
+  --color-accent-bright: #C99A2E;
+  --color-accent-tint: #FBF3DF;
+  --color-success: #137333;
+  --color-success-contrast: #FFFFFF;
+  --color-success-tint: #E6F4EA;
+  --color-success-border: #A6D8B8;
+  --color-warning: #92400E;
+  --color-warning-tint: #FEF3C7;
+  --color-warning-border: #F3D27A;
+  --color-danger: #B42318;
+  --color-danger-contrast: #FFFFFF;
+  --color-danger-tint: #FEF3F2;
+  --color-danger-border: #F5B5B0;
+  --color-info: #075985;
+  --color-info-tint: #E0F2FE;
+  --color-info-border: #A5D8F5;
+  --color-neutral-status: #44403C;
+  --color-neutral-status-tint: #F1EEE7;
+  --color-neutral-status-border: #D8D2C7;
+}
+
 @media (prefers-reduced-motion: reduce) {
   body {
     transition: none;
