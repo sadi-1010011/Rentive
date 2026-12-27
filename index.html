@@ -13,7 +13,7 @@
     />
     <meta name="author" content="Rentive" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#faf9f6" />
+    <meta name="theme-color" content="#F7F5F0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Rentive" />
@@ -97,13 +97,14 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('rentive-theme') || 'system';
+          var stored = localStorage.getItem('rentive-theme');
+          var mode = stored === 'light' || stored === 'dark' ? stored : 'system';
           var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var root = document.documentElement;
-          if (isDark) root.classList.add('dark');
+          root.classList.toggle('dark', isDark);
           root.style.colorScheme = isDark ? 'dark' : 'light';
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#0e0e0d' : '#faf9f6');
+          if (meta) meta.setAttribute('content', isDark ? '#121110' : '#F7F5F0');
         } catch (e) {}
       })();
     </script>
