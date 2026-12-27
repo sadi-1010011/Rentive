@@ -35,10 +35,14 @@ export function BrandLoader({
         fullScreen ? 'min-h-dvh' : 'min-h-[60dvh] rounded-3xl py-12'
       }`}
     >
-      {/* Ambient indigo radial glow */}
+      {/* Ambient indigo & brass radial glow */}
       <div
         aria-hidden="true"
-        className="bg-brand/20 pointer-events-none absolute top-1/2 left-1/2 h-56 w-56 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl sm:h-72 sm:w-72"
+        className="pointer-events-none absolute top-1/2 left-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-55 blur-3xl sm:h-72 sm:w-72"
+        style={{
+          background:
+            'radial-gradient(circle, color-mix(in srgb, var(--color-brand) 28%, transparent) 0%, color-mix(in srgb, var(--color-accent-bright) 14%, transparent) 45%, transparent 72%)',
+        }}
       />
 
       <div className="animate-fadeIn relative z-10 flex flex-col items-center gap-5 sm:gap-6">
@@ -55,22 +59,25 @@ export function BrandLoader({
               cy="50"
               r="45"
               fill="none"
-              className="stroke-edge-strong/60 dark:stroke-edge"
-              strokeWidth="2"
+              className="stroke-edge-strong/50"
+              strokeWidth="2.5"
             />
           </svg>
 
-          {/* Animated indigo sweep arc with subtle brass tail */}
+          {/* Animated indigo-to-brass sweep arc (inline style stopColor ensures Safari/iOS WebKit compatibility) */}
           <svg
             aria-hidden="true"
             viewBox="0 0 100 100"
-            className="absolute inset-0 h-full w-full animate-[rentiveOrbit_1.15s_cubic-bezier(0.55,0.15,0.45,0.85)_infinite] motion-reduce:animate-none"
+            className="loader-essential-motion absolute inset-0 h-full w-full animate-[rentiveOrbit_1.1s_cubic-bezier(0.55,0.15,0.45,0.85)_infinite]"
           >
             <defs>
               <linearGradient id="rentiveLoaderArc" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="var(--color-brand)" stopOpacity="1" />
-                <stop offset="65%" stopColor="var(--color-accent-bright)" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="var(--color-brand)" stopOpacity="0" />
+                <stop offset="0%" style={{ stopColor: 'var(--color-brand)', stopOpacity: 1 }} />
+                <stop
+                  offset="55%"
+                  style={{ stopColor: 'var(--color-accent-bright)', stopOpacity: 0.85 }}
+                />
+                <stop offset="100%" style={{ stopColor: 'var(--color-brand)', stopOpacity: 0 }} />
               </linearGradient>
             </defs>
             <circle
@@ -79,13 +86,13 @@ export function BrandLoader({
               r="45"
               fill="none"
               stroke="url(#rentiveLoaderArc)"
-              strokeWidth="3"
+              strokeWidth="3.5"
               strokeLinecap="round"
-              strokeDasharray="112 180"
+              strokeDasharray="124 170"
             />
           </svg>
 
-          {/* Subtle breathing inner halo */}
+          {/* Subtle inner halo */}
           <div
             aria-hidden="true"
             className="bg-brand-tint/80 border-brand/25 absolute inset-2.5 rounded-full border shadow-inner sm:inset-3"
@@ -99,7 +106,7 @@ export function BrandLoader({
           />
         </div>
 
-        {/* Wordmark + refined indeterminate gold bar */}
+        {/* Wordmark + crisp indeterminate indigo/brass bar */}
         <div className="flex flex-col items-center gap-2.5 text-center">
           <div className="space-y-1">
             <p className="font-display text-ink text-lg font-semibold tracking-tight sm:text-xl">
@@ -114,7 +121,7 @@ export function BrandLoader({
             aria-hidden="true"
             className="bg-edge relative h-0.5 w-28 overflow-hidden rounded-full sm:w-36"
           >
-            <span className="from-brand/0 via-brand to-brand/0 absolute inset-y-0 left-0 w-1/2 animate-[rentiveShimmer_1.4s_ease-in-out_infinite] rounded-full bg-gradient-to-r motion-reduce:hidden" />
+            <span className="loader-essential-motion from-brand/0 via-brand to-accent-bright/80 absolute inset-y-0 left-0 w-1/2 animate-[rentiveShimmer_1.35s_ease-in-out_infinite] rounded-full bg-gradient-to-r" />
           </div>
         </div>
       </div>

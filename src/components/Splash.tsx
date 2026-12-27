@@ -20,8 +20,8 @@ export default function Splash({ onComplete }: SplashProps) {
       setFadeOut(true);
       completeTimer = setTimeout(() => {
         onComplete();
-      }, 450);
-    }, 1800);
+      }, 280);
+    }, 650);
 
     return () => {
       clearTimeout(timer);
@@ -34,7 +34,7 @@ export default function Splash({ onComplete }: SplashProps) {
       id="splash-screen"
       initial={{ opacity: 1 }}
       animate={{ opacity: fadeOut ? 0 : 1 }}
-      transition={{ duration: 0.4, ease: EASE_OUT_EXPO }}
+      transition={{ duration: 0.28, ease: EASE_OUT_EXPO }}
       className={`bg-canvas fixed inset-0 z-50 flex flex-col justify-between p-12 ${
         fadeOut ? 'pointer-events-none' : ''
       }`}

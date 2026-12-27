@@ -181,8 +181,8 @@ export default function App() {
       content = (
         <Auth
           initialMode={location.pathname === ROUTES.SIGNUP ? 'signup' : 'login'}
-          onLogin={() => {
-            beginAuthTransition();
+          onLogin={(session) => {
+            beginAuthTransition(session);
             navigate(ROUTES.DASHBOARD, { replace: true });
           }}
         />

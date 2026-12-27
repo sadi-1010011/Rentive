@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { profileApi } from '@/api';
 import { useThemeStore } from '@/hooks/useTheme';
 import {
@@ -18,8 +19,11 @@ export function useAuthBootstrap() {
   const syncSystemTheme = useThemeStore((s) => s.syncSystemTheme);
   const hasRealSessionRef = useRef(false);
   const activeScopeRef = useRef<string | null>(null);
+  const hydratingScopeRef = useRef<string | null>(null);
   const hydrationGenRef = useRef(0);
   const demoExpiryTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const hydrateRealSessionRef = useRef<((session: Session) => Promise<void>) | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -30,7 +34,7 @@ export function useAuthBootstrap() {
   }, [syncSystemTheme]);
 
   useEffect(() => {
-    let mounted = true;
+    mountedRef.current = true;
 
     const clearDemoExpiryTimer = () => {
       if (demoExpiryTimerRef.current !== null) {
@@ -44,7 +48,7 @@ export function useAuthBootstrap() {
         resetWorkspaceCache();
         activeScopeRef.current = nextScope;
         useAppStore.getState().setUser(null);
-        if (mounted && nextScope !== null) {
+        if (mountedRef.current && nextScope !== null) {
           // Force loading gate until the new account's profile finishes hydrating so
           // previous demo/account UI can never render even for one frame.
           setIsAuthenticated(null);
@@ -66,17 +70,25 @@ export function useAuthBootstrap() {
 
     const hydrateDemo = async (demoSession: StoredDemoSession) => {
       const gen = ++hydrationGenRef.current;
+      hydratingScopeRef.current = 'demo';
       transitionToScope('demo');
       scheduleDemoExpiry(demoSession.expiresAt);
       try {
         const demoUser = await profileApi.hydrateFromDemoToken({
-          shouldAbort: () => !mounted || hasRealSessionRef.current || gen !== hydrationGenRef.current,
+          shouldAbort: () =>
+            !mountedRef.current || hasRealSessionRef.current || gen !== hydrationGenRef.current,
         });
-        if (!mounted || hasRealSessionRef.current || gen !== hydrationGenRef.current) return;
+        if (!mountedRef.current || hasRealSessionRef.current || gen !== hydrationGenRef.current) {
+          return;
+        }
+        hydratingScopeRef.current = null;
         setUser(demoUser);
         setIsAuthenticated(true);
       } catch {
-        if (!mounted || hasRealSessionRef.current || gen !== hydrationGenRef.current) return;
+        if (!mountedRef.current || hasRealSessionRef.current || gen !== hydrationGenRef.current) {
+          return;
+        }
+        hydratingScopeRef.current = null;
         // Only clear demo session after retries are exhausted (or non-transient failure).
         clearDemoSession();
         transitionToScope(null);
@@ -85,11 +97,36 @@ export function useAuthBootstrap() {
       }
     };
 
+    const hydrateRealSession = async (session: Session) => {
+      const nextScope = `user:${session.user.id}`;
+      // Deduplicate concurrent hydration calls for the exact same account scope
+      // (e.g., onAuthStateChange('SIGNED_IN') firing right before Auth.onLogin(session)).
+      if (activeScopeRef.current === nextScope && hydratingScopeRef.current === nextScope) {
+        return;
+      }
+
+      const gen = ++hydrationGenRef.current;
+      hasRealSessionRef.current = true;
+      hydratingScopeRef.current = nextScope;
+      clearDemoExpiryTimer();
+      transitionToScope(nextScope);
+      clearDemoSession();
+
+      const hydratedUser = await profileApi.hydrateFromSession(session);
+      if (!mountedRef.current || gen !== hydrationGenRef.current) return;
+      hydratingScopeRef.current = null;
+      setUser(hydratedUser);
+      setIsAuthenticated(true);
+    };
+
+    hydrateRealSessionRef.current = hydrateRealSession;
+
     const hydrate = async (
       session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'],
     ) => {
       if (!session?.user) {
         hasRealSessionRef.current = false;
+        hydratingScopeRef.current = null;
         const activeDemo = getDemoSession();
         if (activeDemo) {
           await hydrateDemo(activeDemo);
@@ -98,24 +135,13 @@ export function useAuthBootstrap() {
         hydrationGenRef.current += 1;
         clearDemoExpiryTimer();
         transitionToScope(null);
-        if (!mounted) return;
+        if (!mountedRef.current) return;
         setUser(null);
         setIsAuthenticated(false);
         return;
       }
 
-      // Real Supabase session always takes precedence over any stored demo token.
-      const gen = ++hydrationGenRef.current;
-      const nextScope = `user:${session.user.id}`;
-      hasRealSessionRef.current = true;
-      clearDemoExpiryTimer();
-      transitionToScope(nextScope);
-      clearDemoSession();
-
-      const hydratedUser = await profileApi.hydrateFromSession(session);
-      if (!mounted || gen !== hydrationGenRef.current) return;
-      setUser(hydratedUser);
-      setIsAuthenticated(true);
+      await hydrateRealSession(session);
     };
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -125,7 +151,7 @@ export function useAuthBootstrap() {
         const activeDemo = getDemoSession();
         if (activeDemo) {
           void hydrateDemo(activeDemo);
-        } else if (mounted) {
+        } else if (mountedRef.current) {
           transitionToScope(null);
           setIsAuthenticated(false);
         }
@@ -140,12 +166,13 @@ export function useAuthBootstrap() {
       } else if (event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
         hasRealSessionRef.current = false;
+        hydratingScopeRef.current = null;
         hydrationGenRef.current += 1;
         clearDemoExpiryTimer();
         resetWorkspaceCache();
         activeScopeRef.current = null;
         useAppStore.getState().setUser(null);
-        if (mounted) {
+        if (mountedRef.current) {
           setIsAuthenticated(false);
         }
         return;
@@ -158,7 +185,7 @@ export function useAuthBootstrap() {
           activeScopeRef.current = nextScope;
           useAppStore.getState().setUser(null);
           clearDemoSession();
-          if (mounted) {
+          if (mountedRef.current) {
             setIsAuthenticated(null);
           }
         }
@@ -169,27 +196,73 @@ export function useAuthBootstrap() {
     const unsubscribeDemo = subscribeDemoSession((nextDemo) => {
       if (hasRealSessionRef.current) return;
       if (nextDemo) {
-        if (mounted) {
+        if (mountedRef.current) {
           setIsAuthenticated(null);
         }
         void hydrateDemo(nextDemo);
       } else {
         hydrationGenRef.current += 1;
+        hydratingScopeRef.current = null;
         clearDemoExpiryTimer();
         transitionToScope(null);
-        if (!mounted) return;
+        if (!mountedRef.current) return;
         setUser(null);
         setIsAuthenticated(false);
       }
     });
 
     return () => {
-      mounted = false;
+      mountedRef.current = false;
+      hydrateRealSessionRef.current = null;
       clearDemoExpiryTimer();
       subscription.unsubscribe();
       unsubscribeDemo();
     };
   }, [setUser]);
+
+  const beginAuthTransition = useCallback((session?: Session) => {
+    if (session?.user) {
+      const nextScope = `user:${session.user.id}`;
+      // If onAuthStateChange('SIGNED_IN') already cleared the cache and started hydrating
+      // this exact user, DO NOT bump hydrationGenRef and discard the in-flight profile fetch!
+      if (
+        activeScopeRef.current === nextScope &&
+        (hydratingScopeRef.current === nextScope || useAppStore.getState().user?.id === session.user.id)
+      ) {
+        return;
+      }
+      void hydrateRealSessionRef.current?.(session);
+      return;
+    }
+
+    // Fallback when called without a session object: only reset if not already hydrating a real user.
+    if (hydratingScopeRef.current?.startsWith('user:')) {
+      return;
+    }
+    hydrationGenRef.current += 1;
+    hydratingScopeRef.current = null;
+    resetWorkspaceCache();
+    useAppStore.getState().setUser(null);
+    setIsAuthenticated(null);
+  }, []);
+
+  const logout = useCallback(async () => {
+    hydrationGenRef.current += 1;
+    hasRealSessionRef.current = false;
+    activeScopeRef.current = null;
+    hydratingScopeRef.current = null;
+    if (demoExpiryTimerRef.current !== null) {
+      window.clearTimeout(demoExpiryTimerRef.current);
+      demoExpiryTimerRef.current = null;
+    }
+    // Synchronously abort requests, wipe cache, and unmount authenticated shell BEFORE signOut resolves.
+    resetWorkspaceCache();
+    useAppStore.getState().setUser(null);
+    setIsPasswordRecovery(false);
+    setIsAuthenticated(false);
+    clearDemoSession();
+    await supabase.auth.signOut().catch(() => {});
+  }, []);
 
   return {
     user,
@@ -197,27 +270,7 @@ export function useAuthBootstrap() {
     isPasswordRecovery,
     clearPasswordRecovery: () => setIsPasswordRecovery(false),
     setIsAuthenticated,
-    beginAuthTransition: () => {
-      hydrationGenRef.current += 1;
-      resetWorkspaceCache();
-      useAppStore.getState().setUser(null);
-      setIsAuthenticated(null);
-    },
-    logout: async () => {
-      hydrationGenRef.current += 1;
-      hasRealSessionRef.current = false;
-      activeScopeRef.current = null;
-      if (demoExpiryTimerRef.current !== null) {
-        window.clearTimeout(demoExpiryTimerRef.current);
-        demoExpiryTimerRef.current = null;
-      }
-      // Synchronously abort requests, wipe cache, and unmount authenticated shell BEFORE signOut resolves.
-      resetWorkspaceCache();
-      useAppStore.getState().setUser(null);
-      setIsPasswordRecovery(false);
-      setIsAuthenticated(false);
-      clearDemoSession();
-      await supabase.auth.signOut().catch(() => {});
-    },
+    beginAuthTransition,
+    logout,
   };
 }

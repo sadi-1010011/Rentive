@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,7 +32,7 @@ import { supabase } from '@/lib/supabase';
 import { getErrorMessage } from '@/types/api';
 
 interface AuthProps {
-  onLogin: () => void;
+  onLogin: (session?: Session) => void;
   initialMode?: AuthMode;
 }
 
@@ -171,7 +172,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
         if (signUpErr) throw signUpErr;
 
         if (data.session) {
-          onLogin();
+          onLogin(data.session);
         } else {
           const now = Date.now();
           savePendingVerification({ email: cleanedEmail, sentAt: now, lastResentAt: now });
@@ -187,7 +188,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
         if (signInErr) throw signInErr;
 
         if (data.session) {
-          onLogin();
+          onLogin(data.session);
         }
       }
     } catch (err: unknown) {

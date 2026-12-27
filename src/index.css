@@ -264,6 +264,12 @@ html.dark {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  /* Keep essential indeterminate loading feedback softly alive under reduced motion */
+  .loader-essential-motion {
+    animation-duration: 2.2s !important;
+    animation-iteration-count: infinite !important;
+  }
 }
 
 @layer base {

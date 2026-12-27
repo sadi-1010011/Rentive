@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError, CanceledError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import {
   getWorkspaceScope,
   keepPreviousDataWithinScope,
@@ -267,6 +268,64 @@ describe('workspace cache isolation, request abort & route skeletons', () => {
     });
     await waitFor(() => expect(screen.getByTestId('biz')).toHaveTextContent('Bob Gear'));
     expect(screen.getByTestId('auth')).toHaveTextContent('true');
+  });
+
+  it('does not self-cancel in-flight hydration when beginAuthTransition fires right after SIGNED_IN', async () => {
+    const userR = {
+      id: 'user-r',
+      name: 'Ravi Rental',
+      email: 'ravi@test.com',
+      businessName: 'Ravi Events',
+      avatar: '',
+      hasCompletedOnboarding: true,
+      isDemo: false,
+    };
+    const sessionR = { user: { id: 'user-r', email: 'ravi@test.com' } } as Session;
+
+    let resolveR!: (u: typeof userR) => void;
+    mockHydrateFromSession.mockReturnValueOnce(
+      new Promise<typeof userR>((res) => {
+        resolveR = res;
+      }),
+    );
+
+    let capturedBeginAuthTransition!: (session?: Session) => void;
+    function LoginRaceProbe() {
+      const { user, isAuthenticated, beginAuthTransition } = useAuthBootstrap();
+      capturedBeginAuthTransition = beginAuthTransition;
+      return (
+        <div>
+          <span data-testid="auth">{isAuthenticated === null ? 'loading' : String(isAuthenticated)}</span>
+          <span data-testid="biz">{user?.businessName || 'none'}</span>
+        </div>
+      );
+    }
+
+    render(<LoginRaceProbe />, { wrapper: Wrapper });
+    await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('false'));
+
+    act(() => {
+      authStateCallback?.('SIGNED_IN', sessionR);
+    });
+    const epochAfterSignedIn = getSessionEpoch();
+    expect(mockHydrateFromSession).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('auth')).toHaveTextContent('loading');
+
+    // Simulate Auth.tsx resolving signInWithPassword() and calling onLogin(data.session)
+    // one microtask after onAuthStateChange('SIGNED_IN') already started hydration.
+    act(() => {
+      capturedBeginAuthTransition(sessionR);
+    });
+
+    // Must NOT wipe cache a second time or kick off/cancel hydration.
+    expect(getSessionEpoch()).toBe(epochAfterSignedIn);
+    expect(mockHydrateFromSession).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      resolveR(userR);
+    });
+    await waitFor(() => expect(screen.getByTestId('auth')).toHaveTextContent('true'));
+    expect(screen.getByTestId('biz')).toHaveTextContent('Ravi Events');
   });
 
   it('does not clear demo session until hydrateFromDemoToken retries are exhausted', async () => {
