@@ -331,7 +331,7 @@ export default function Profile({ onLogout }: ProfileProps) {
             variant="ghost"
             onClick={() => setShowLogoutConfirm(true)}
             icon={<LogOut className="h-4 w-4" />}
-            className="text-danger w-full hover:bg-red-50 sm:w-auto dark:hover:bg-red-950/40"
+            className="text-danger hover:bg-danger-tint w-full sm:w-auto"
           >
             Logout
           </Button>
@@ -350,7 +350,7 @@ export default function Profile({ onLogout }: ProfileProps) {
         {errorMessage && (
           <div
             role="alert"
-            className="flex items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-center text-sm font-bold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            className="border-danger-border bg-danger-tint text-danger flex items-center justify-center gap-2 rounded-xl border p-3 text-center text-sm font-bold"
           >
             {errorMessage}
           </div>

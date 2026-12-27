@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Check, Package, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
+import { Bell, Check, AlertCircle, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ServerWakeBanner } from '@/components/shared';
 import {
@@ -22,29 +22,29 @@ import type { NotificationType } from '@/types';
 const TYPE_VISUALS: Record<NotificationType, { bg: string; icon: typeof Info; iconClass: string }> =
   {
     success: {
-      bg: 'bg-green-50 dark:bg-green-950/60',
+      bg: 'bg-success-tint border border-success-border',
       icon: CheckCircle2,
-      iconClass: 'text-green-600',
+      iconClass: 'text-success',
     },
     warning: {
-      bg: 'bg-orange-50 dark:bg-orange-950/60',
-      icon: Package,
-      iconClass: 'text-orange-500',
+      bg: 'bg-warning-tint border border-warning-border',
+      icon: AlertTriangle,
+      iconClass: 'text-warning',
     },
     alert: {
-      bg: 'bg-red-50 dark:bg-red-950/60',
-      icon: AlertTriangle,
-      iconClass: 'text-red-500',
+      bg: 'bg-danger-tint border border-danger-border',
+      icon: AlertCircle,
+      iconClass: 'text-danger',
     },
     error: {
-      bg: 'bg-red-50 dark:bg-red-950/60',
-      icon: AlertTriangle,
-      iconClass: 'text-red-500',
+      bg: 'bg-danger-tint border border-danger-border',
+      icon: AlertCircle,
+      iconClass: 'text-danger',
     },
     info: {
-      bg: 'bg-blue-50 dark:bg-blue-950/60',
+      bg: 'bg-info-tint border border-info-border',
       icon: Info,
-      iconClass: 'text-blue-500',
+      iconClass: 'text-info',
     },
   };
 

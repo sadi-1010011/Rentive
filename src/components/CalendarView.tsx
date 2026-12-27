@@ -224,7 +224,7 @@ export default function CalendarView() {
                 type="button"
                 aria-label="Previous month"
                 onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
-                className="border-edge dark:hover:bg-surface-muted cursor-pointer rounded-lg border p-1.5 transition-colors hover:bg-gray-50"
+                className="border-edge hover:bg-surface-muted cursor-pointer rounded-lg border p-1.5 transition-colors"
               >
                 <ChevronLeft className="text-ink-secondary h-5 w-5" />
               </button>
@@ -232,7 +232,7 @@ export default function CalendarView() {
                 type="button"
                 aria-label="Next month"
                 onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
-                className="border-edge dark:hover:bg-surface-muted cursor-pointer rounded-lg border p-1.5 transition-colors hover:bg-gray-50"
+                className="border-edge hover:bg-surface-muted cursor-pointer rounded-lg border p-1.5 transition-colors"
               >
                 <ChevronRight className="text-ink-secondary h-5 w-5" />
               </button>
@@ -322,7 +322,7 @@ export default function CalendarView() {
                   key={item.id}
                   className={`rounded-xl border p-4 ${
                     item.isCompleted
-                      ? 'dark:bg-surface-muted/60 border-transparent bg-gray-50 opacity-70'
+                      ? 'bg-surface-muted/60 border-transparent opacity-70'
                       : 'bg-surface dark:bg-surface-muted border-edge hover:border-edge-strong'
                   } transition-all`}
                 >

@@ -259,7 +259,7 @@ export function ItemsStep({
                           ? group.conflictCount > 0
                             ? 'text-warning'
                             : 'text-ink-muted'
-                          : 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-success'
                       }`}
                     >
                       {isUnavailable ? unavailableLabel : `${group.quantity} avail`}

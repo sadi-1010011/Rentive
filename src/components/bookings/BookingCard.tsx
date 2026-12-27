@@ -113,9 +113,7 @@ export function BookingCard({
             {booking.status !== 'Cancelled' && booking.status !== 'Draft' && (
               <span
                 className={`text-[11px] font-bold tabular-nums ${
-                  balanceDue > 0
-                    ? 'text-warning'
-                    : 'text-success dark:text-green-400'
+                  balanceDue > 0 ? 'text-warning' : 'text-success'
                 }`}
               >
                 {balanceDue > 0
@@ -158,7 +156,7 @@ export function BookingCard({
                   href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 transition-colors hover:bg-green-100 sm:h-8 sm:w-8 dark:border-green-900/50 dark:bg-green-950/60 dark:text-green-400"
+                  className="border-success-border bg-success-tint text-success hover:bg-success-tint/80 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-8 sm:w-8"
                   title={`WhatsApp ${booking.customerName}`}
                   aria-label={`WhatsApp ${booking.customerName}`}
                 >

@@ -178,12 +178,12 @@ function InventoryMockup() {
               </p>
             </div>
             <span
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold ${
+              className={`shrink-0 rounded-full border px-2.5 py-1 text-[10.5px] font-bold ${
                 item.status === 'Available'
-                  ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                  ? 'bg-success-tint text-success border-success-border'
                   : item.status === 'Rented'
-                    ? 'bg-warning-tint text-warning border border-warning-border'
-                    : 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+                    ? 'bg-brand-tint text-brand-text border-brand/30'
+                    : 'bg-warning-tint text-warning border-warning-border'
               }`}
             >
               {item.status}
@@ -228,8 +228,8 @@ function InvoicesMockup() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
-        <div className="mb-1.5 flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+      <div className="border-success-border bg-success-tint rounded-xl border p-3.5">
+        <div className="text-success mb-1.5 flex items-center gap-2 text-xs font-bold">
           <MessageCircle className="h-4 w-4" />
           WhatsApp Confirmation &amp; Reminder
         </div>

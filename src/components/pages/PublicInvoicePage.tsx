@@ -413,7 +413,7 @@ export default function PublicInvoicePage() {
                   href={`https://wa.me/${phoneDigits}?text=${encodeURIComponent(`Hi ${effectiveShopName}, regarding invoice ${invoiceNumber}.`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   Questions? Message on WhatsApp

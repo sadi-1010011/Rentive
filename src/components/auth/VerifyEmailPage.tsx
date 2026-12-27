@@ -131,7 +131,7 @@ export default function VerifyEmailPage() {
         <div
           className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
             isExpired
-              ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300'
+              ? 'border-danger-border bg-danger-tint text-danger'
               : 'border-edge bg-surface-field text-ink-secondary'
           }`}
         >
@@ -157,7 +157,7 @@ export default function VerifyEmailPage() {
         {statusMsg && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-800 dark:border-green-900/50 dark:bg-green-950/40 dark:text-green-300"
+            className="border-success-border bg-success-tint text-success flex items-start gap-2 rounded-xl border p-3 text-xs"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{statusMsg}</span>
@@ -167,7 +167,7 @@ export default function VerifyEmailPage() {
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            className="border-danger-border bg-danger-tint text-danger rounded-xl border p-3 text-xs"
           >
             {errorMsg}
           </div>

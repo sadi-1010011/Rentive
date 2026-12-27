@@ -245,7 +245,7 @@ export default function CustomerDetails() {
                 href={`https://wa.me/${phoneDigits}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 text-xs font-bold text-white transition-colors hover:bg-emerald-800"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">WhatsApp</span>
@@ -526,7 +526,7 @@ export default function CustomerDetails() {
                           onClick={() =>
                             updateDocStatusMutation.mutate({ docId: doc.id, status: 'Verified' })
                           }
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-700 hover:bg-green-100 dark:bg-green-950/60 dark:text-green-300"
+                          className="bg-success-tint text-success border-success-border hover:bg-success-tint/80 inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Verify
@@ -536,7 +536,7 @@ export default function CustomerDetails() {
                           onClick={() =>
                             updateDocStatusMutation.mutate({ docId: doc.id, status: 'Rejected' })
                           }
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-100 dark:bg-red-950/60 dark:text-red-300"
+                          className="bg-danger-tint text-danger border-danger-border hover:bg-danger-tint/80 inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Reject
@@ -545,7 +545,7 @@ export default function CustomerDetails() {
                       <button
                         type="button"
                         onClick={() => deleteDocMutation.mutate(doc.id)}
-                        className="text-danger cursor-pointer rounded-lg p-1.5 hover:bg-red-50 dark:hover:bg-red-950/40"
+                        className="text-danger hover:bg-danger-tint cursor-pointer rounded-lg p-1.5"
                         aria-label="Delete document"
                       >
                         <Trash2 className="h-4 w-4" />

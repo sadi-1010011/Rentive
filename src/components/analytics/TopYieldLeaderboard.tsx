@@ -26,13 +26,13 @@ export function TopYieldLeaderboard({
         ) : (
           topYieldingAssetsData.map((asset) => (
             <div key={asset.id} className="flex items-center gap-3.5 p-4">
-              <div className="dark:bg-surface-muted border-edge h-12 w-12 shrink-0 overflow-hidden rounded-xl border bg-gray-50">
+              <div className="bg-surface-muted border-edge h-12 w-12 shrink-0 overflow-hidden rounded-xl border">
                 <img src={asset.image} alt={asset.name} className="h-full w-full object-cover" />
               </div>
               <div className="min-w-0 flex-1">
                 <strong className="text-ink block truncate text-sm font-bold">{asset.name}</strong>
                 <span className="text-ink-muted block font-mono text-[11px]">{asset.id}</span>
-                <span className="text-[11px] font-semibold text-green-700 dark:text-green-400">
+                <span className="text-success text-[11px] font-semibold">
                   {asset.insurance}
                 </span>
               </div>
@@ -69,7 +69,7 @@ export function TopYieldLeaderboard({
                 <tr key={asset.id}>
                   <td className="p-4 pl-6">
                     <div className="flex items-center gap-3">
-                      <div className="dark:bg-surface-muted h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-gray-50">
+                      <div className="bg-surface-muted h-10 w-10 shrink-0 overflow-hidden rounded-lg">
                         <img
                           src={asset.image}
                           alt={asset.name}
@@ -80,14 +80,14 @@ export function TopYieldLeaderboard({
                         <strong className="block max-w-[260px] truncate font-bold">
                           {asset.name}
                         </strong>
-                        <span className="dark:text-ink-muted block text-[10px] text-gray-400">
+                        <span className="text-ink-muted block text-[10px]">
                           {asset.id}
                         </span>
                       </div>
                     </div>
                   </td>
                   <td className="p-4 font-semibold">{asset.utilization}</td>
-                  <td className="p-4 font-semibold text-green-700 dark:text-green-400">
+                  <td className="text-success p-4 font-semibold">
                     {asset.insurance}
                   </td>
                   <td className="text-brand p-4 pr-6 text-right font-bold">{asset.earnings}</td>

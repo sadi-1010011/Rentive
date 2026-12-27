@@ -4,22 +4,21 @@
       <stop offset="0%" stop-color="#4F46E5" />
       <stop offset="100%" stop-color="#3730A3" />
     </linearGradient>
+    <mask id="rentive-r-mask">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      <rect x="216" y="182" width="66" height="62" rx="10" fill="#000000" />
+      <circle cx="318" cy="166" r="11" fill="#000000" />
+    </mask>
   </defs>
+
   <rect width="512" height="512" rx="112" fill="url(#rentive-bg)" />
-  <rect x="18" y="18" width="476" height="476" rx="94" stroke="#E3B341" stroke-opacity="0.28" stroke-width="4" />
-  <path
-    d="M174 378V148C174 140.268 180.268 134 188 134H272C308.451 134 338 163.549 338 200C338 236.451 308.451 266 272 266H174"
-    stroke="#F7F5F0"
-    stroke-width="42"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <path
-    d="M254 266L338 378"
-    stroke="#F7F5F0"
-    stroke-width="42"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="382" cy="134" r="22" fill="#E3B341" />
+
+  <g mask="url(#rentive-r-mask)">
+    <path
+      d="M164 112 H296 C304 112 311 115 317 121 L365 169 C371 175 374 182 374 190 V240 C374 248 371 255 365 261 L322 304 L371 378 C377 387 371 400 359 400 H307 C301 400 295 397 292 391 L239 308 H216 V384 C216 393 209 400 200 400 H164 C155 400 148 393 148 384 V128 C148 119 155 112 164 112 Z"
+      fill="#F7F5F0"
+    />
+  </g>
+
+  <circle cx="318" cy="166" r="16" stroke="#E3B341" stroke-width="10" />
 </svg>

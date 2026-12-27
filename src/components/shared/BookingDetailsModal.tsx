@@ -343,7 +343,7 @@ export function BookingDetailsModal({
           {/* Asset & Dates */}
           <div className="space-y-4">
             <div>
-              <p className="dark:text-ink-muted mb-2 block text-xs font-bold tracking-widest text-gray-400 uppercase">
+              <p className="text-ink-muted mb-2 block text-xs font-bold tracking-widest uppercase">
                 {booking.rentedAssets && booking.rentedAssets.length > 1
                   ? 'Assets Reserved'
                   : 'Asset Reserved'}
@@ -444,7 +444,7 @@ export function BookingDetailsModal({
           {/* Extras */}
           <div className="grid grid-cols-2 gap-4 pt-2">
             <div>
-              <p className="dark:text-ink-muted mb-1 block text-xs font-bold tracking-widest text-gray-400 uppercase">
+              <p className="text-ink-muted mb-1 block text-xs font-bold tracking-widest uppercase">
                 Fulfillment
               </p>
               <p className="text-ink flex items-center gap-2 font-semibold">
@@ -457,7 +457,7 @@ export function BookingDetailsModal({
               </p>
             </div>
             <div>
-              <p className="dark:text-ink-muted mb-1 block text-xs font-bold tracking-widest text-gray-400 uppercase">
+              <p className="text-ink-muted mb-1 block text-xs font-bold tracking-widest uppercase">
                 Insurance
               </p>
               <p className="text-ink flex items-center gap-2 font-semibold">
@@ -599,7 +599,7 @@ export function BookingDetailsModal({
                     {ledgerSummary.depositApplied > 0 && (
                       <div className="text-ink-subtle dark:text-ink-secondary flex items-center justify-between text-xs">
                         <span>Deposit Applied</span>
-                        <span className="text-indigo-700 dark:text-indigo-300 font-semibold tabular-nums">
+                        <span className="text-brand-text font-semibold tabular-nums">
                           -{formatCurrency(ledgerSummary.depositApplied, currencySymbol)}
                         </span>
                       </div>

@@ -302,7 +302,7 @@ export default function Dashboard() {
             >
               <Bell className="h-4.5 w-4.5" />
               {unreadCount > 0 && (
-                <span className="absolute top-2 right-2 h-2 w-2 rounded-full border border-white bg-red-600" />
+                <span className="border-surface bg-danger absolute top-2 right-2 h-2 w-2 rounded-full border" />
               )}
             </button>
           </div>

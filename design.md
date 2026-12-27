@@ -153,10 +153,10 @@ Max 6 categories per chart; remaining items are grouped into `Other (N)`.
   - PDF invoices ([pdfGenerator.ts](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/lib/pdfGenerator.ts)): always light, zero calculations altered by theme.
   - Public invoice page ([PublicInvoicePage.tsx](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/components/pages/PublicInvoicePage.tsx)): wrapped in `.invoice-light` token scope so customer invoices stay light even when the merchant app is dark.
   - QR sticker labels ([AssetQrLabelModal.tsx](file:///Users/sadiq/antigravity/Rentive-Rental-Management/src/components/inventory/AssetDetails/AssetQrLabelModal.tsx)): black/dark-charcoal (`#1a1c1a`) on white (`#ffffff`).
-- **Brand SVG assets (`public/`):**
-  - `favicon.svg`: indigo gradient rounded square (`#4F46E5 → #3730A3`), ivory `R` monogram (`#F7F5F0`), subtle brass accent dot (`#E3B341`).
+- **Brand SVG & raster assets (`public/`):**
+  - `favicon.svg`: borderless indigo gradient rounded square (`#4F46E5 → #3730A3`), warm ivory chamfered rental-tag `R` monogram (`#F7F5F0`), integrated brass eyelet (`#E3B341`).
   - `default-asset.svg` & `default-avatar.svg`: neutral/indigo-tint placeholders.
-  - Raster PNG/ICO icons (`pwa-*.png`, `apple-touch-icon-180x180.png`, `maskable-icon-512x512.png`, `favicon.ico`, `og-image.png`) should be regenerated from source outside this ticket when ready.
+  - Raster icons (`pwa-64x64.png`, `pwa-192x192.png`, `pwa-512x512.png`, `apple-touch-icon-180x180.png`, `maskable-icon-512x512.png`, `favicon.ico`) and `og-image.png` are generated directly from the same vector source.
 
 ---
 

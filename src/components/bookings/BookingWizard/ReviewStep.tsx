@@ -269,7 +269,7 @@ export function ReviewStep({
           )}
 
           {parseFloat(discountValue) > 0 && (
-            <div className="flex items-center justify-between gap-2 text-sm font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
+            <div className="text-success flex items-center justify-between gap-2 text-sm font-bold tabular-nums">
               <span className="min-w-0">
                 Discount (
                 {discountType === 'Percentage'

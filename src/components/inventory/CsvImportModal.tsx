@@ -215,7 +215,7 @@ export function CsvImportModal({
         {rows.length > 0 && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
+              <span className="text-success inline-flex items-center gap-1">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {validRows.length} ready
               </span>
@@ -253,7 +253,7 @@ export function CsvImportModal({
                         {r.error ? (
                           <span className="text-danger font-semibold">{r.error}</span>
                         ) : (
-                          <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                          <span className="text-success font-semibold">
                             Ready
                           </span>
                         )}

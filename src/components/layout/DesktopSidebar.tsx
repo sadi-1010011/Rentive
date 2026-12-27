@@ -68,7 +68,7 @@ export function DesktopSidebar({
               className="h-8 w-8 rounded-xl shadow-sm lg:h-9 lg:w-9"
             />
             <div>
-              <h2 className="text-ink font-sans text-lg font-bold tracking-tight lg:text-xl">
+              <h2 className="text-ink font-display text-lg font-bold tracking-tight lg:text-xl">
                 Rentive
               </h2>
               <span className="text-ink-muted text-[9px] font-bold tracking-wider uppercase">

@@ -19,7 +19,7 @@ export function AssetHistoryTab({ bookings, onSelectBooking }: AssetHistoryTabPr
       <h3 className="text-ink border-edge border-b pb-2 font-bold">Rental Cycle History</h3>
       <ul className="divide-edge divide-y">
         {sortedBookings.length === 0 ? (
-          <li className="dark:text-ink-muted py-4 text-center text-xs text-gray-500 italic">
+          <li className="text-ink-muted py-4 text-center text-xs italic">
             No bookings found for this asset.
           </li>
         ) : (

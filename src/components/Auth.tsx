@@ -391,7 +391,7 @@ export default function Auth({ onLogin, initialMode = 'login' }: AuthProps) {
                 disabled={loading}
                 onClick={() => handleOAuthLogin('google')}
                 className="text-ink-secondary dark:bg-surface-muted font-semibold"
-                icon={<Chrome className="h-5 w-5 text-blue-500" />}
+                icon={<Chrome className="h-5 w-5" />}
               >
                 <span className="hidden sm:inline">Google</span>
               </Button>

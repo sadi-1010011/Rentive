@@ -183,7 +183,7 @@ export default function AssetDetails() {
 
   if (!asset) {
     return (
-      <div className="p-8 text-center text-gray-500">
+      <div className="text-ink-muted p-8 text-center">
         <p>Asset not found.</p>
         <button
           type="button"

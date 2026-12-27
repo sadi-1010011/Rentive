@@ -388,7 +388,7 @@ export default function Customers() {
                         KYC: {customer.kycStatus || 'Pending'}
                       </span>
                       {stats.active > 0 && (
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                        <span className="bg-brand-tint text-brand-text border-brand/30 rounded-full border px-2 py-0.5 text-[10px] font-bold">
                           {stats.active} Active
                         </span>
                       )}
@@ -442,7 +442,7 @@ export default function Customers() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`WhatsApp ${customer.name}`}
-                            className="border-edge flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-emerald-600 transition-colors hover:bg-emerald-50 sm:h-8 sm:w-8 dark:hover:bg-emerald-950/40"
+                            className="border-edge text-success hover:bg-success-tint flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors sm:h-8 sm:w-8"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                           </a>

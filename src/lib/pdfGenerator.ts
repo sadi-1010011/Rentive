@@ -245,19 +245,20 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
   const contentWidth = rightX - marginX; // 186
 
   const COLORS = {
-    ink: [26, 28, 26] as const,
-    body: [68, 64, 60] as const,
-    muted: [95, 94, 94] as const,
-    faint: [127, 118, 99] as const,
-    subtle: [148, 144, 138] as const,
-    brass: [115, 92, 0] as const,
-    border: [230, 226, 216] as const,
-    borderLight: [239, 238, 235] as const,
-    borderStrong: [208, 197, 175] as const,
-    surfaceTint: [250, 249, 246] as const,
-    success: [0, 104, 55] as const,
-    indigo: [55, 48, 163] as const,
-    danger: [147, 0, 10] as const,
+    ink: [28, 25, 23] as const, // #1C1917
+    body: [68, 64, 60] as const, // #44403C
+    muted: [87, 83, 78] as const, // #57534E
+    faint: [107, 102, 95] as const, // #6B665F
+    subtle: [138, 129, 117] as const, // #8A8175
+    brand: [67, 56, 202] as const, // #4338CA (v2 brand-text)
+    accent: [138, 90, 0] as const, // #8A5A00 (v2 signature brass)
+    border: [231, 226, 216] as const, // #E7E2D8
+    borderLight: [241, 238, 231] as const, // #F1EEE7
+    borderStrong: [216, 210, 199] as const, // #D8D2C7
+    surfaceTint: [251, 250, 247] as const, // #FBFAF7
+    success: [19, 115, 51] as const, // #137333
+    indigo: [67, 56, 202] as const, // #4338CA
+    danger: [180, 35, 24] as const, // #B42318
   };
 
   const setColor = (c: readonly [number, number, number]) => doc.setTextColor(c[0], c[1], c[2]);
@@ -279,7 +280,7 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
 
   doc.setFont(FONT_FAMILY, 'bold');
   doc.setFontSize(15.5);
-  setColor(COLORS.brass);
+  setColor(COLORS.brand);
   const brandLines = doc.splitTextToSize(vm.shopName, leftMaxW) as string[];
   doc.text(brandLines, marginX, leftY + 4);
   leftY += brandLines.length * 5.6 + 1.5;
@@ -347,7 +348,7 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
   const drawSectionHeading = (title: string, x: number, yy: number, width: number) => {
     doc.setFont(FONT_FAMILY, 'bold');
     doc.setFontSize(7.5);
-    setColor(COLORS.brass);
+    setColor(COLORS.brand);
     doc.text(title.toUpperCase(), x, yy + 2.5);
     setDraw(COLORS.borderLight);
     doc.setLineWidth(0.3);
@@ -379,7 +380,7 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
   }
   doc.setFont(FONT_FAMILY, 'bold');
   doc.setFontSize(7.4);
-  setColor(COLORS.brass);
+  setColor(booking.customerTier === 'VIP Gold' ? COLORS.accent : COLORS.brand);
   doc.text(`${(booking.customerTier || 'Standard').toUpperCase()} MEMBER`, marginX, infoLeftY + 2.5);
   infoLeftY += 4.0;
 
@@ -409,7 +410,7 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
   drawMetaRow('Start Date', booking.startDate);
   drawMetaRow('End Date', `${booking.endDate} (${vm.days} day${vm.days === 1 ? '' : 's'})`);
   drawMetaRow('Fulfillment', booking.deliveryType || 'Pickup');
-  drawMetaRow('Status', booking.status, COLORS.brass);
+  drawMetaRow('Status', booking.status, COLORS.brand);
 
   y = Math.max(infoLeftY, infoRightY) + (compact ? 4 : 6);
 
@@ -567,7 +568,7 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
   totalLinesList.push({
     label: 'Total Charges',
     value: vm.fmt(vm.ledger.totalCharged),
-    color: COLORS.brass,
+    color: COLORS.brand,
     bold: true,
     dividerTop: true,
     fontSize: 9.8,
@@ -786,13 +787,13 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
       <style>
         .inv-root {
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-          color: #1a1c1a;
+          color: #1C1917;
           line-height: 1.45;
           letter-spacing: normal;
           word-spacing: normal;
           width: 100%;
           box-sizing: border-box;
-          background: #ffffff;
+          background: #FFFFFF;
           font-size: 11px;
         }
         .inv-root * { box-sizing: border-box; letter-spacing: normal; word-spacing: normal; }
@@ -800,7 +801,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
           display: flex;
           justify-content: space-between;
           align-items: flex-start;
-          border-bottom: 2px solid #e6e2d8;
+          border-bottom: 2px solid #E7E2D8;
           padding-bottom: 12px;
           margin-bottom: 14px;
           gap: 16px;
@@ -808,14 +809,14 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
         .inv-brand {
           font-size: 20px;
           font-weight: 800;
-          color: #735c00;
+          color: #4338CA;
           line-height: 1.15;
         }
-        .inv-sub { margin: 2px 0 0; color: #5f5e5e; font-size: 10.5px; }
-        .inv-gstin { margin: 3px 0 0; color: #3a3425; font-size: 10.5px; font-weight: 700; }
-        .inv-meta { text-align: right; color: #5f5e5e; font-size: 10.5px; flex-shrink: 0; max-width: 260px; }
-        .inv-title { font-size: 22px; font-weight: 800; margin: 0; color: #1a1c1a; }
-        .inv-id { margin: 4px 0 2px; font-weight: 700; color: #1a1c1a; font-size: 13px; font-family: monospace; }
+        .inv-sub { margin: 2px 0 0; color: #57534E; font-size: 10.5px; }
+        .inv-gstin { margin: 3px 0 0; color: #44403C; font-size: 10.5px; font-weight: 700; }
+        .inv-meta { text-align: right; color: #57534E; font-size: 10.5px; flex-shrink: 0; max-width: 260px; }
+        .inv-title { font-size: 22px; font-weight: 800; margin: 0; color: #1C1917; }
+        .inv-id { margin: 4px 0 2px; font-weight: 700; color: #1C1917; font-size: 13px; font-family: monospace; }
         .inv-meta p { margin: 1px 0; }
         .inv-grid {
           display: grid;
@@ -827,8 +828,8 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
           font-size: 9.5px;
           text-transform: uppercase;
           letter-spacing: 0.6px;
-          color: #735c00;
-          border-bottom: 1px solid #efeeeb;
+          color: #4338CA;
+          border-bottom: 1px solid #F1EEE7;
           padding-bottom: 4px;
           margin-bottom: 6px;
           font-weight: 800;
@@ -837,12 +838,12 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
         .inv-info-row { display: flex; gap: 10px; align-items: baseline; margin: 2.5px 0; font-size: 11px; }
         .inv-info-label {
           font-size: 9.5px;
-          color: #7f7663;
+          color: #6B665F;
           text-transform: uppercase;
           flex: 0 0 96px;
           font-weight: 600;
         }
-        .inv-info-value { font-weight: 600; color: #1a1c1a; min-width: 0; }
+        .inv-info-value { font-weight: 600; color: #1C1917; min-width: 0; }
         table.inv-table {
           width: 100%;
           border-collapse: collapse;
@@ -851,17 +852,17 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
         .inv-table th, .inv-table td {
           padding: 7px 8px;
           text-align: left;
-          border-bottom: 1px solid #efeeeb;
+          border-bottom: 1px solid #F1EEE7;
           vertical-align: top;
         }
         .inv-table tr { break-inside: avoid; page-break-inside: avoid; }
         .inv-table th {
           font-size: 9.5px;
           text-transform: uppercase;
-          color: #7f7663;
+          color: #6B665F;
           font-weight: 700;
-          background: #faf9f6;
-          border-top: 1px solid #e6e2d8;
+          background: #FBFAF7;
+          border-top: 1px solid #E7E2D8;
         }
         .inv-table td.num, .inv-table th.num {
           text-align: right;
@@ -871,7 +872,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
         .inv-sku {
           display: block;
           font-size: 9.5px;
-          color: #7f7663;
+          color: #6B665F;
           font-weight: 400;
           font-family: monospace;
           margin-top: 1px;
@@ -885,18 +886,18 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
           page-break-inside: avoid;
         }
         .inv-notes {
-          background: #faf9f6;
-          border: 1px solid #efeeeb;
+          background: #FBFAF7;
+          border: 1px solid #F1EEE7;
           border-radius: 8px;
           padding: 10px 12px;
           font-size: 10px;
-          color: #5f5e5e;
+          color: #57534E;
         }
         .inv-notes p { margin: 0 0 6px; }
         .inv-notes p:last-child { margin-bottom: 0; }
         .inv-totals {
-          background: #faf9f6;
-          border: 1px solid #e6e2d8;
+          background: #FBFAF7;
+          border: 1px solid #E7E2D8;
           border-radius: 8px;
           padding: 10px 14px;
         }
@@ -906,51 +907,51 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
           gap: 16px;
           padding: 2.5px 0;
           font-size: 10.5px;
-          color: #5f5e5e;
+          color: #57534E;
         }
         .inv-row span:first-child { padding-right: 8px; }
         .inv-row span:last-child {
           font-weight: 600;
-          color: #1a1c1a;
+          color: #1C1917;
           font-variant-numeric: tabular-nums;
           white-space: nowrap;
         }
         .inv-row.grand {
           font-weight: 800;
           font-size: 13px;
-          color: #1a1c1a;
-          border-top: 1.5px solid #d0c5af;
+          color: #1C1917;
+          border-top: 1.5px solid #D8D2C7;
           padding-top: 6px;
           margin-top: 5px;
         }
-        .inv-row.grand span:last-child { color: #735c00; }
+        .inv-row.grand span:last-child { color: #4338CA; }
         .inv-settlement {
           margin-top: 7px;
           padding-top: 6px;
-          border-top: 1px dashed #d0c5af;
+          border-top: 1px dashed #D8D2C7;
         }
         .inv-row.due {
           margin-top: 5px;
           padding-top: 5px;
-          border-top: 1px solid #e6e2d8;
+          border-top: 1px solid #E7E2D8;
           font-weight: 800;
           font-size: 12px;
-          color: #93000a;
+          color: #B42318;
         }
-        .inv-row.due span:last-child { color: #93000a; }
+        .inv-row.due span:last-child { color: #B42318; }
         .inv-footer {
           text-align: center;
           margin-top: 18px;
           padding-top: 10px;
-          border-top: 1px solid #e6e2d8;
+          border-top: 1px solid #E7E2D8;
           font-size: 10px;
-          color: #5f5e5e;
+          color: #57534E;
           break-inside: avoid;
           page-break-inside: avoid;
         }
         .inv-footer p { margin: 2px 0; }
-        .inv-footer-shop { font-weight: 700; color: #1a1c1a; font-size: 10.5px; }
-        .inv-generated { margin-top: 6px !important; font-size: 9px; color: #94908a; }
+        .inv-footer-shop { font-weight: 700; color: #1C1917; font-size: 10.5px; }
+        .inv-generated { margin-top: 6px !important; font-size: 9px; color: #8A8175; }
       </style>
 
       <div class="inv-header">
@@ -973,16 +974,16 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
         <div class="inv-info">
           <div class="inv-section-title">Billed To</div>
           <p class="inv-info-value" style="font-size: 13px; margin-bottom: 3px;">${escapeHtml(booking.customerName)}</p>
-          ${booking.customerEmail ? `<p style="color: #5f5e5e;">${escapeHtml(booking.customerEmail)}</p>` : ''}
-          ${booking.customerPhone ? `<p style="color: #5f5e5e;">${escapeHtml(booking.customerPhone)}</p>` : ''}
-          <p style="color: #735c00; font-size: 9.5px; font-weight: 700; text-transform: uppercase; margin-top: 3px;">${escapeHtml(booking.customerTier || 'Standard')} Member</p>
+          ${booking.customerEmail ? `<p style="color: #57534E;">${escapeHtml(booking.customerEmail)}</p>` : ''}
+          ${booking.customerPhone ? `<p style="color: #57534E;">${escapeHtml(booking.customerPhone)}</p>` : ''}
+          <p style="color: ${booking.customerTier === 'VIP Gold' ? '#8A5A00' : '#4338CA'}; font-size: 9.5px; font-weight: 700; text-transform: uppercase; margin-top: 3px;">${escapeHtml(booking.customerTier || 'Standard')} Member</p>
         </div>
         <div class="inv-info">
           <div class="inv-section-title">Rental Logistics</div>
           <div class="inv-info-row"><span class="inv-info-label">Start Date</span><span class="inv-info-value">${escapeHtml(booking.startDate)}</span></div>
           <div class="inv-info-row"><span class="inv-info-label">End Date</span><span class="inv-info-value">${escapeHtml(booking.endDate)} (${vm.days} day${vm.days === 1 ? '' : 's'})</span></div>
           <div class="inv-info-row"><span class="inv-info-label">Fulfillment</span><span class="inv-info-value">${escapeHtml(booking.deliveryType)}</span></div>
-          <div class="inv-info-row"><span class="inv-info-label">Status</span><span class="inv-info-value" style="color: #735c00;">${escapeHtml(booking.status)}</span></div>
+          <div class="inv-info-row"><span class="inv-info-label">Status</span><span class="inv-info-value" style="color: #4338CA;">${escapeHtml(booking.status)}</span></div>
         </div>
       </div>
 
@@ -1012,7 +1013,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
                     <span class="inv-info-value">${escapeHtml(a.name)}</span>
                     ${sku ? `<span class="inv-sku">${escapeHtml(sku)}</span>` : ''}
                   </td>
-                  ${vm.hasSac ? `<td style="font-family: monospace; font-size: 10px; color: #4d4635;">${escapeHtml(vm.sacCode)}</td>` : ''}
+                  ${vm.hasSac ? `<td style="font-family: monospace; font-size: 10px; color: #44403C;">${escapeHtml(vm.sacCode)}</td>` : ''}
                   <td class="num">1</td>
                   <td class="num">${vm.days}</td>
                   <td class="num">${fmt(rate)}</td>
@@ -1024,7 +1025,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
                 : `
                 <tr>
                   <td><span class="inv-info-value">${escapeHtml(booking.assetName)}</span></td>
-                  ${vm.hasSac ? `<td style="font-family: monospace; font-size: 10px; color: #4d4635;">${escapeHtml(vm.sacCode)}</td>` : ''}
+                  ${vm.hasSac ? `<td style="font-family: monospace; font-size: 10px; color: #44403C;">${escapeHtml(vm.sacCode)}</td>` : ''}
                   <td class="num">1</td>
                   <td class="num">${vm.days}</td>
                   <td class="num">-</td>
@@ -1044,7 +1045,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
           ${vm.gstSplit.placeOfSupply ? `<p><strong>Place of Supply:</strong> ${escapeHtml(vm.gstSplit.placeOfSupply.name)} (${escapeHtml(vm.gstSplit.placeOfSupply.code)})</p>` : ''}
           ${vm.hasSac ? `<p><strong>SAC:</strong> ${escapeHtml(vm.sacCode)}</p>` : ''}
           <p><strong>Pricing Basis:</strong> ${escapeHtml(vm.taxPricingNote)}</p>
-          ${billing?.invoiceTerms ? `<p style="font-style: italic; color: #4d4635; margin-top: 6px;">${escapeHtml(billing.invoiceTerms)}</p>` : ''}
+          ${billing?.invoiceTerms ? `<p style="font-style: italic; color: #44403C; margin-top: 6px;">${escapeHtml(billing.invoiceTerms)}</p>` : ''}
         </div>
 
         <div class="inv-totals">
@@ -1082,8 +1083,8 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
             (booking.discount || 0) > 0
               ? `
             <div class="inv-row">
-              <span style="color: #006837; font-weight: 600;">Discount Applied</span>
-              <span style="color: #006837;">-${fmt(booking.discount || 0)}</span>
+              <span style="color: #137333; font-weight: 600;">Discount Applied</span>
+              <span style="color: #137333;">-${fmt(booking.discount || 0)}</span>
             </div>
           `
               : ''
@@ -1104,8 +1105,8 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
             vm.ledger.lateFees > 0
               ? `
             <div class="inv-row">
-              <span style="color: #93000a;">Late Fees</span>
-              <span style="color: #93000a;">+${fmt(vm.ledger.lateFees)}</span>
+              <span style="color: #B42318;">Late Fees</span>
+              <span style="color: #B42318;">+${fmt(vm.ledger.lateFees)}</span>
             </div>
           `
               : ''
@@ -1114,8 +1115,8 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
             vm.ledger.damageFees > 0
               ? `
             <div class="inv-row">
-              <span style="color: #93000a;">Damage Fees</span>
-              <span style="color: #93000a;">+${fmt(vm.ledger.damageFees)}</span>
+              <span style="color: #B42318;">Damage Fees</span>
+              <span style="color: #B42318;">+${fmt(vm.ledger.damageFees)}</span>
             </div>
           `
               : ''
@@ -1132,7 +1133,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
                 ? `
               <div class="inv-row">
                 <span>Payments Collected</span>
-                <span style="color: #006837;">-${fmt(vm.ledger.paymentsCollected)}</span>
+                <span style="color: #137333;">-${fmt(vm.ledger.paymentsCollected)}</span>
               </div>
             `
                 : ''
@@ -1142,7 +1143,7 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
                 ? `
               <div class="inv-row">
                 <span>Deposit Applied</span>
-                <span style="color: #3730a3;">-${fmt(vm.ledger.depositApplied)}</span>
+                <span style="color: #4338CA;">-${fmt(vm.ledger.depositApplied)}</span>
               </div>
             `
                 : ''

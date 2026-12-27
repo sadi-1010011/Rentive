@@ -576,9 +576,9 @@ export default function Inventory() {
                   description: 'Permanently remove if unused',
                   icon: <Trash2 className="h-4.5 w-4.5" />,
                   containerClassName:
-                    'border-danger/20 bg-red-50/70 hover:bg-red-100/70 dark:bg-red-950/40 dark:hover:bg-red-950/60 flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors',
+                    'border-danger-border bg-danger-tint hover:bg-danger-tint/80 flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left transition-colors',
                   iconWrapperClassName:
-                    'text-danger flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/80 dark:bg-red-950/60',
+                    'text-danger bg-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
                   labelClassName: 'text-danger block text-sm font-bold',
                   onClick: () => {
                     setDeletingAsset(actionAsset);

@@ -52,7 +52,7 @@ export default function Splash({ onComplete }: SplashProps) {
             alt="Rentive logo"
             className="mb-6 h-20 w-20 rounded-2xl shadow-md"
           />
-          <h1 className="text-ink text-center font-sans text-4xl font-semibold tracking-tight">
+          <h1 className="text-ink font-display text-center text-4xl font-semibold tracking-tight">
             Rentive
           </h1>
         </motion.div>

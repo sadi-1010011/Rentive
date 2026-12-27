@@ -361,12 +361,12 @@ export default function Maintenance() {
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-ink truncate text-sm font-bold">{log.title}</h3>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
                             log.status === 'Completed'
-                              ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                              ? 'bg-success-tint text-success border-success-border'
                               : isOverdue
-                                ? 'bg-danger-tint text-danger border-danger-border border'
-                                : 'bg-warning-tint text-warning border-warning-border border'
+                                ? 'bg-danger-tint text-danger border-danger-border'
+                                : 'bg-warning-tint text-warning border-warning-border'
                           }`}
                         >
                           {log.status === 'Completed'

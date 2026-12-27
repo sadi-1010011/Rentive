@@ -217,7 +217,7 @@ export default function AuthCallbackPage() {
 
         {state === 'verified' && (
           <div className="space-y-5 py-2">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400">
+            <div className="bg-success-tint border-success-border text-success mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border">
               <CheckCircle2 className="h-7 w-7" />
             </div>
             <div>
@@ -269,7 +269,7 @@ export default function AuthCallbackPage() {
               {resendSuccess && (
                 <div
                   role="status"
-                  className="rounded-xl border border-green-200 bg-green-50 p-3 text-xs break-words text-green-800 dark:border-green-900/50 dark:bg-green-950/40 dark:text-green-300"
+                  className="border-success-border bg-success-tint text-success rounded-xl border p-3 text-xs break-words"
                 >
                   {resendSuccess}
                 </div>
@@ -278,7 +278,7 @@ export default function AuthCallbackPage() {
               {resendError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+                  className="border-danger-border bg-danger-tint text-danger rounded-xl border p-3 text-xs"
                 >
                   {resendError}
                 </div>

@@ -214,7 +214,7 @@ export function PricingSection() {
             rel="noopener noreferrer"
             className="border-edge-strong bg-surface hover:bg-surface-muted text-ink inline-flex shrink-0 items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-bold shadow-xs transition-colors"
           >
-            <MessageCircle className="h-4 w-4 text-emerald-600" />
+            <MessageCircle className="text-success h-4 w-4" />
             Chat on WhatsApp
           </a>
         </div>

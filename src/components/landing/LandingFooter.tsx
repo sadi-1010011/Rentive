@@ -117,7 +117,7 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                   rel="noopener noreferrer"
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
-                  <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  <MessageCircle className="text-success h-3.5 w-3.5 shrink-0" />
                   Chat on WhatsApp
                 </a>
               </li>

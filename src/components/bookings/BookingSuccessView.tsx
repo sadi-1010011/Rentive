@@ -58,8 +58,8 @@ export function BookingSuccessView({
 
   return (
     <div className="animate-slideUp mx-auto flex max-w-xl flex-col items-center pt-4 pb-8 text-center md:pt-8 md:pb-6">
-      <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 shadow-sm md:mb-6 md:h-24 md:w-24 dark:border-emerald-800/50 dark:bg-emerald-950/50">
-        <CheckCircle2 className="h-10 w-10 text-emerald-600 md:h-12 md:w-12 dark:text-emerald-400" />
+      <div className="border-success-border bg-success-tint mb-4 flex h-20 w-20 items-center justify-center rounded-full border shadow-sm md:mb-6 md:h-24 md:w-24">
+        <CheckCircle2 className="text-success h-10 w-10 md:h-12 md:w-12" />
       </div>
       <h2 className="text-ink mb-1.5 text-2xl font-bold tracking-tight md:mb-2 md:text-3xl">
         Booking Confirmed!
@@ -84,7 +84,7 @@ export function BookingSuccessView({
           {advancePaid > 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-ink min-w-0 text-sm font-semibold">Amount Paid</span>
-              <span className="shrink-0 text-sm font-bold text-emerald-700 dark:text-emerald-400">
+              <span className="text-success shrink-0 text-sm font-bold">
                 {formatCurrency(advancePaid, currencySymbol)}
               </span>
             </div>
@@ -115,7 +115,7 @@ export function BookingSuccessView({
           )}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#128C7E] md:h-13"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-sm font-bold text-white shadow-sm transition-colors hover:bg-emerald-800 md:h-13"
         >
           <MessageCircle className="h-5 w-5" /> Send WhatsApp Confirmation
         </a>

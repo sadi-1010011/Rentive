@@ -369,7 +369,7 @@ export function BookingPaymentsLedger({
                   'Deposit applied to balance at settlement',
                 )
               }
-              className="border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-200 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
+              className="border-brand/30 bg-brand-tint text-brand-text hover:bg-brand-tint/80 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold"
             >
               <ShieldCheck className="h-3 w-3" />
               Apply Deposit to Balance ({formatCurrency(applyDepositAmount, currencySymbol)})

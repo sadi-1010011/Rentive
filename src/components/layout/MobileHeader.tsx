@@ -17,7 +17,7 @@ export function MobileHeader({ user, unreadCount }: MobileHeaderProps) {
         <button
           type="button"
           onClick={() => navigate(ROUTES.PROFILE)}
-          className="bg-surface border-edge dark:hover:bg-surface-muted flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-sm hover:bg-gray-50"
+          className="bg-surface border-edge hover:bg-surface-muted flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border shadow-sm"
           aria-label="Profile"
         >
           {user?.avatar ? (
@@ -38,7 +38,7 @@ export function MobileHeader({ user, unreadCount }: MobileHeaderProps) {
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
-          <span className="dark:border-surface absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-600" />
+          <span className="border-surface bg-danger absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2" />
         )}
       </button>
     </div>

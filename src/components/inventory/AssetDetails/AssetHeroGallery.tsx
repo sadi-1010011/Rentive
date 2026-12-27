@@ -19,7 +19,7 @@ export function AssetHeroGallery({
 }: AssetHeroGalleryProps) {
   return (
     <div className="space-y-3 md:space-y-4">
-      <section className="dark:bg-surface-muted border-edge group relative aspect-16/10 w-full overflow-hidden rounded-2xl border bg-gray-100 shadow-sm sm:aspect-4/3 md:aspect-square">
+      <section className="bg-surface-muted border-edge group relative aspect-16/10 w-full overflow-hidden rounded-2xl border shadow-sm sm:aspect-4/3 md:aspect-square">
         <button
           type="button"
           onClick={onOpenLightbox}

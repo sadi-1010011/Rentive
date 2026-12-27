@@ -130,9 +130,9 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                     href={SUPPORT_CONTACT.whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-surface border-edge hover:border-emerald-500/40 group flex items-start gap-4 rounded-2xl border p-5 shadow-xs transition-all"
+                    className="bg-surface border-edge hover:border-success-border group flex items-start gap-4 rounded-2xl border p-5 shadow-xs transition-all"
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                    <div className="bg-success-tint text-success flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                       <MessageCircle className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
@@ -217,7 +217,7 @@ export default function ContactPage({ isAuthenticated = false }: ContactPageProp
                           href={whatsappInquiryUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-800"
                         >
                           <MessageCircle className="h-4 w-4" />
                           Send via WhatsApp

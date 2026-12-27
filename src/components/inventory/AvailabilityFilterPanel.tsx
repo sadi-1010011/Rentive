@@ -24,12 +24,12 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
         className="overflow-hidden"
       >
         <div className="bg-surface border-edge relative mb-2 overflow-hidden rounded-2xl border p-5 shadow-sm">
-          <div className="from-brand-accent/10 pointer-events-none absolute top-0 right-0 h-32 w-32 translate-x-1/3 -translate-y-1/3 transform rounded-full bg-linear-to-bl to-transparent blur-2xl" />
+          <div className="from-accent-bright/10 pointer-events-none absolute top-0 right-0 h-32 w-32 translate-x-1/3 -translate-y-1/3 transform rounded-full bg-linear-to-bl to-transparent blur-2xl" />
 
           <button
             type="button"
             onClick={onClose}
-            className="hover:bg-surface-muted dark:text-ink-muted dark:hover:text-ink absolute top-3 right-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-400 transition-colors hover:text-gray-600"
+            className="hover:bg-surface-muted text-ink-muted hover:text-ink absolute top-3 right-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors"
             title="Close"
             aria-label="Close availability filter"
           >
@@ -42,7 +42,7 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
             </div>
             <div>
               <h3 className="text-ink text-sm font-bold">Check Asset Availability</h3>
-              <p className="dark:text-ink-muted mt-0.5 text-[11px] font-semibold text-gray-500">
+              <p className="text-ink-muted mt-0.5 text-[11px] font-semibold">
                 Filter out assets that are booked during this period
               </p>
             </div>
@@ -59,7 +59,7 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
               <div className="text-ink flex min-w-0 items-center gap-2 text-sm font-semibold">
                 <Calendar className="text-brand h-4 w-4 shrink-0" />
                 <span
-                  className={`truncate ${from ? '' : 'dark:text-ink-muted font-normal text-gray-400'}`}
+                  className={`truncate ${from ? '' : 'text-ink-faint font-normal'}`}
                 >
                   {from ? formatDate(parseLocalDate(from)) : 'Select Date'}
                 </span>
@@ -83,7 +83,7 @@ export const AvailabilityFilterPanel = forwardRef<HTMLDivElement, AvailabilityFi
               <div className="text-ink flex min-w-0 items-center gap-2 text-sm font-semibold">
                 <Calendar className="text-brand h-4 w-4 shrink-0" />
                 <span
-                  className={`truncate ${to ? '' : 'dark:text-ink-muted font-normal text-gray-400'}`}
+                  className={`truncate ${to ? '' : 'text-ink-faint font-normal'}`}
                 >
                   {to ? formatDate(parseLocalDate(to)) : 'Select Date'}
                 </span>

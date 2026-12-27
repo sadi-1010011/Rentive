@@ -197,7 +197,7 @@ export function SubscriptionCard() {
           email: user?.email || '',
           contact: user?.phone || '',
         },
-        theme: { color: '#735c00' },
+        theme: { color: '#4F46E5' },
         handler: async (resp: RazorpaySuccessResponse) => {
           try {
             const verification = await billingApi.verifyPayment({

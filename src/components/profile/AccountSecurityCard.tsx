@@ -228,7 +228,7 @@ export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardPro
         size="md"
       >
         <form onSubmit={handleDeleteAccount} className="space-y-4">
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs leading-relaxed text-red-800 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+          <div className="border-danger-border bg-danger-tint text-danger rounded-xl border p-3.5 text-xs leading-relaxed">
             This will permanently delete all assets, categories, bookings, customers, maintenance
             logs, notifications, and your Rentive login credentials. You will not be able to recover
             this data.

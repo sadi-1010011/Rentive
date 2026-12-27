@@ -73,7 +73,7 @@ export default function ResetPasswordPage({
         >
         {done ? (
           <div className="space-y-5 py-2 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-50 text-green-600 dark:bg-green-950/60 dark:text-green-400">
+            <div className="bg-success-tint border-success-border text-success mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border">
               <CheckCircle2 className="h-7 w-7" />
             </div>
             <div>
@@ -163,7 +163,7 @@ export default function ResetPasswordPage({
               {error && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+                  className="border-danger-border bg-danger-tint text-danger rounded-xl border p-3 text-xs"
                 >
                   {error}
                 </div>
