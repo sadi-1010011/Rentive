@@ -3,14 +3,14 @@ import { motion } from 'motion/react';
 import { AlertTriangle, CalendarDays, MessageCircle, Phone, Store, Truck } from 'lucide-react';
 import { getBookingLedger } from '@/api/mappers';
 import { Button, StatusBadge } from '@/components/ui';
-import { getBookingAssetIssue, isBookingOverdueReturn } from '@/lib/domain';
+import { getBookingAssetIssue, isBookingOverdueReturn, type BookingsTab } from '@/lib/domain';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { getInclusiveRentalDays, getInitials, isBookingFuture } from '@/lib/utils';
 import type { Booking } from '@/types';
 
 interface BookingCardProps {
   booking: Booking;
-  activeTab: 'Upcoming' | 'Active' | 'Completed' | 'Drafts';
+  activeTab: BookingsTab;
   currencySymbol: string;
   isUpdating: boolean;
   onSelect: (booking: Booking) => void;

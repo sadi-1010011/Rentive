@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { QueryErrorState, ServerWakeBanner } from '@/components/shared';
 import { EmptyState, SkeletonCard } from '@/components/ui';
+import type { BookingsTab } from '@/lib/domain';
 import type { Booking } from '@/types';
 import { BookingCard } from './BookingCard';
 
@@ -14,7 +15,8 @@ interface BookingsListProps {
   isRetrying?: boolean;
   onRetry?: () => void;
   isTransitioning: boolean;
-  activeTab: 'Upcoming' | 'Active' | 'Completed' | 'Drafts';
+  activeTab: BookingsTab;
+  searchQuery?: string;
   currencySymbol: string;
   isUpdating: boolean;
   onCreateBooking: () => void;
@@ -35,6 +37,7 @@ export function BookingsList({
   onRetry,
   isTransitioning,
   activeTab,
+  searchQuery = '',
   currencySymbol,
   isUpdating,
   onCreateBooking,
@@ -78,7 +81,11 @@ export function BookingsList({
         <EmptyState
           icon={CalendarIcon}
           title="No bookings found"
-          description="No reservations match the current filter in this section."
+          description={
+            searchQuery.trim()
+              ? `No bookings match "${searchQuery.trim()}" across all tabs (Upcoming, Active, Completed, Cancelled, Drafts).`
+              : 'No reservations match the current filter in this section.'
+          }
           actionLabel="Create Booking"
           onAction={onCreateBooking}
           className="bg-surface border-edge-strong col-span-full rounded-2xl border border-dashed"

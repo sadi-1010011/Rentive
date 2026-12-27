@@ -109,6 +109,16 @@ export const createCustomer = asyncHandler(async (req: AuthRequest, res: Respons
       ? tier
       : 'Standard';
 
+  // Reject any pasted URL / invalid private ID BEFORE inserting the customer row.
+  const docUrl = optionalString(id_url) || optionalString(id_document_url);
+  if (docUrl) {
+    validatePrivateDocumentPath(docUrl, tenantId);
+  }
+
+  // Keep unused destructured kyc_status out of direct Verified bypass on creation:
+  // a customer must start Pending until a real uploaded document is verified.
+  void kyc_status;
+
   const newCustomer: CustomerInsert = {
     tenant_id: tenantId,
     name: validatedName,
@@ -119,14 +129,17 @@ export const createCustomer = asyncHandler(async (req: AuthRequest, res: Respons
     avatar_url: optionalString(avatar_url) ?? null,
     address: optionalString(address) ?? null,
     notes: optionalString(notes) ?? null,
-    kyc_status: optionalString(kyc_status) || 'Pending',
+    kyc_status: 'Pending',
   };
 
   const supabase = getAdminClient();
+  if (docUrl) {
+    await verifyUploadedPrivateDocument(supabase, tenantId, docUrl);
+  }
+
   const { data, error } = await supabase.from('customers').insert(newCustomer).select().single();
   if (error) throw error;
 
-  const docUrl = optionalString(id_url) || optionalString(id_document_url);
   if (docUrl) {
     const { error: docError } = await supabase.from('customer_documents').insert({
       customer_id: data.id,
@@ -201,6 +214,14 @@ export const deleteCustomer = asyncHandler(async (req: AuthRequest, res: Respons
 const VERIFICATION_STATUSES = ['Pending', 'Verified', 'Rejected'] as const;
 
 const SIGNED_DOCUMENT_URL_TTL_SECONDS = 60 * 5; // 5-minute expiring access
+const PRIVATE_DOC_MAX_BYTES = 10 * 1024 * 1024;
+const PRIVATE_DOC_ALLOWED_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+const PRIVATE_DOC_ALLOWED_EXT_REGEX = /\.(jpe?g|png|webp|pdf)$/i;
 
 function isStoragePath(urlOrPath: string): boolean {
   return !/^https?:\/\//i.test(urlOrPath);
@@ -210,8 +231,78 @@ function isTenantOwnedStoragePath(urlOrPath: string, tenantId: string): boolean 
   return (
     urlOrPath.startsWith(`${tenantId}/`) &&
     !urlOrPath.includes('..') &&
-    !urlOrPath.includes('\\')
+    !urlOrPath.includes('\\') &&
+    !urlOrPath.includes('?') &&
+    !urlOrPath.includes('#')
   );
+}
+
+/**
+ * Pure validator ensuring private KYC ID documents are tenant-scoped uploaded
+ * storage file paths only — external URLs (http/https/data/etc.) are rejected.
+ */
+export function validatePrivateDocumentPath(rawPath: string, tenantId: string): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed) {
+    throw new HttpError(400, 'Please upload an ID document file.');
+  }
+  if (/^(https?|data|javascript|file|blob):/i.test(trimmed) || trimmed.includes('://')) {
+    throw new HttpError(
+      400,
+      'Private ID documents must be uploaded files (JPEG, PNG, WebP, or PDF), not external URLs.',
+    );
+  }
+  if (!isTenantOwnedStoragePath(trimmed, tenantId)) {
+    throw new HttpError(403, 'Document path does not belong to this workspace.');
+  }
+  if (!PRIVATE_DOC_ALLOWED_EXT_REGEX.test(trimmed)) {
+    throw new HttpError(400, 'Only JPEG, PNG, WebP images or PDF files are allowed.');
+  }
+  return trimmed;
+}
+
+/**
+ * Verifies server-side that an uploaded private ID document exists in the
+ * customer-documents bucket and passes MIME type and file size limits.
+ */
+async function verifyUploadedPrivateDocument(
+  supabase: ReturnType<typeof getAdminClient>,
+  tenantId: string,
+  storagePath: string,
+): Promise<void> {
+  const validated = validatePrivateDocumentPath(storagePath, tenantId);
+  const fileName = validated.slice(tenantId.length + 1);
+  if (!fileName || fileName.includes('/')) {
+    throw new HttpError(400, 'Invalid uploaded ID document path.');
+  }
+
+  const { data: files, error } = await supabase.storage
+    .from('customer-documents')
+    .list(tenantId, { limit: 100, search: fileName });
+
+  if (error) {
+    throw new HttpError(400, 'Unable to verify uploaded ID document file.');
+  }
+
+  const entry = (files || []).find((f) => f.name === fileName);
+  if (!entry) {
+    throw new HttpError(
+      400,
+      'Uploaded ID document file was not found. Please upload the file again.',
+    );
+  }
+
+  const metadata = (entry.metadata || {}) as { size?: number; mimetype?: string };
+  if (typeof metadata.size === 'number' && metadata.size > PRIVATE_DOC_MAX_BYTES) {
+    throw new HttpError(400, 'ID document file exceeds the maximum size of 10 MB.');
+  }
+  if (
+    typeof metadata.mimetype === 'string' &&
+    metadata.mimetype &&
+    !PRIVATE_DOC_ALLOWED_MIMES.has(metadata.mimetype.toLowerCase())
+  ) {
+    throw new HttpError(400, 'Only JPEG, PNG, WebP images or PDF files are allowed.');
+  }
 }
 
 export const getCustomerDocuments = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -241,7 +332,7 @@ export const getCustomerDocuments = asyncHandler(async (req: AuthRequest, res: R
   const enriched = await Promise.all(
     (docs || []).map(async (doc) => {
       if (!doc.document_url || !isStoragePath(doc.document_url)) {
-        return { ...doc, signed_url: doc.document_url };
+        return { ...doc, signed_url: null };
       }
       if (!isTenantOwnedStoragePath(doc.document_url, tenantId)) {
         return { ...doc, signed_url: null };
@@ -272,10 +363,10 @@ export const addCustomerDocument = asyncHandler(async (req: AuthRequest, res: Re
   const customerId = requireUuid(req.params.id, 'customer id');
   const { document_type, document_url } = req.body;
 
-  const validUrl = requireString(document_url, 'document_url');
-  if (isStoragePath(validUrl) && !isTenantOwnedStoragePath(validUrl, tenantId)) {
-    throw new HttpError(403, 'Document path does not belong to this workspace.');
-  }
+  const validUrl = validatePrivateDocumentPath(
+    requireString(document_url, 'document_url'),
+    tenantId,
+  );
   const validType = optionalString(document_type) || 'Identity Document';
 
   const supabase = getAdminClient();
@@ -288,6 +379,8 @@ export const addCustomerDocument = asyncHandler(async (req: AuthRequest, res: Re
 
   if (custErr) throw custErr;
   if (!customer) throw new HttpError(404, 'Customer not found');
+
+  await verifyUploadedPrivateDocument(supabase, tenantId, validUrl);
 
   const { data, error } = await supabase
     .from('customer_documents')

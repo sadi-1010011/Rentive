@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '@/components/ui';
 import { ROUTES } from '@/constants';
+import { toast } from '@/hooks/useToast';
+import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 
 interface QuickActionModalProps {
   isOpen: boolean;
@@ -66,6 +68,16 @@ export function QuickActionModal({ isOpen, onClose, onTriggerHaptic }: QuickActi
               whileTap={{ scale: 0.95 }}
               onClick={() => {
                 onTriggerHaptic();
+                if (
+                  isDemoSessionActive() &&
+                  (action.id === 'new-booking' ||
+                    action.id === 'add-asset' ||
+                    action.id === 'register-client')
+                ) {
+                  onClose();
+                  toast.info(DEMO_READ_ONLY_MESSAGE);
+                  return;
+                }
                 onClose();
                 navigate(
                   action.path,

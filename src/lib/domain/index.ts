@@ -6,3 +6,4 @@ export * from './analyticsExport';
 export * from './lateFee';
 export * from './gst';
 export * from './customerStats';
+export * from './bookingFilter';

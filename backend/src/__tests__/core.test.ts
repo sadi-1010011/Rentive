@@ -23,6 +23,7 @@ import {
   sumCollectedRevenueInWindow,
 } from '../services/analytics.service';
 import { formatCurrency, formatDate } from '../utils/format';
+import { validatePrivateDocumentPath } from '../controllers/customer.controller';
 import {
   resolveGstState,
   resolveTaxType,
@@ -786,6 +787,37 @@ describe('GST backend validation utils', () => {
     assert.equal(
       resolveTaxType({ taxAmount: 0, taxName: 'GST', shopState: 'Kerala', placeOfSupply: 'Kerala' }),
       'none',
+    );
+  });
+});
+
+describe('private KYC ID document validation', () => {
+  const tenantId = 'aafc04c7-ac16-4679-a1e9-4acb168c8163';
+
+  it('rejects external URLs, traversal paths, cross-tenant paths, and invalid file extensions', () => {
+    assert.throws(() => validatePrivateDocumentPath('https://example.com/id.jpg', tenantId), /not external URLs/i);
+    assert.throws(() => validatePrivateDocumentPath('http://example.com/id.pdf', tenantId), /not external URLs/i);
+    assert.throws(() => validatePrivateDocumentPath('data:image/png;base64,abc', tenantId), /not external URLs/i);
+    assert.throws(() => validatePrivateDocumentPath('javascript:alert(1)', tenantId), /not external URLs/i);
+    assert.throws(() => validatePrivateDocumentPath('other-tenant/1700000000-id.jpg', tenantId), /does not belong/i);
+    assert.throws(() => validatePrivateDocumentPath(`${tenantId}/../other/id.jpg`, tenantId), /does not belong/i);
+    assert.throws(() => validatePrivateDocumentPath(`${tenantId}/1700000000-id.jpg?x=1`, tenantId), /does not belong/i);
+    assert.throws(() => validatePrivateDocumentPath(`${tenantId}/1700000000-malware.exe`, tenantId), /Only JPEG, PNG, WebP/i);
+    assert.throws(() => validatePrivateDocumentPath('   ', tenantId), /upload an ID document/i);
+  });
+
+  it('accepts valid tenant-scoped JPEG, PNG, WebP, and PDF storage paths', () => {
+    assert.equal(
+      validatePrivateDocumentPath(`${tenantId}/1735000000-aadhaar.pdf`, tenantId),
+      `${tenantId}/1735000000-aadhaar.pdf`,
+    );
+    assert.equal(
+      validatePrivateDocumentPath(`${tenantId}/1735000000-license.JPG`, tenantId),
+      `${tenantId}/1735000000-license.JPG`,
+    );
+    assert.equal(
+      validatePrivateDocumentPath(`${tenantId}/1735000000-front.webp`, tenantId),
+      `${tenantId}/1735000000-front.webp`,
     );
   });
 });

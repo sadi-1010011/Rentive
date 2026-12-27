@@ -50,7 +50,9 @@ import {
 } from '@/hooks/queries';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
+import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 import { computeCustomerBookingStats } from '@/lib/domain';
+import { getPrivateDocumentDisplayName, isValidPrivateDocumentPath } from '@/lib/storage';
 import { formatCurrency, getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { CustomerTier } from '@/types';
@@ -162,14 +164,20 @@ export default function CustomerDetails() {
 
   const handleAddDoc = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!docUrl.trim()) {
-      toast.error('Upload a document or paste a URL first.');
+    const trimmed = docUrl.trim();
+    if (!trimmed) {
+      toast.error('Please upload an ID document file first.');
+      return;
+    }
+    if (!isValidPrivateDocumentPath(trimmed)) {
+      toast.error('Private ID documents must be uploaded files (JPEG, PNG, WebP, or PDF), not URLs.');
+      setDocUrl('');
       return;
     }
     try {
       await addDocMutation.mutateAsync({
         document_type: docType,
-        document_url: docUrl.trim(),
+        document_url: trimmed,
       });
       setDocUrl('');
     } catch {
@@ -236,7 +244,13 @@ export default function CustomerDetails() {
               variant="primary"
               size="sm"
               icon={<Plus className="h-4 w-4" />}
-              onClick={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true`)}
+              onClick={() => {
+                if (user?.isDemo || isDemoSessionActive()) {
+                  toast.info(DEMO_READ_ONLY_MESSAGE);
+                  return;
+                }
+                navigate(`${ROUTES.BOOKINGS}?openWizard=true&customerId=${customer.id}`);
+              }}
             >
               New Booking
             </Button>
@@ -369,7 +383,13 @@ export default function CustomerDetails() {
               title="No bookings yet"
               description="Bookings created for this customer will appear here."
               actionLabel="Create Booking"
-              onAction={() => navigate(`${ROUTES.BOOKINGS}?openWizard=true`)}
+              onAction={() => {
+                if (user?.isDemo || isDemoSessionActive()) {
+                  toast.info(DEMO_READ_ONLY_MESSAGE);
+                  return;
+                }
+                navigate(`${ROUTES.BOOKINGS}?openWizard=true&customerId=${customer.id}`);
+              }}
               className="bg-surface border-edge-strong rounded-2xl border border-dashed"
             />
           ) : (
@@ -443,20 +463,36 @@ export default function CustomerDetails() {
                     onChange={(e) => setDocType(e.target.value)}
                     options={DOC_TYPE_OPTIONS}
                   />
-                  <div className="flex flex-wrap items-end gap-2 sm:col-span-2 sm:flex-nowrap">
-                    <Input
-                      label="Private Upload or URL"
-                      type="text"
-                      placeholder="Upload file or paste URL..."
-                      className="min-w-0 flex-1"
-                      value={docUrl}
-                      onChange={(e) => setDocUrl(e.target.value)}
-                    />
-                    <FileUploadButton
-                      bucket="customer-documents"
-                      label="Upload"
-                      onUploaded={setDocUrl}
-                    />
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <span className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase">
+                      Private ID File (Upload Only)
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <FileUploadButton
+                        bucket="customer-documents"
+                        label={docUrl ? 'Replace File' : 'Upload ID File'}
+                        onUploaded={setDocUrl}
+                      />
+                      {docUrl ? (
+                        <div className="bg-surface-field border-edge flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
+                          <span className="text-ink truncate font-medium">
+                            {getPrivateDocumentDisplayName(docUrl)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDocUrl('')}
+                            className="text-danger shrink-0 cursor-pointer font-bold hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-ink-muted text-xs">No file uploaded yet.</span>
+                      )}
+                    </div>
+                    <p className="text-ink-muted text-[11px]">
+                      JPEG, PNG, WebP, or PDF up to 10 MB. External URLs are not accepted.
+                    </p>
                   </div>
                 </div>
                 <div className="flex justify-end">

@@ -36,6 +36,7 @@ import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
 import { EASE_OUT_EXPO } from '@/lib/motion';
 import { buildCustomerStatsMap, emptyCustomerBookingStats } from '@/lib/domain';
+import { getPrivateDocumentDisplayName, isValidPrivateDocumentPath } from '@/lib/storage';
 import { formatCurrency, getCurrencySymbol } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { CustomerTier } from '@/types';
@@ -139,6 +140,12 @@ export default function Customers() {
       toast.error('Customer name is required.');
       return;
     }
+    const trimmedDoc = idDocUrl.trim();
+    if (trimmedDoc && !isValidPrivateDocumentPath(trimmedDoc)) {
+      toast.error('Private ID documents must be uploaded files (JPEG, PNG, WebP, or PDF), not URLs.');
+      return;
+    }
+
     try {
       await createCustomerMutation.mutateAsync({
         name: name.trim(),
@@ -150,7 +157,7 @@ export default function Customers() {
         notes: notes.trim() || null,
         avatar_url: avatarUrl.trim() || DEFAULT_AVATAR,
         kyc_status: 'Pending',
-        id_url: idDocUrl.trim() || null,
+        id_url: trimmedDoc || null,
       });
       toast.success('Customer added!');
       resetForm();
@@ -520,20 +527,36 @@ export default function Customers() {
             <FileUploadButton bucket="avatars" label="Upload" onUploaded={setAvatarUrl} />
           </div>
 
-          <div className="flex flex-wrap items-end gap-2.5 sm:flex-nowrap">
-            <Input
-              label="ID Proof / KYC Document (Optional)"
-              type="text"
-              placeholder="Upload private ID or paste URL..."
-              className="min-w-0 flex-1"
-              value={idDocUrl}
-              onChange={(e) => setIdDocUrl(e.target.value)}
-            />
-            <FileUploadButton
-              bucket="customer-documents"
-              label="Upload ID"
-              onUploaded={setIdDocUrl}
-            />
+          <div className="space-y-1.5">
+            <span className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase">
+              ID Proof / KYC Document (Optional · Upload Only)
+            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <FileUploadButton
+                bucket="customer-documents"
+                label={idDocUrl ? 'Replace ID File' : 'Upload ID File'}
+                onUploaded={setIdDocUrl}
+              />
+              {idDocUrl ? (
+                <div className="bg-surface-field border-edge flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
+                  <span className="text-ink truncate font-medium">
+                    {getPrivateDocumentDisplayName(idDocUrl)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIdDocUrl('')}
+                    className="text-danger shrink-0 cursor-pointer font-bold hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <span className="text-ink-muted text-xs">No file uploaded.</span>
+              )}
+            </div>
+            <p className="text-ink-muted text-[11px]">
+              Private encrypted upload (JPEG, PNG, WebP, or PDF up to 10 MB). External URLs are not accepted.
+            </p>
           </div>
 
           <Textarea

@@ -21,6 +21,33 @@ function sanitizeFileName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9.\-_]/g, '-').slice(-64);
 }
 
+const PRIVATE_DOC_ALLOWED_EXT_REGEX = /\.(jpe?g|png|webp|pdf)$/i;
+
+/**
+ * Returns true strictly for tenant-scoped private storage file paths returned by
+ * uploadTenantFile('customer-documents', file). Rejects any external URL string.
+ */
+export function isValidPrivateDocumentPath(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (/^(https?|data|javascript|file|blob):/i.test(trimmed) || trimmed.includes('://')) {
+    return false;
+  }
+  if (trimmed.includes('..') || trimmed.includes('\\') || trimmed.includes('?') || trimmed.includes('#')) {
+    return false;
+  }
+  const parts = trimmed.split('/');
+  return parts.length === 2 && Boolean(parts[0]) && PRIVATE_DOC_ALLOWED_EXT_REGEX.test(parts[1]);
+}
+
+/**
+ * Extracts a clean display name from a stored private document path.
+ */
+export function getPrivateDocumentDisplayName(storagePath: string): string {
+  const base = storagePath.split('/').pop() || storagePath;
+  return base.replace(/^\d{10,}-/, '');
+}
+
 /**
  * Validates and uploads a file into the current user's isolated `<auth.uid()>/` folder
  * inside the target Supabase Storage bucket.

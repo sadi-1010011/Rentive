@@ -40,12 +40,15 @@ import {
 import { toast } from '@/hooks/useToast';
 import {
   calculateBookingPricing,
+  filterBookingsByQueryAndTab,
   formatDateTimeLocalInput,
   getBookingAssetIssue,
   getConflictingAssetIds,
   resolveGstState,
   toLocalDateWithTime,
+  type BookingsTab,
 } from '@/lib/domain';
+import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 import { downloadInvoice } from '@/lib/pdfGenerator';
 import {
   formatCurrency,
@@ -87,13 +90,12 @@ import { WizardStepper, type WizardStepNumber } from './bookings/BookingWizard/W
 import { CustomerRegistrationForm } from './bookings/CustomerRegistrationForm';
 import { DateRangePickerModal } from './bookings/DateRangePickerModal';
 
-type BookingsTab = 'Upcoming' | 'Active' | 'Completed' | 'Drafts';
-
 export default function Bookings() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user, setMobileDockHidden } = useAppStore();
+  const isDemo = Boolean(user?.isDemo) || isDemoSessionActive();
   const currencySymbol = getCurrencySymbol(user?.currency);
 
   const bookingsQuery = useBookingsQuery();
@@ -113,6 +115,7 @@ export default function Bookings() {
   const returnBookingMutation = useReturnBookingMutation();
 
   const prefillAssetId = searchParams.get('prefillAssetId') || searchParams.get('assetId');
+  const prefillCustomerId = searchParams.get('customerId');
   const deepLinkBookingId = searchParams.get('bookingId');
 
   const [activeTab, setActiveTab] = useState<BookingsTab>('Upcoming');
@@ -129,11 +132,13 @@ export default function Bookings() {
     setPage(1);
     setMobileVisibleCount(DEFAULT_PAGE_SIZE);
   }, [activeTab, searchQuery]);
-  const [showWizard, setShowWizard] = useState(searchParams.get('openWizard') === 'true');
+  const [showWizard, setShowWizard] = useState(
+    () => !isDemo && searchParams.get('openWizard') === 'true',
+  );
   const [wizardStep, setWizardStep] = useState<WizardStepNumber>(1);
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [showCustomerForm, setShowCustomerForm] = useState(
-    searchParams.get('openCustomerForm') === 'true',
+    () => !isDemo && searchParams.get('openCustomerForm') === 'true',
   );
 
   const wizardRef = useRef<HTMLDivElement>(null);
@@ -226,11 +231,15 @@ export default function Bookings() {
     return () => clearTimeout(timer);
   }, [showWizard]);
 
+  // Only preselect a customer when explicitly opened from a customer context (?customerId=...).
+  // Normal "New Booking" always starts with no customer selected.
   useEffect(() => {
-    if (!selectedCustomer && customers.length > 0) {
-      setSelectedCustomer(customers[0]);
+    if (!prefillCustomerId || selectedCustomer || customers.length === 0) return;
+    const match = customers.find((c) => c.id === prefillCustomerId);
+    if (match) {
+      setSelectedCustomer(match);
     }
-  }, [customers, selectedCustomer]);
+  }, [prefillCustomerId, customers, selectedCustomer]);
 
   useEffect(() => {
     if (selectedAssets.length === 0 && assets.length > 0 && prefillAssetId) {
@@ -265,18 +274,28 @@ export default function Bookings() {
     const nextParams = new URLSearchParams(searchParams);
 
     if (searchParams.get('openWizard') === 'true' || navState?.openWizardRequest) {
-      setShowWizard(true);
-      setShowCustomerForm(false);
-      setShowSuccessScreen(false);
+      if (isDemo || isDemoSessionActive()) {
+        toast.info(DEMO_READ_ONLY_MESSAGE);
+        setShowWizard(false);
+      } else {
+        setShowWizard(true);
+        setShowCustomerForm(false);
+        setShowSuccessScreen(false);
+      }
       if (nextParams.has('openWizard')) {
         nextParams.delete('openWizard');
         consumed = true;
       }
     }
     if (searchParams.get('openCustomerForm') === 'true' || navState?.openCustomerFormRequest) {
-      setShowCustomerForm(true);
-      setShowWizard(false);
-      setShowSuccessScreen(false);
+      if (isDemo || isDemoSessionActive()) {
+        toast.info(DEMO_READ_ONLY_MESSAGE);
+        setShowCustomerForm(false);
+      } else {
+        setShowCustomerForm(true);
+        setShowWizard(false);
+        setShowSuccessScreen(false);
+      }
       if (nextParams.has('openCustomerForm')) {
         nextParams.delete('openCustomerForm');
         consumed = true;
@@ -286,7 +305,7 @@ export default function Bookings() {
     if (consumed) {
       setSearchParams(nextParams, { replace: true });
     }
-  }, [searchParams, setSearchParams, location.state]);
+  }, [searchParams, setSearchParams, location.state, isDemo]);
 
   useEffect(() => {
     if (!deepLinkBookingId || bookings.length === 0) return;
@@ -385,25 +404,11 @@ export default function Bookings() {
   const payingNow = advanceNum + depositNum;
   const balanceDue = Math.max(0, pricing.total - advanceNum);
 
-  const filteredBookings = useMemo(() => {
-    const query = searchQuery.toLowerCase();
-    return bookings.filter((b) => {
-      const matchesSearch =
-        b.id.toLowerCase().includes(query) ||
-        b.customerName.toLowerCase().includes(query) ||
-        b.customerEmail.toLowerCase().includes(query) ||
-        b.assetName.toLowerCase().includes(query) ||
-        b.rentedAssets?.some((asset) => asset.name.toLowerCase().includes(query));
-
-      if (!matchesSearch) return false;
-      if (activeTab === 'Upcoming')
-        return isBookingUpcoming(b.status, b.rawStartDate, undefined, b.actualHandoverAt);
-      if (activeTab === 'Active')
-        return isBookingCurrentlyActive(b.status, b.rawStartDate, undefined, b.actualHandoverAt);
-      if (activeTab === 'Drafts') return b.status === 'Draft';
-      return b.status === 'Completed' || b.status === 'Cancelled';
-    });
-  }, [bookings, searchQuery, activeTab]);
+  const isSearchActive = searchQuery.trim().length > 0;
+  const filteredBookings = useMemo(
+    () => filterBookingsByQueryAndTab(bookings, searchQuery, activeTab),
+    [bookings, searchQuery, activeTab],
+  );
 
   const bookingSummary = useMemo(() => {
     const todayKey = toLocalDateKey();
@@ -474,13 +479,13 @@ export default function Bookings() {
     }, 150);
   };
 
-  const resetWizardState = () => {
+  const resetWizardState = (explicitCustomer: Customer | null = null) => {
     const today = new Date();
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
     setEditingDraftId(null);
     setWizardStep(1);
-    setSelectedCustomer(customers[0] || null);
+    setSelectedCustomer(explicitCustomer);
     setSelectedAssets([]);
     setStartDate(formatDate(today));
     setEndDate(formatDate(tomorrow));
@@ -496,6 +501,15 @@ export default function Bookings() {
     setActualHandoverAt('');
     setPlaceOfSupply(defaultShopState);
     setInsuranceType('None');
+  };
+
+  const openNewBookingWizard = () => {
+    if (isDemo || isDemoSessionActive()) {
+      toast.info(DEMO_READ_ONLY_MESSAGE);
+      return;
+    }
+    resetWizardState(null);
+    setShowWizard(true);
   };
 
   const handleCreateCustomer = (payload: CreateCustomerPayload) => {
@@ -859,7 +873,7 @@ export default function Bookings() {
                     value={searchQuery}
                     onSearch={setSearchQuery}
                     onPendingChange={setIsSearchPending}
-                    placeholder="Search bookings, ID, assets..."
+                    placeholder="Search all bookings, customer, ID, SKU..."
                     className="w-full md:w-72"
                   />
                   <div className="hidden shrink-0 md:block">
@@ -867,10 +881,7 @@ export default function Bookings() {
                       variant="primary"
                       size="md"
                       icon={<Plus className="h-4 w-4" />}
-                      onClick={() => {
-                        resetWizardState();
-                        setShowWizard(true);
-                      }}
+                      onClick={openNewBookingWizard}
                     >
                       New Booking
                     </Button>
@@ -889,9 +900,20 @@ export default function Bookings() {
 
             <Tabs
               layoutId="bookingsTabPill"
-              value={activeTab}
-              onChange={handleTabChange}
+              value={isSearchActive ? 'All' : activeTab}
+              onChange={(tab) => {
+                if (isSearchActive && tab !== 'All') {
+                  setSearchQuery('');
+                }
+                handleTabChange(tab);
+              }}
               options={[
+                {
+                  value: 'All',
+                  label: 'All',
+                  badge:
+                    isLoadingBookings || bookingsQuery.isError ? undefined : bookings.length,
+                },
                 {
                   value: 'Upcoming',
                   label: 'Upcoming',
@@ -920,6 +942,25 @@ export default function Bookings() {
               ]}
             />
 
+            {isSearchActive && !isLoadingBookings && !isSearchPending && (
+              <div className="bg-brand-tint/60 border-brand/25 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs">
+                <span className="text-ink-secondary">
+                  Searching <strong className="text-ink">all bookings</strong> (Upcoming, Active,
+                  Completed, Cancelled, Drafts) for{' '}
+                  <strong className="text-ink">&ldquo;{searchQuery.trim()}&rdquo;</strong> —{' '}
+                  <span className="tabular-nums font-semibold">{filteredBookings.length}</span>{' '}
+                  match{filteredBookings.length === 1 ? '' : 'es'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="text-brand cursor-pointer font-bold hover:underline"
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
+
             <BookingsList
               bookings={
                 isMobile
@@ -940,13 +981,11 @@ export default function Bookings() {
               isRetrying={isFetchingBookings}
               onRetry={() => void bookingsQuery.refetch()}
               isTransitioning={isTabTransitioning}
-              activeTab={activeTab}
+              activeTab={isSearchActive ? 'All' : activeTab}
+              searchQuery={searchQuery}
               currencySymbol={currencySymbol}
               isUpdating={updateBookingMutation.isPending}
-              onCreateBooking={() => {
-                resetWizardState();
-                setShowWizard(true);
-              }}
+              onCreateBooking={openNewBookingWizard}
               onSelectBooking={setViewingBooking}
               onEditDraft={handleEditDraft}
               onConfirmDraft={handleConfirmDraft}
@@ -981,7 +1020,7 @@ export default function Bookings() {
           </>
         )}
 
-        {showWizard && (
+        {showWizard && !isDemo && (
           <div
             ref={wizardRef}
             className={`mx-auto ${wizardMaxWidth} space-y-4 pb-24 sm:pb-6 md:space-y-6`}

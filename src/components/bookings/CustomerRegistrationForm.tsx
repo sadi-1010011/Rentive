@@ -5,11 +5,17 @@ import { z } from 'zod/v4';
 import { ChevronDown } from 'lucide-react';
 import { Button, FileUploadButton, Input, PageHeader, SelectInput } from '@/components/ui';
 import { DEFAULT_AVATAR } from '@/constants';
+import { getPrivateDocumentDisplayName, isValidPrivateDocumentPath } from '@/lib/storage';
 import { customerSchema } from '@/types';
 import type { CreateCustomerPayload } from '@/types/api';
 
 const customerRegistrationSchema = customerSchema.extend({
-  idUrl: z.string().optional(),
+  idUrl: z
+    .string()
+    .optional()
+    .refine((val) => !val?.trim() || isValidPrivateDocumentPath(val), {
+      message: 'Private ID documents must be uploaded files, not external URLs.',
+    }),
 });
 
 type CustomerRegistrationValues = z.infer<typeof customerRegistrationSchema>;
@@ -137,7 +143,7 @@ export function CustomerRegistrationForm({
                 )}
               </div>
               <p className="text-ink-muted mt-0.5 text-xs">
-                Date of birth &amp; government ID document URL
+                Date of birth &amp; private ID file upload
               </p>
             </div>
             <ChevronDown
@@ -155,23 +161,37 @@ export function CustomerRegistrationForm({
                 error={errors.dob}
               />
               <div className="space-y-1.5 sm:col-span-2">
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
-                  <Input
-                    label="ID Document URL / Upload (Optional)"
-                    type="text"
-                    placeholder="Upload a file or paste URL..."
-                    className="min-w-0 flex-1"
-                    registration={register('idUrl')}
-                    error={errors.idUrl}
-                  />
+                <span className="text-ink-muted ml-0.5 block text-[11px] font-bold tracking-wider uppercase">
+                  ID Document File (Optional · Upload Only)
+                </span>
+                <div className="flex flex-wrap items-center gap-2.5">
                   <FileUploadButton
                     bucket="customer-documents"
-                    label="Upload ID"
-                    onUploaded={(path) => setValue('idUrl', path, { shouldDirty: true })}
+                    label={watchedIdUrl ? 'Replace ID File' : 'Upload ID File'}
+                    onUploaded={(path) => setValue('idUrl', path, { shouldDirty: true, shouldValidate: true })}
                   />
+                  {watchedIdUrl ? (
+                    <div className="bg-surface-field border-edge flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs">
+                      <span className="text-ink truncate font-medium">
+                        {getPrivateDocumentDisplayName(watchedIdUrl)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setValue('idUrl', '', { shouldDirty: true, shouldValidate: true })}
+                        className="text-danger shrink-0 cursor-pointer font-bold hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-ink-muted text-xs">No file uploaded.</span>
+                  )}
                 </div>
+                {errors.idUrl?.message && (
+                  <p className="text-danger text-xs font-medium">{errors.idUrl.message}</p>
+                )}
                 <p className="text-ink-muted text-[11px]">
-                  Private encrypted upload (JPEG, PNG, WebP, or PDF up to 10 MB).
+                  Private encrypted upload (JPEG, PNG, WebP, or PDF up to 10 MB). External URLs are not accepted.
                 </p>
               </div>
             </div>

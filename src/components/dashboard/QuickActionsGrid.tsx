@@ -2,6 +2,8 @@ import { motion } from 'motion/react';
 import { FileSearch, Plus, QrCode, UserPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/constants';
+import { toast } from '@/hooks/useToast';
+import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 
 interface QuickActionsGridProps {
   onOpenQRScanner: () => void;
@@ -15,10 +17,15 @@ export function QuickActionsGrid({ onOpenQRScanner }: QuickActionsGridProps) {
       id: 'add-booking',
       label: 'Add Booking',
       icon: Plus,
-      onClick: () =>
+      onClick: () => {
+        if (isDemoSessionActive()) {
+          toast.info(DEMO_READ_ONLY_MESSAGE);
+          return;
+        }
         navigate(`${ROUTES.BOOKINGS}?openWizard=true`, {
           state: { openWizardRequest: Date.now() },
-        }),
+        });
+      },
     },
     {
       id: 'scan-qr',
@@ -30,10 +37,15 @@ export function QuickActionsGrid({ onOpenQRScanner }: QuickActionsGridProps) {
       id: 'register-client',
       label: 'Register Client',
       icon: UserPlus,
-      onClick: () =>
+      onClick: () => {
+        if (isDemoSessionActive()) {
+          toast.info(DEMO_READ_ONLY_MESSAGE);
+          return;
+        }
         navigate(`${ROUTES.BOOKINGS}?openCustomerForm=true`, {
           state: { openCustomerFormRequest: Date.now() },
-        }),
+        });
+      },
     },
     {
       id: 'check-availability',
