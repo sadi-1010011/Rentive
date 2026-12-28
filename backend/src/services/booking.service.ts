@@ -1,6 +1,12 @@
 import type { TypedSupabaseClient } from './supabase';
 import { HttpError } from '../utils/httpError';
-import { getEndOfToday } from '../utils/validation';
+import {
+  DEFAULT_TURNAROUND_BUFFER_MINUTES,
+  calculateBillableDuration,
+  formatShopRange,
+  getShopDayBoundsUtc,
+  resolveShopTimezone,
+} from '../utils/bookingTime';
 import { getActiveRentedAssetIds } from './assetStatus.service';
 
 const DELIVERY_FEE = 50;
@@ -12,6 +18,10 @@ const INSURANCE_RATES: Record<string, number> = {
 
 export interface AuthoritativePricing {
   days: number;
+  durationMinutes: number;
+  durationHours: number;
+  graceApplied: boolean;
+  durationLabel: string;
   subtotal: number;
   discount: number;
   tax_amount: number;
@@ -20,11 +30,19 @@ export interface AuthoritativePricing {
   total_amount: number;
 }
 
-function getInclusiveRentalDays(start: Date, end: Date): number {
-  const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  const diffDays = Math.round((endDay.getTime() - startDay.getTime()) / (24 * 60 * 60 * 1000));
-  return Math.max(1, diffDays + 1);
+export interface ConflictDetail {
+  kind: 'booking' | 'maintenance' | 'status';
+  assetId: string;
+  assetName: string;
+  bookingId?: string;
+  bookingRef?: string;
+  customerName?: string;
+  maintenanceId?: string;
+  description?: string;
+  startAt?: string;
+  endAt?: string;
+  timezone?: string;
+  message: string;
 }
 
 export interface TaxSnapshotOverride {
@@ -34,9 +52,28 @@ export interface TaxSnapshotOverride {
 }
 
 /**
+ * Pure strict-interval overlap check (half-open [start, end) with optional turnaround buffer).
+ * Back-to-back bookings (existingEnd === reqStart) are ALLOWED when turnaroundBufferMinutes === 0.
+ */
+export function hasDatetimeOverlap(
+  existingStart: Date,
+  existingEnd: Date,
+  reqStart: Date,
+  reqEnd: Date,
+  turnaroundBufferMinutes: number = DEFAULT_TURNAROUND_BUFFER_MINUTES,
+): boolean {
+  const bufferMs = Math.max(0, turnaroundBufferMinutes) * 60_000;
+  return (
+    existingStart.getTime() < reqEnd.getTime() + bufferMs &&
+    existingEnd.getTime() + bufferMs > reqStart.getTime()
+  );
+}
+
+/**
  * Recomputes booking subtotal, discount, tax, and total_amount strictly from authoritative
  * DB asset rates and the tenant's configured billing/tax settings (or a booking's
  * original snapshotted tax settings when editing/extending an existing booking).
+ * Uses integer-minute billable days: max(1, ceil((durationMinutes - 60) / 1440)).
  */
 export async function calculateAuthoritativeBookingTotals(
   supabase: TypedSupabaseClient,
@@ -49,13 +86,22 @@ export async function calculateAuthoritativeBookingTotals(
   discountType: string | null,
   discountValue: number | null,
   taxSnapshotOverride?: TaxSnapshotOverride,
+  billableDaysOverride?: number | null,
 ): Promise<AuthoritativePricing> {
   const uniqueIds = Array.from(new Set(assetIds));
-  const days = getInclusiveRentalDays(start, end);
+  const duration = calculateBillableDuration(start, end);
+  const days =
+    billableDaysOverride && billableDaysOverride >= 1
+      ? Math.floor(billableDaysOverride)
+      : duration.billableDays;
 
   if (uniqueIds.length === 0) {
     return {
       days,
+      durationMinutes: duration.durationMinutes,
+      durationHours: duration.durationHours,
+      graceApplied: duration.graceApplied,
+      durationLabel: duration.label,
       subtotal: 0,
       discount: 0,
       tax_amount: 0,
@@ -123,14 +169,46 @@ export async function calculateAuthoritativeBookingTotals(
   const tax_amount = taxRate > 0 ? Math.round(((preTaxTotal * taxRate) / 100) * 100) / 100 : 0;
   const total_amount = Math.max(0, Math.round((preTaxTotal + tax_amount) * 100) / 100);
 
-  return { days, subtotal, discount, tax_amount, tax_rate: taxRate, tax_name: taxName, total_amount };
+  return {
+    days,
+    durationMinutes: duration.durationMinutes,
+    durationHours: duration.durationHours,
+    graceApplied: duration.graceApplied,
+    durationLabel: duration.label,
+    subtotal,
+    discount,
+    tax_amount,
+    tax_rate: taxRate,
+    tax_name: taxName,
+    total_amount,
+  };
 }
 
 interface ConflictJoinRow {
   asset_id: string;
   bookings:
-    | { id: string; start_date: string; end_date: string; status: string; tenant_id: string }
-    | Array<{ id: string; start_date: string; end_date: string; status: string; tenant_id: string }>
+    | {
+        id: string;
+        start_date: string;
+        end_date: string;
+        pickup_at?: string | null;
+        return_at?: string | null;
+        booking_timezone?: string | null;
+        status: string;
+        tenant_id: string;
+        customers?: { name: string } | Array<{ name: string }> | null;
+      }
+    | Array<{
+        id: string;
+        start_date: string;
+        end_date: string;
+        pickup_at?: string | null;
+        return_at?: string | null;
+        booking_timezone?: string | null;
+        status: string;
+        tenant_id: string;
+        customers?: { name: string } | Array<{ name: string }> | null;
+      }>
     | null;
 }
 
@@ -157,16 +235,25 @@ export async function verifyCustomerOwnership(
   }
 }
 
-export async function validateBookingAssetsAvailability(
+/**
+ * Checks asset status, exact booking datetime overlap (buffer-ready), and
+ * maintenance_logs scheduled/date-only blocks. Returns structured conflict list
+ * so quote endpoints can preview conflicts without throwing.
+ */
+export async function checkBookingAssetsConflicts(
   supabase: TypedSupabaseClient,
   tenantId: string,
   assetIds: string[],
   reqStart: Date,
   reqEnd: Date,
   effectiveStatus: string,
-  excludeBookingId?: string,
-): Promise<void> {
-  if (assetIds.length === 0) return;
+  options?: {
+    excludeBookingId?: string;
+    shopTimezone?: string | null;
+    turnaroundBufferMinutes?: number;
+  },
+): Promise<ConflictDetail[]> {
+  if (assetIds.length === 0) return [];
 
   const uniqueIds = Array.from(new Set(assetIds));
   const { data: ownedAssets, error: ownedErr } = await supabase
@@ -185,55 +272,144 @@ export async function validateBookingAssetsAvailability(
     effectiveStatus === 'Completed' ||
     effectiveStatus === 'Cancelled'
   ) {
-    return;
+    return [];
   }
 
-  const archivedAsset = ownedAssets.find((a) => a.status === 'Archived');
-  if (archivedAsset) {
-    throw new HttpError(
-      409,
-      `Asset "${archivedAsset.name}" is archived and cannot be booked.`,
-    );
-  }
+  const conflicts: ConflictDetail[] = [];
+  const assetById = new Map(ownedAssets.map((a) => [a.id, a]));
+  const shopTz = resolveShopTimezone(options?.shopTimezone).timezone;
+  const bufferMinutes = options?.turnaroundBufferMinutes ?? DEFAULT_TURNAROUND_BUFFER_MINUTES;
 
-  const maintenanceAsset = ownedAssets.find((a) => a.status === 'Maintenance');
-  if (maintenanceAsset) {
-    throw new HttpError(
-      409,
-      `Asset "${maintenanceAsset.name}" is currently under maintenance and cannot be booked.`,
-    );
-  }
-
-  let query = supabase
-    .from('booking_assets')
-    .select('asset_id, bookings!inner(id, start_date, end_date, status, tenant_id)')
-    .in('asset_id', uniqueIds)
-    .eq('bookings.tenant_id', tenantId);
-
-  if (excludeBookingId) {
-    query = query.neq('booking_id', excludeBookingId);
-  }
-
-  const { data: existingLinks, error: linkErr } = await query;
-  if (linkErr) throw linkErr;
-
-  const conflictingAssetIds = new Set<string>();
-  for (const link of (existingLinks || []) as ConflictJoinRow[]) {
-    const b = getJoinedBooking(link.bookings);
-    if (!b || ['Completed', 'Cancelled', 'Draft'].includes(b.status)) continue;
-    const bStart = new Date(b.start_date);
-    const bEnd = new Date(b.end_date);
-    if (bStart <= reqEnd && bEnd >= reqStart) {
-      conflictingAssetIds.add(link.asset_id);
+  for (const a of ownedAssets) {
+    if (a.status === 'Archived') {
+      conflicts.push({
+        kind: 'status',
+        assetId: a.id,
+        assetName: a.name,
+        message: `Asset "${a.name}" is archived and cannot be booked.`,
+      });
+    } else if (a.status === 'Maintenance') {
+      conflicts.push({
+        kind: 'status',
+        assetId: a.id,
+        assetName: a.name,
+        message: `Asset "${a.name}" is currently under maintenance and cannot be booked.`,
+      });
     }
   }
 
-  if (conflictingAssetIds.size > 0) {
-    const names = ownedAssets
-      .filter((a) => conflictingAssetIds.has(a.id))
-      .map((a) => a.name)
-      .join(', ');
-    throw new HttpError(409, `Booking conflict: ${names} already booked for the selected dates.`);
+  let bookingQuery = supabase
+    .from('booking_assets')
+    .select(
+      'asset_id, bookings!inner(id, start_date, end_date, pickup_at, return_at, booking_timezone, status, tenant_id, customers(name))',
+    )
+    .in('asset_id', uniqueIds)
+    .eq('bookings.tenant_id', tenantId);
+
+  if (options?.excludeBookingId) {
+    bookingQuery = bookingQuery.neq('booking_id', options.excludeBookingId);
+  }
+
+  const [{ data: existingLinks, error: linkErr }, { data: maintRows, error: maintErr }] =
+    await Promise.all([
+      bookingQuery,
+      supabase
+        .from('maintenance_logs')
+        .select('id, asset_id, date, scheduled_start_at, scheduled_end_at, description, status')
+        .in('asset_id', uniqueIds)
+        .neq('status', 'Completed'),
+    ]);
+
+  if (linkErr) throw linkErr;
+  if (maintErr) throw maintErr;
+
+  for (const link of (existingLinks || []) as ConflictJoinRow[]) {
+    const b = getJoinedBooking(link.bookings);
+    if (!b || ['Completed', 'Cancelled', 'Draft'].includes(b.status)) continue;
+
+    const bStart = new Date(b.pickup_at || b.start_date);
+    const bEnd = new Date(b.return_at || b.end_date);
+    if (isNaN(bStart.getTime()) || isNaN(bEnd.getTime())) continue;
+
+    if (hasDatetimeOverlap(bStart, bEnd, reqStart, reqEnd, bufferMinutes)) {
+      const assetName = assetById.get(link.asset_id)?.name || 'Asset';
+      const customerName = getJoinedBooking(b.customers ?? null)?.name?.trim() || 'Unknown customer';
+      const bookingRef = `#${b.id.slice(0, 8).toUpperCase()}`;
+      const displayTz = resolveShopTimezone(b.booking_timezone || shopTz).timezone;
+      const rangeText = formatShopRange(bStart, bEnd, displayTz);
+      conflicts.push({
+        kind: 'booking',
+        assetId: link.asset_id,
+        assetName,
+        bookingId: b.id,
+        bookingRef,
+        customerName,
+        startAt: bStart.toISOString(),
+        endAt: bEnd.toISOString(),
+        timezone: displayTz,
+        message: `Conflict: "${assetName}" is already booked by ${customerName} (${bookingRef}) from ${rangeText}.`,
+      });
+    }
+  }
+
+  for (const m of maintRows || []) {
+    let mStart: Date;
+    let mEnd: Date;
+    if (m.scheduled_start_at && m.scheduled_end_at) {
+      mStart = new Date(m.scheduled_start_at);
+      mEnd = new Date(m.scheduled_end_at);
+    } else if (m.date) {
+      const bounds = getShopDayBoundsUtc(m.date, shopTz);
+      mStart = bounds.startUtc;
+      mEnd = bounds.endUtc;
+    } else {
+      continue;
+    }
+
+    if (isNaN(mStart.getTime()) || isNaN(mEnd.getTime())) continue;
+    if (hasDatetimeOverlap(mStart, mEnd, reqStart, reqEnd, bufferMinutes)) {
+      const assetName = assetById.get(m.asset_id)?.name || 'Asset';
+      const rangeText = formatShopRange(mStart, mEnd, shopTz);
+      const desc = m.description?.trim() ? ` (${m.description.trim()})` : '';
+      conflicts.push({
+        kind: 'maintenance',
+        assetId: m.asset_id,
+        assetName,
+        maintenanceId: m.id,
+        description: m.description ?? undefined,
+        startAt: mStart.toISOString(),
+        endAt: mEnd.toISOString(),
+        timezone: shopTz,
+        message: `Maintenance block: "${assetName}" is scheduled for maintenance${desc} from ${rangeText}.`,
+      });
+    }
+  }
+
+  return conflicts;
+}
+
+export async function validateBookingAssetsAvailability(
+  supabase: TypedSupabaseClient,
+  tenantId: string,
+  assetIds: string[],
+  reqStart: Date,
+  reqEnd: Date,
+  effectiveStatus: string,
+  excludeBookingId?: string,
+  shopTimezone?: string | null,
+  turnaroundBufferMinutes?: number,
+): Promise<void> {
+  const conflicts = await checkBookingAssetsConflicts(
+    supabase,
+    tenantId,
+    assetIds,
+    reqStart,
+    reqEnd,
+    effectiveStatus,
+    { excludeBookingId, shopTimezone, turnaroundBufferMinutes },
+  );
+  if (conflicts.length > 0) {
+    throw new HttpError(409, conflicts.map((c) => c.message).join(' '));
   }
 }
 
@@ -342,8 +518,9 @@ export async function syncAssetsForBookingStatus(
   tenantId: string,
   bookingId: string,
   status: string,
-  startDateStr: string,
+  pickupAtStr: string,
   actualHandoverAt?: string | null,
+  bookingTimezone?: string | null,
 ): Promise<void> {
   const { data: linkedAssets, error: linkErr } = await supabase
     .from('booking_assets')
@@ -355,13 +532,13 @@ export async function syncAssetsForBookingStatus(
   const assetIds = (linkedAssets || []).map((la) => la.asset_id).filter(Boolean);
   if (assetIds.length === 0) return;
 
-  const effectiveStart = new Date(startDateStr);
-  const todayEnd = getEndOfToday();
+  const effectiveStart = new Date(pickupAtStr);
+  const { endUtc: shopTodayEnd } = getShopDayBoundsUtc(new Date(), bookingTimezone);
   const nowIso = new Date().toISOString();
 
   if (
     (status === 'Active' || status === 'Out for Delivery') &&
-    (Boolean(actualHandoverAt) || effectiveStart <= todayEnd)
+    (Boolean(actualHandoverAt) || effectiveStart <= shopTodayEnd)
   ) {
     const { error } = await supabase
       .from('assets')

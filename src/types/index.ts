@@ -76,6 +76,11 @@ export interface Booking {
   endDate: string;
   rawStartDate?: string;
   rawEndDate?: string;
+  pickupAt?: string | null;
+  returnAt?: string | null;
+  bookingTimezone?: string | null;
+  isLegacyMigrated?: boolean;
+  pricingDaysSnapshot?: number | null;
   actualHandoverAt?: string | null;
   actualReturnAt?: string | null;
   createdAt?: string;

@@ -38,9 +38,9 @@ export function AssetAvailabilityCalendar({
     if (pendingMaint) return 'Maintenance';
 
     for (const b of assetBookings) {
-      if (b.status === 'Completed') continue;
-      const startKey = toLocalDateKey(b.rawStartDate || b.startDate);
-      const endKey = toLocalDateKey(b.rawEndDate || b.endDate);
+      if (b.status === 'Completed' || b.status === 'Cancelled' || b.status === 'Draft') continue;
+      const startKey = toLocalDateKey(b.pickupAt || b.rawStartDate || b.startDate);
+      const endKey = toLocalDateKey(b.returnAt || b.rawEndDate || b.endDate);
       if (startKey && endKey && checkKey >= startKey && checkKey <= endKey) {
         return 'Rented';
       }

@@ -112,7 +112,7 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
   const { data: booking, error } = await supabase
     .from('bookings')
     .select(
-      'id, tenant_id, start_date, end_date, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, place_of_supply, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
+      'id, tenant_id, start_date, end_date, pickup_at, return_at, booking_timezone, is_legacy_migrated, pricing_days_snapshot, actual_handover_at, actual_return_at, status, total_amount, subtotal, discount, tax_amount, tax_rate, tax_name, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, place_of_supply, advance_paid, security_deposit, delivery_type, insurance_type, payment_method, created_at, customers(name, email, phone), booking_assets(assets(name, sku, daily_rate))',
     )
     .eq('share_token', token)
     .maybeSingle();
@@ -126,7 +126,7 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
     supabase
       .from('profiles')
       .select(
-        'business_name, business_address, business_state, business_email, sac_code, phone, currency, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
+        'business_name, business_address, business_state, business_email, sac_code, phone, currency, timezone, tax_id, tax_name, invoice_prefix, invoice_terms, logo_url, default_delivery_fee, insurance_basic_rate, insurance_premium_rate',
       )
       .eq('id', booking.tenant_id)
       .maybeSingle(),
@@ -163,6 +163,7 @@ export const getPublicInvoiceByToken = asyncHandler(async (req: Request, res: Re
       sacCode: profile?.sac_code || '',
       phone: profile?.phone || '',
       currency: profile?.currency || 'INR',
+      timezone: profile?.timezone || 'Asia/Kolkata',
       taxId: profile?.tax_id || '',
       taxName: profile?.tax_name || 'GST',
       invoiceTerms: profile?.invoice_terms || '',

@@ -10,6 +10,8 @@ import type { Customer } from '@/types';
 interface BookingSuccessViewProps {
   customer: Customer | null;
   bookingIds: string[];
+  periodLabel?: string;
+  durationLabel?: string;
   advancePaid: number;
   securityDeposit: number;
   balanceDue: number;
@@ -23,6 +25,8 @@ interface BookingSuccessViewProps {
 export function BookingSuccessView({
   customer,
   bookingIds,
+  periodLabel,
+  durationLabel,
   advancePaid,
   securityDeposit,
   balanceDue,
@@ -81,6 +85,19 @@ export function BookingSuccessView({
               </span>
             </div>
           ))}
+          {periodLabel && (
+            <div className="flex flex-col gap-0.5 pt-1 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-ink text-sm font-semibold">Rental Period</span>
+              <span className="text-ink text-xs font-bold tabular-nums sm:text-right">
+                {periodLabel}
+                {durationLabel ? (
+                  <span className="text-ink-muted block text-[11px] font-medium">
+                    {durationLabel}
+                  </span>
+                ) : null}
+              </span>
+            </div>
+          )}
           {advancePaid > 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="text-ink min-w-0 text-sm font-semibold">Amount Paid</span>
@@ -110,8 +127,8 @@ export function BookingSuccessView({
         <a
           href={`https://wa.me/${customer?.phone ? customer.phone.replace(/\D/g, '') : ''}?text=${encodeURIComponent(
             shareUrl
-              ? `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${formatCurrency(balanceDue, currencySymbol)}. View invoice: ${shareUrl}`
-              : `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}. Total Balance Due: ${formatCurrency(balanceDue, currencySymbol)}`,
+              ? `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}.${periodLabel ? ` Period: ${periodLabel}.` : ''} Total Balance Due: ${formatCurrency(balanceDue, currencySymbol)}. View invoice: ${shareUrl}`
+              : `Hi ${customer?.name}, your booking is confirmed! ID: ${primaryBookingId}.${periodLabel ? ` Period: ${periodLabel}.` : ''} Total Balance Due: ${formatCurrency(balanceDue, currencySymbol)}`,
           )}`}
           target="_blank"
           rel="noopener noreferrer"

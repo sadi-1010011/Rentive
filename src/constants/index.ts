@@ -76,12 +76,13 @@ export const CURRENCY_OPTIONS = [
 ] as const;
 
 export const TIMEZONE_OPTIONS = [
-  { value: 'IST', label: 'IST - Kolkata (UTC +5:30)' },
-  { value: 'GMT', label: 'GMT - London (UTC +0)' },
-  { value: 'GST', label: 'GST - Dubai (UTC +4)' },
-  { value: 'SGT', label: 'SGT - Singapore (UTC +8)' },
-  { value: 'EST', label: 'EST - New York (UTC -5)' },
-  { value: 'PST', label: 'PST - Los Angeles (UTC -8)' },
+  { value: 'Asia/Kolkata', label: 'IST - Kolkata (Asia/Kolkata, UTC +5:30)' },
+  { value: 'Europe/London', label: 'London (Europe/London)' },
+  { value: 'Asia/Dubai', label: 'Dubai (Asia/Dubai, UTC +4)' },
+  { value: 'Asia/Singapore', label: 'Singapore (Asia/Singapore, UTC +8)' },
+  { value: 'America/New_York', label: 'New York (America/New_York)' },
+  { value: 'America/Los_Angeles', label: 'Los Angeles (America/Los_Angeles)' },
+  { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
 ] as const;
 
 export const INDUSTRY_OPTIONS = [

@@ -24,9 +24,16 @@ import { Button, Modal, StatusBadge } from '@/components/ui';
 import { DELIVERY_FEE, INSURANCE_RATES, getPublicInvoiceRoute } from '@/constants';
 import { queryKeys, scopeQueryKey, useWorkspaceScope } from '@/hooks/queries/queryKeys';
 import { toast } from '@/hooks/useToast';
-import { computeGstSplit, getBookingAssetIssue, resolveSnapshotShopState } from '@/lib/domain';
+import {
+  calculateBillableDuration,
+  computeGstSplit,
+  formatShopDateTime,
+  formatShopRange,
+  getBookingAssetIssue,
+  resolveSnapshotShopState,
+} from '@/lib/domain';
 import { DURATION_FAST, EASE_OUT_EXPO } from '@/lib/motion';
-import { formatCurrency, getInclusiveRentalDays, isBookingFuture } from '@/lib/utils';
+import { formatCurrency, isBookingFuture } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
 import { BookingExtendPanel } from './BookingExtendPanel';
@@ -131,12 +138,20 @@ export function BookingDetailsModal({
 
   const resolvedDeliveryFee = userBilling?.defaultDeliveryFee ?? DELIVERY_FEE;
 
+  const pickupIso = booking ? booking.pickupAt || booking.rawStartDate || booking.startDate : '';
+  const returnIso = booking ? booking.returnAt || booking.rawEndDate || booking.endDate : '';
+  const bookingRangeLabel = booking
+    ? formatShopRange(pickupIso, returnIso, booking.bookingTimezone)
+    : '';
+  const bookingDuration = booking ? calculateBillableDuration(pickupIso, returnIso) : null;
+  const bookingBillableDays = booking
+    ? booking.pricingDaysSnapshot && booking.pricingDaysSnapshot >= 1
+      ? booking.pricingDaysSnapshot
+      : (bookingDuration?.billableDays ?? 1)
+    : 1;
+
   const insuranceCost = booking
     ? (() => {
-        const days = getInclusiveRentalDays(
-          booking.rawStartDate || booking.startDate,
-          booking.rawEndDate || booking.endDate,
-        );
         const count = booking.rentedAssets?.length || 1;
         const rate =
           booking.insuranceType === 'Premium'
@@ -144,7 +159,7 @@ export function BookingDetailsModal({
             : booking.insuranceType === 'Basic'
               ? (userBilling?.insuranceBasicRate ?? INSURANCE_RATES.Basic)
               : 0;
-        return rate * days * count;
+        return rate * bookingBillableDays * count;
       })()
     : 0;
 
@@ -437,8 +452,8 @@ export function BookingDetailsModal({
                   <a
                     href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(
                       shareUrl
-                        ? `Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}). View your invoice here: ${shareUrl}`
-                        : `Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`,
+                        ? `Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${bookingRangeLabel}). View your invoice here: ${shareUrl}`
+                        : `Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${bookingRangeLabel}).`,
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -507,23 +522,32 @@ export function BookingDetailsModal({
               )}
             </div>
 
-            <div className="bg-brand-tint border-brand/25 grid grid-cols-2 gap-3 rounded-xl border p-4 sm:gap-4">
+            <div className="bg-brand-tint border-brand/25 grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2 sm:gap-4">
               <div className="min-w-0">
                 <p className="text-brand mb-1 block text-[10px] font-bold tracking-widest uppercase">
-                  Start Date
+                  Pickup
                 </p>
-                <div className="text-ink flex items-center gap-1.5 text-sm font-bold">
-                  <CalendarDays className="text-brand h-4 w-4 shrink-0" /> {booking.startDate}
+                <div className="text-ink flex items-center gap-1.5 text-sm font-bold tabular-nums">
+                  <CalendarDays className="text-brand h-4 w-4 shrink-0" />
+                  <span>{formatShopDateTime(pickupIso, booking.bookingTimezone)}</span>
                 </div>
               </div>
               <div className="min-w-0">
                 <p className="text-brand mb-1 block text-[10px] font-bold tracking-widest uppercase">
-                  End Date
+                  Return
                 </p>
-                <div className="text-ink flex items-center gap-1.5 text-sm font-bold">
-                  <CalendarDays className="text-brand h-4 w-4 shrink-0" /> {booking.endDate}
+                <div className="text-ink flex items-center gap-1.5 text-sm font-bold tabular-nums">
+                  <CalendarDays className="text-brand h-4 w-4 shrink-0" />
+                  <span>{formatShopDateTime(returnIso, booking.bookingTimezone)}</span>
                 </div>
               </div>
+              {bookingDuration && (
+                <div className="border-brand/15 text-ink-secondary col-span-full border-t pt-2 text-xs font-semibold tabular-nums">
+                  {booking.isLegacyMigrated && booking.pricingDaysSnapshot
+                    ? `Legacy migrated · billed as ${booking.pricingDaysSnapshot} day${booking.pricingDaysSnapshot === 1 ? '' : 's'}`
+                    : bookingDuration.label}
+                </div>
+              )}
               {(booking.actualHandoverAt || booking.actualReturnAt) && (
                 <>
                   {booking.actualHandoverAt && (
@@ -532,14 +556,7 @@ export function BookingDetailsModal({
                         Actual Handover
                       </p>
                       <p className="text-ink text-xs font-semibold tabular-nums">
-                        {new Date(booking.actualHandoverAt).toLocaleString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: 'numeric',
-                          minute: '2-digit',
-                          hour12: true,
-                        })}
+                        {formatShopDateTime(booking.actualHandoverAt, booking.bookingTimezone)}
                       </p>
                     </div>
                   )}
@@ -549,14 +566,7 @@ export function BookingDetailsModal({
                         Actual Return
                       </p>
                       <p className="text-ink text-xs font-semibold tabular-nums">
-                        {new Date(booking.actualReturnAt).toLocaleString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: 'numeric',
-                          minute: '2-digit',
-                          hour12: true,
-                        })}
+                        {formatShopDateTime(booking.actualReturnAt, booking.bookingTimezone)}
                       </p>
                     </div>
                   )}
@@ -567,8 +577,10 @@ export function BookingDetailsModal({
             {!['Completed', 'Cancelled'].includes(booking.status) && (
               <BookingExtendPanel
                 bookingId={booking.id}
-                currentEndDateIso={booking.rawEndDate}
-                currentEndDateLabel={booking.endDate}
+                currentStartDateIso={pickupIso}
+                currentEndDateIso={returnIso}
+                currentEndDateLabel={formatShopDateTime(returnIso, booking.bookingTimezone)}
+                bookingTimezone={booking.bookingTimezone}
                 currencySymbol={currencySymbol}
               />
             )}

@@ -4,6 +4,7 @@ import { AlertTriangle, Archive, ExternalLink, Loader2, Trash2, Wrench } from 'l
 import { assetsApi } from '@/api';
 import { Button, Modal, StatusBadge } from '@/components/ui';
 import { ROUTES } from '@/constants';
+import { formatShopRange } from '@/lib/domain';
 import { formatDate } from '@/lib/utils';
 import type { Asset } from '@/types';
 import {
@@ -168,8 +169,8 @@ export function AssetDeleteDialog({
                           {b.customerName}
                         </span>
                       </div>
-                      <p className="text-ink-muted text-[11px]">
-                        {formatDate(b.startDate)} – {formatDate(b.endDate)}
+                      <p className="text-ink-muted text-[11px] tabular-nums">
+                        {formatShopRange(b.startDate, b.endDate)}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">

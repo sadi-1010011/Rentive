@@ -9,6 +9,9 @@ import { WizardActionBar } from './WizardActionBar';
 interface DetailsStepProps {
   startDate: string;
   endDate: string;
+  pickupDisplay?: string;
+  returnDisplay?: string;
+  durationLabel?: string;
   durationDays: number;
   deliveryType: DeliveryType;
   advanceCollected: string;
@@ -47,6 +50,9 @@ interface DetailsStepProps {
 export function DetailsStep({
   startDate,
   endDate,
+  pickupDisplay,
+  returnDisplay,
+  durationLabel,
   durationDays,
   deliveryType,
   advanceCollected,
@@ -94,26 +100,26 @@ export function DetailsStep({
         <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4">
           <div className="min-w-0">
             <span className="text-ink-subtle block text-[10px] font-bold tracking-wider uppercase">
-              Start Date
+              Pickup
             </span>
             <span className="text-ink mt-0.5 flex items-center gap-1.5 text-sm font-bold tabular-nums">
               <CalendarIcon className="text-brand h-4 w-4 shrink-0" />
-              <span className="truncate">{startDate}</span>
+              <span className="truncate">{pickupDisplay || startDate}</span>
             </span>
           </div>
           <div className="sm:border-edge min-w-0 sm:border-l sm:pl-4">
             <span className="text-ink-subtle block text-[10px] font-bold tracking-wider uppercase">
-              End Date
+              Return
             </span>
             <span className="text-ink mt-0.5 flex items-center gap-1.5 text-sm font-bold tabular-nums">
               <CalendarIcon className="text-brand h-4 w-4 shrink-0" />
-              <span className="truncate">{endDate}</span>
+              <span className="truncate">{returnDisplay || endDate}</span>
             </span>
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           <span className="bg-brand-tint text-brand rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums">
-            {durationDays} Day{durationDays !== 1 ? 's' : ''}
+            {durationLabel || `${durationDays} Day${durationDays !== 1 ? 's' : ''}`}
           </span>
           <span className="text-brand text-xs font-bold">Change</span>
         </div>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getBookingLedger } from '@/api/mappers';
+import { formatShopRange } from '@/lib/domain';
 import { ServerWakeBanner } from '@/components/shared';
 import {
   Button,
@@ -419,8 +420,13 @@ export default function CustomerDetails() {
                       </span>
                       <StatusBadge status={booking.status} type="booking" />
                     </div>
-                    <p className="text-ink-muted text-xs">
-                      {booking.startDate} – {booking.endDate} · {booking.deliveryType}
+                    <p className="text-ink-muted text-xs tabular-nums">
+                      {formatShopRange(
+                        booking.pickupAt || booking.rawStartDate || booking.startDate,
+                        booking.returnAt || booking.rawEndDate || booking.endDate,
+                        booking.bookingTimezone,
+                      )}{' '}
+                      · {booking.deliveryType}
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-4 sm:justify-end">

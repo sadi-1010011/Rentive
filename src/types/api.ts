@@ -60,6 +60,11 @@ export interface ApiBooking {
   asset_id?: string;
   start_date: string;
   end_date: string;
+  pickup_at?: string | null;
+  return_at?: string | null;
+  booking_timezone?: string | null;
+  is_legacy_migrated?: boolean | null;
+  pricing_days_snapshot?: number | null;
   actual_handover_at?: string | null;
   actual_return_at?: string | null;
   created_at?: string;
@@ -130,6 +135,8 @@ export interface ApiMaintenanceLog {
   asset_id: string;
   description?: string;
   date: string;
+  scheduled_start_at?: string | null;
+  scheduled_end_at?: string | null;
   status: MaintenanceStatus;
   technician?: string;
   cost?: number;
@@ -175,6 +182,49 @@ export interface ExtendBookingResponse {
   newTotal: number;
   deltaAmount: number;
   addedDays: number;
+  durationMinutes?: number;
+  durationHours?: number;
+  billableDays?: number;
+  graceApplied?: boolean;
+  durationLabel?: string;
+}
+
+export interface QuoteBookingPayload {
+  new_pickup_at?: string;
+  new_return_at?: string;
+  asset_ids?: string[];
+}
+
+export interface QuoteBookingConflict {
+  kind: 'booking' | 'maintenance' | 'status';
+  assetId: string;
+  assetName: string;
+  bookingId?: string;
+  bookingRef?: string;
+  customerName?: string;
+  message: string;
+}
+
+export interface QuoteBookingResponse {
+  bookingId: string;
+  timezone: string;
+  pickupAt: string;
+  returnAt: string;
+  formattedRange: string;
+  durationMinutes: number;
+  durationHours: number;
+  billableDays: number;
+  previousDays: number;
+  addedDays: number;
+  graceApplied: boolean;
+  durationLabel: string;
+  previousTotal: number;
+  newTotal: number;
+  deltaAmount: number;
+  taxDelta: number;
+  hasConflict: boolean;
+  conflictMessage: string | null;
+  conflicts: QuoteBookingConflict[];
 }
 
 // ─── Analytics Response DTO ──────────────────────────────────────────────────────
@@ -312,6 +362,9 @@ export interface CreateBookingPayload {
   asset_ids: string[];
   start_date: string;
   end_date: string;
+  pickup_at?: string;
+  return_at?: string;
+  booking_timezone?: string;
   status: BookingStatus;
   notes?: string;
   total_amount: number;
@@ -339,6 +392,7 @@ export interface UpdateBookingPayload
 export interface ReturnBookingPayload {
   actual_return_at: string;
   late_fee_amount?: number;
+  late_fee_adjusted?: boolean;
   late_fee_note?: string;
   late_fee_waived?: boolean;
   waive_reason?: string;
@@ -350,6 +404,8 @@ export interface ReturnBookingResponse {
   ledger: PaymentLedgerSummary;
   lateFeeApplied: number;
   lateFeeWaived: boolean;
+  calculatedLateFee?: number;
+  billableOverdueHours?: number;
 }
 
 export interface CreateMaintenancePayload {

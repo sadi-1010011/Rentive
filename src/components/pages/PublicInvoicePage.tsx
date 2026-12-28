@@ -6,12 +6,14 @@ import { SeoHead } from '@/components/shared/SeoHead';
 import { Button, StatusBadge } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import {
+  calculateBillableDuration,
   computeGstSplit,
+  formatShopRange,
   formatStateWithCode,
   resolveSnapshotShopField,
   resolveSnapshotShopState,
 } from '@/lib/domain';
-import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
+import { formatCurrency, getCurrencySymbol } from '@/lib/utils';
 
 export default function PublicInvoicePage() {
   const { token } = useParams<{ token: string }>();
@@ -60,7 +62,14 @@ export default function PublicInvoicePage() {
 
   const { invoiceNumber, booking, business, ledger: rawLedger } = payload;
   const sym = getCurrencySymbol(business.currency);
-  const days = getInclusiveRentalDays(booking.start_date, booking.end_date);
+  const pickupIso = booking.pickup_at || booking.start_date;
+  const returnIso = booking.return_at || booking.end_date;
+  const invoiceTz = booking.booking_timezone || business.timezone;
+  const periodRangeLabel = formatShopRange(pickupIso, returnIso, invoiceTz);
+  const days =
+    booking.pricing_days_snapshot && booking.pricing_days_snapshot >= 1
+      ? booking.pricing_days_snapshot
+      : calculateBillableDuration(pickupIso, returnIso).billableDays;
   const assets = booking.booking_assets || [];
   const insuranceRate =
     booking.insurance_type === 'Premium'
@@ -215,9 +224,8 @@ export default function PublicInvoicePage() {
               <p className="text-ink-muted mb-1.5 text-[11px] font-bold tracking-widest uppercase">
                 Rental Period
               </p>
-              <p className="text-ink font-semibold">
-                {formatDate(booking.start_date)} – {formatDate(booking.end_date)} ({days} day
-                {days === 1 ? '' : 's'})
+              <p className="text-ink font-semibold tabular-nums">
+                {periodRangeLabel} ({days} day{days === 1 ? '' : 's'})
               </p>
               <p className="text-ink-secondary">
                 Fulfillment: <strong>{booking.delivery_type || 'Pickup'}</strong>

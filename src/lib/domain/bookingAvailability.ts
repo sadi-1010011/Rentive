@@ -1,4 +1,8 @@
-import { toLocalDateKey } from '@/lib/utils';
+import {
+  DEFAULT_TURNAROUND_BUFFER_MINUTES,
+  formatShopRange,
+  resolveShopTimezone,
+} from './bookingTime';
 import type { Booking } from '@/types';
 
 const NON_BLOCKING_STATUSES = new Set(['Completed', 'Cancelled', 'Draft']);
@@ -33,18 +37,63 @@ export function getBookingAssetIssue(booking: Booking): BookingAssetIssue | null
 }
 
 /**
+ * Strict half-open datetime overlap check with optional turnaround buffer.
+ * Back-to-back bookings (existingEnd === reqStart) are ALLOWED when buffer === 0.
+ */
+export function hasDatetimeOverlap(
+  existingStart: Date,
+  existingEnd: Date,
+  reqStart: Date,
+  reqEnd: Date,
+  turnaroundBufferMinutes: number = DEFAULT_TURNAROUND_BUFFER_MINUTES,
+): boolean {
+  const bufferMs = Math.max(0, turnaroundBufferMinutes) * 60_000;
+  return (
+    existingStart.getTime() < reqEnd.getTime() + bufferMs &&
+    existingEnd.getTime() + bufferMs > reqStart.getTime()
+  );
+}
+
+function toBookingRangeMs(input: Date | string): Date {
+  if (input instanceof Date) return input;
+  const trimmed = input.trim();
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 12, 0, 0, 0);
+  }
+  return new Date(trimmed);
+}
+
+/**
  * Returns IDs of assets that have an overlapping non-completed/cancelled/draft booking
- * during [startDate, endDate].
+ * during [startInput, endInput] using exact datetime overlap.
  */
 export function getConflictingAssetIds(
   bookings: ReadonlyArray<Booking>,
-  startDate: Date | string,
-  endDate: Date | string,
+  startInput: Date | string,
+  endInput: Date | string,
   excludeBookingId?: string | null,
+  turnaroundBufferMinutes: number = DEFAULT_TURNAROUND_BUFFER_MINUTES,
 ): Set<string> {
-  const startKey = toLocalDateKey(startDate);
-  const endKey = toLocalDateKey(endDate);
-  if (!startKey || !endKey || startKey > endKey) return new Set<string>();
+  const reqStart = toBookingRangeMs(startInput);
+  const reqEnd = toBookingRangeMs(endInput);
+  if (isNaN(reqStart.getTime()) || isNaN(reqEnd.getTime())) return new Set<string>();
+
+  // Bare date-only checks (like Inventory date range or Dashboard todayKey==todayKey) use full day bounds
+  const isDateOnlyReq =
+    typeof startInput === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(startInput.trim()) &&
+    typeof endInput === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(endInput.trim());
+
+  const effStart = isDateOnlyReq
+    ? new Date(reqStart.getFullYear(), reqStart.getMonth(), reqStart.getDate(), 0, 0, 0, 0)
+    : reqStart;
+  const effEnd = isDateOnlyReq
+    ? new Date(reqEnd.getFullYear(), reqEnd.getMonth(), reqEnd.getDate(), 23, 59, 59, 999)
+    : reqEnd;
+
+  if (effStart > effEnd) return new Set<string>();
 
   const conflicts = new Set<string>();
 
@@ -52,11 +101,15 @@ export function getConflictingAssetIds(
     if (excludeBookingId && b.id === excludeBookingId) continue;
     if (NON_BLOCKING_STATUSES.has(b.status)) continue;
 
-    const bStartKey = toLocalDateKey(b.rawStartDate || b.startDate);
-    const bEndKey = toLocalDateKey(b.rawEndDate || b.endDate);
-    if (!bStartKey || !bEndKey) continue;
+    const bStart = toBookingRangeMs(b.pickupAt || b.rawStartDate || b.startDate);
+    const bEnd = toBookingRangeMs(b.returnAt || b.rawEndDate || b.endDate);
+    if (isNaN(bStart.getTime()) || isNaN(bEnd.getTime())) continue;
 
-    if (bStartKey <= endKey && bEndKey >= startKey) {
+    const overlaps = isDateOnlyReq
+      ? bStart <= effEnd && bEnd >= effStart
+      : hasDatetimeOverlap(bStart, bEnd, effStart, effEnd, turnaroundBufferMinutes);
+
+    if (overlaps) {
       if (b.assetId) conflicts.add(b.assetId);
       b.rentedAssets?.forEach((ra) => {
         if (ra.id) conflicts.add(ra.id);
@@ -65,4 +118,57 @@ export function getConflictingAssetIds(
   }
 
   return conflicts;
+}
+
+export interface ConflictSummary {
+  assetId: string;
+  bookingId: string;
+  bookingRef: string;
+  customerName: string;
+  formattedRange: string;
+  message: string;
+}
+
+export function getConflictingBookingDetails(
+  bookings: ReadonlyArray<Booking>,
+  assetIds: ReadonlyArray<string>,
+  reqStart: Date | string,
+  reqEnd: Date | string,
+  excludeBookingId?: string | null,
+  turnaroundBufferMinutes: number = DEFAULT_TURNAROUND_BUFFER_MINUTES,
+): ConflictSummary[] {
+  const start = toBookingRangeMs(reqStart);
+  const end = toBookingRangeMs(reqEnd);
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || assetIds.length === 0) return [];
+  const wanted = new Set(assetIds);
+  const results: ConflictSummary[] = [];
+
+  for (const b of bookings) {
+    if (excludeBookingId && b.id === excludeBookingId) continue;
+    if (NON_BLOCKING_STATUSES.has(b.status)) continue;
+    const bStart = toBookingRangeMs(b.pickupAt || b.rawStartDate || b.startDate);
+    const bEnd = toBookingRangeMs(b.returnAt || b.rawEndDate || b.endDate);
+    if (isNaN(bStart.getTime()) || isNaN(bEnd.getTime())) continue;
+    if (!hasDatetimeOverlap(bStart, bEnd, start, end, turnaroundBufferMinutes)) continue;
+
+    const matchedIds = new Set<string>();
+    if (b.assetId && wanted.has(b.assetId)) matchedIds.add(b.assetId);
+    b.rentedAssets?.forEach((ra) => {
+      if (ra.id && wanted.has(ra.id)) matchedIds.add(ra.id);
+    });
+    for (const assetId of matchedIds) {
+      const tz = resolveShopTimezone(b.bookingTimezone).timezone;
+      const bookingRef = `#${b.id.slice(0, 8).toUpperCase()}`;
+      const formattedRange = formatShopRange(bStart, bEnd, tz);
+      results.push({
+        assetId,
+        bookingId: b.id,
+        bookingRef,
+        customerName: b.customerName,
+        formattedRange,
+        message: `Booked by ${b.customerName} (${bookingRef}) · ${formattedRange}`,
+      });
+    }
+  }
+  return results;
 }

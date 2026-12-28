@@ -6,6 +6,7 @@ import {
   buildWorkspaceExportBundle,
   serializeWorkspaceExportToCsv,
 } from '../services/export.service';
+import { validateIanaTimezoneInput } from '../utils/bookingTime';
 import { getAdminClient } from '../services/supabase';
 import type { Database } from '../types/database.types';
 import { validateCanonicalIndianState, validateSacCode, validateTaxId } from '../utils/gst';
@@ -103,7 +104,9 @@ export const updateProfile = asyncHandler(async (req: AuthRequest, res: Response
   if (phone !== undefined) profileUpdates.phone = optionalString(phone) ?? null;
   if (company !== undefined) profileUpdates.business_name = optionalString(company) ?? '';
   if (currency !== undefined) profileUpdates.currency = optionalString(currency) ?? null;
-  if (timezone !== undefined) profileUpdates.timezone = optionalString(timezone) ?? null;
+  if (timezone !== undefined) {
+    profileUpdates.timezone = validateIanaTimezoneInput(timezone, 'timezone');
+  }
   if (notifications !== undefined) profileUpdates.preferences = notifications ?? null;
   if (avatarUrl !== undefined) {
     const trimmedAvatar = optionalString(avatarUrl);
@@ -204,7 +207,7 @@ export const exportWorkspaceData = asyncHandler(async (req: AuthRequest, res: Re
       .order('created_at', { ascending: false }),
     adminSupabase
       .from('bookings')
-      .select('id, customer_id, start_date, end_date, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
+      .select('id, customer_id, start_date, end_date, pickup_at, return_at, booking_timezone, is_legacy_migrated, pricing_days_snapshot, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
       .eq('tenant_id', tenantId)
       .order('created_at', { ascending: false }),
     adminSupabase

@@ -8,7 +8,7 @@ import {
   getBookingDailyRateSum,
   getScheduledReturnAt,
 } from '@/lib/domain/lateFee';
-import { formatDateTime } from '@/lib/utils';
+import { formatShopDateTime } from '@/lib/domain/bookingTime';
 import type { Booking } from '@/types';
 import type { ReturnBookingPayload } from '@/types/api';
 
@@ -54,7 +54,10 @@ export function ReturnBookingModal({
   );
 
   const scheduledReturnAt = useMemo(
-    () => (booking ? getScheduledReturnAt(booking.rawEndDate || booking.endDate) : new Date(NaN)),
+    () =>
+      booking
+        ? getScheduledReturnAt(booking.returnAt || booking.rawEndDate || booking.endDate)
+        : new Date(NaN),
     [booking],
   );
 
@@ -66,7 +69,7 @@ export function ReturnBookingModal({
   const calculation = useMemo(() => {
     if (!booking) return null;
     return calculateLateFee({
-      scheduledEndDate: booking.rawEndDate || booking.endDate,
+      scheduledEndDate: booking.returnAt || booking.rawEndDate || booking.endDate,
       actualReturnAt: parsedReturnAt,
       dailyRateSum,
       currencySymbol,
@@ -82,7 +85,7 @@ export function ReturnBookingModal({
     setWaiveReason('');
     setError('');
     const initialCalc = calculateLateFee({
-      scheduledEndDate: booking.rawEndDate || booking.endDate,
+      scheduledEndDate: booking.returnAt || booking.rawEndDate || booking.endDate,
       actualReturnAt: new Date(nowInput),
       dailyRateSum: getBookingDailyRateSum(booking),
       currencySymbol,
@@ -133,6 +136,9 @@ export function ReturnBookingModal({
         if (waiveReason.trim()) payload.waive_reason = waiveReason.trim();
       } else if (effectiveLateFee > 0) {
         payload.late_fee_amount = effectiveLateFee;
+        if (isFeeEdited && effectiveLateFee !== calculation.calculatedFee) {
+          payload.late_fee_adjusted = true;
+        }
         payload.late_fee_note = isFeeEdited
           ? `Late return fee (adjusted; calculated ${currencySymbol}${calculation.calculatedFee}): ${calculation.explanation}`
           : `Late return fee: ${calculation.explanation}`;
@@ -158,7 +164,9 @@ export function ReturnBookingModal({
                 Scheduled Return
               </span>
               <span className="text-ink mt-0.5 block font-bold tabular-nums">
-                {formatScheduledLabel(scheduledReturnAt)}
+                {booking.bookingTimezone
+                  ? formatShopDateTime(scheduledReturnAt, booking.bookingTimezone)
+                  : formatScheduledLabel(scheduledReturnAt)}
               </span>
             </div>
             <div>
@@ -192,7 +200,10 @@ export function ReturnBookingModal({
             />
             {returnTimeInput && !isNaN(new Date(returnTimeInput).getTime()) && (
               <p className="text-ink-muted ml-0.5 text-[11px]">
-                Selected: <strong className="text-ink">{formatDateTime(returnTimeInput)}</strong>
+                Selected:{' '}
+                <strong className="text-ink">
+                  {formatShopDateTime(new Date(returnTimeInput), booking.bookingTimezone)}
+                </strong>
               </p>
             )}
           </div>

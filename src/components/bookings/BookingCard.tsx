@@ -3,9 +3,15 @@ import { motion } from 'motion/react';
 import { AlertTriangle, CalendarDays, MessageCircle, Phone, Store, Truck } from 'lucide-react';
 import { getBookingLedger } from '@/api/mappers';
 import { Button, StatusBadge } from '@/components/ui';
-import { getBookingAssetIssue, isBookingOverdueReturn, type BookingsTab } from '@/lib/domain';
+import {
+  calculateBillableDuration,
+  formatShopRange,
+  getBookingAssetIssue,
+  isBookingOverdueReturn,
+  type BookingsTab,
+} from '@/lib/domain';
 import { EASE_OUT_EXPO } from '@/lib/motion';
-import { getInclusiveRentalDays, getInitials, isBookingFuture } from '@/lib/utils';
+import { getInitials, isBookingFuture } from '@/lib/utils';
 import type { Booking } from '@/types';
 
 interface BookingCardProps {
@@ -31,10 +37,13 @@ export function BookingCard({
   onHandover,
   onMarkReturned,
 }: BookingCardProps) {
-  const durationDays = getInclusiveRentalDays(
-    booking.rawStartDate || booking.startDate,
-    booking.rawEndDate || booking.endDate,
-  );
+  const pickupIso = booking.pickupAt || booking.rawStartDate || booking.startDate;
+  const returnIso = booking.returnAt || booking.rawEndDate || booking.endDate;
+  const durationDays =
+    booking.pricingDaysSnapshot && booking.pricingDaysSnapshot >= 1
+      ? booking.pricingDaysSnapshot
+      : calculateBillableDuration(pickupIso, returnIso).billableDays;
+  const rangeLabel = formatShopRange(pickupIso, returnIso, booking.bookingTimezone);
   const ledger = getBookingLedger(booking);
   const balanceDue = ledger.amountDue;
   const totalCharged =
@@ -111,10 +120,10 @@ export function BookingCard({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="text-ink-secondary flex items-center gap-1.5 font-medium">
+            <div className="text-ink-secondary flex min-w-0 items-center gap-1.5 font-medium">
               <CalendarDays className="text-brand h-3.5 w-3.5 shrink-0" />
-              <span>
-                {booking.startDate} – {booking.endDate} ·{' '}
+              <span className="truncate tabular-nums">
+                {rangeLabel} ·{' '}
                 <span className="text-ink font-semibold tabular-nums">{durationDays}d</span>
               </span>
             </div>
@@ -162,7 +171,7 @@ export function BookingCard({
                   <Phone className="h-3.5 w-3.5" />
                 </a>
                 <a
-                  href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${booking.startDate} - ${booking.endDate}).`)}`}
+                  href={`https://wa.me/${booking.customerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${booking.customerName}, regarding your ${booking.assetName} booking (${rangeLabel}).`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="border-success-border bg-success-tint text-success hover:bg-success-tint/80 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-8 sm:w-8"

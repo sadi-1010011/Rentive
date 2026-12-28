@@ -31,6 +31,8 @@ import type {
   PaginatedCustomersResponse,
   PaginatedResponse,
   PaymentLedgerResponse,
+  QuoteBookingPayload,
+  QuoteBookingResponse,
   ReturnBookingPayload,
   ReturnBookingResponse,
   UpdateAssetPayload,
@@ -185,9 +187,14 @@ export const bookingsApi = {
     }>(`/bookings/${bookingId}/payments/${paymentId}`);
     return data;
   },
-  extend: async (bookingId: string, newEndDate: string) => {
+  quote: async (bookingId: string, payload: QuoteBookingPayload) => {
+    const { data } = await api.post<QuoteBookingResponse>(`/bookings/${bookingId}/quote`, payload);
+    return data;
+  },
+  extend: async (bookingId: string, newReturnAt: string) => {
     const { data } = await api.post<ExtendBookingResponse>(`/bookings/${bookingId}/extend`, {
-      new_end_date: newEndDate,
+      new_return_at: newReturnAt,
+      new_end_date: newReturnAt,
     });
     return data;
   },
@@ -289,6 +296,7 @@ export interface PublicInvoicePayload {
     sacCode?: string;
     phone: string;
     currency: string;
+    timezone?: string;
     taxId: string;
     taxName: string;
     invoiceTerms: string;
@@ -529,7 +537,7 @@ export const profileApi = {
       isDemo: true,
       businessType: String(profile?.industry || 'Audio & Visual'),
       currency: String(profile?.currency || 'INR'),
-      timezone: String(profile?.timezone || 'IST'),
+      timezone: String(profile?.timezone || 'Asia/Kolkata'),
       phone: String(profile?.phone || ''),
       notifications: prefs,
       billing: {
@@ -561,7 +569,7 @@ export const profileApi = {
       hasCompletedOnboarding: false,
       businessType: '',
       currency: 'INR',
-      timezone: 'IST',
+      timezone: 'Asia/Kolkata',
       phone: '',
       notifications: { ...DEFAULT_USER_NOTIFICATION_PREFS },
     };
@@ -599,7 +607,7 @@ export const profileApi = {
         isDemo: Boolean((profile as { is_demo?: boolean } | null)?.is_demo),
         businessType: profile?.industry || '',
         currency: profile?.currency || 'INR',
-        timezone: profile?.timezone || 'IST',
+        timezone: profile?.timezone || 'Asia/Kolkata',
         phone: profile?.phone || '',
         notifications: prefs,
         billing: {
@@ -630,7 +638,7 @@ export const profileApi = {
     phone: string;
     company: string;
     currency: string;
-    timezone: string;
+    timezone?: string;
     avatarUrl: string;
     notifications: NotificationPreferences;
     taxEnabled?: boolean;

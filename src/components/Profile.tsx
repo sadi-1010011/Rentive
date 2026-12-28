@@ -139,7 +139,7 @@ export default function Profile({ onLogout }: ProfileProps) {
     const cleanedCompany = values.company?.trim() || '';
     const cleanedAvatar = values.avatarUrl?.trim() || '';
     const preservedCurrency = user.currency || values.currency || 'INR';
-    const preservedTimezone = user.timezone || values.timezone || 'IST';
+    const preservedTimezone = user.timezone;
     const preservedNotifications = user.notifications || { ...DEFAULT_USER_NOTIFICATION_PREFS };
 
     try {
@@ -149,7 +149,9 @@ export default function Profile({ onLogout }: ProfileProps) {
         phone: cleanedPhone,
         company: cleanedCompany,
         currency: preservedCurrency,
-        timezone: preservedTimezone,
+        ...(preservedTimezone && preservedTimezone !== 'PST' && preservedTimezone !== 'EST' && preservedTimezone !== 'GMT' && preservedTimezone !== 'GST' && preservedTimezone !== 'SGT'
+          ? { timezone: preservedTimezone }
+          : {}),
         avatarUrl: cleanedAvatar,
         notifications: preservedNotifications,
       });

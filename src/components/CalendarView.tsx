@@ -49,7 +49,10 @@ export default function CalendarView() {
   const [earlyHandoverBooking, setEarlyHandoverBooking] = useState<Booking | null>(null);
   const [returningBooking, setReturningBooking] = useState<Booking | null>(null);
 
-  const agendaItems = useMemo(() => buildCalendarAgendaItems(bookings), [bookings]);
+  const agendaItems = useMemo(
+    () => buildCalendarAgendaItems(bookings, undefined, user?.timezone),
+    [bookings, user?.timezone],
+  );
 
   const itemsByDate = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();

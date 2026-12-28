@@ -104,8 +104,8 @@ export default function Dashboard() {
     }, [dashboardMetrics, currencySymbol]);
 
   const dynamicAgendaItems = useMemo(
-    () => buildTodayAgendaItems(bookings, completedAgendaItems),
-    [bookings, completedAgendaItems],
+    () => buildTodayAgendaItems(bookings, completedAgendaItems, undefined, user?.timezone),
+    [bookings, completedAgendaItems, user?.timezone],
   );
 
   const fleetAvailability = useMemo(

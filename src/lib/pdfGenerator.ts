@@ -2,12 +2,14 @@ import type { BillingSettings, Booking, PaymentLedgerSummary } from '@/types';
 import { getBookingLedger } from '@/api/mappers';
 import { DELIVERY_FEE, INSURANCE_RATES } from '@/constants';
 import {
+  calculateBillableDuration,
   computeGstSplit,
+  formatShopDateTime,
   formatStateWithCode,
   resolveSnapshotShopField,
   resolveSnapshotShopState,
 } from '@/lib/domain';
-import { formatCurrency, formatDate, getCurrencySymbol, getInclusiveRentalDays } from '@/lib/utils';
+import { formatCurrency, formatDate, getCurrencySymbol } from '@/lib/utils';
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -45,6 +47,8 @@ export interface GenerateInvoicePdfInput extends BuildInvoiceHtmlInput {
 interface ResolvedInvoiceViewModel {
   displayInvoiceId: string;
   invoiceDateLabel: string;
+  pickupLabel: string;
+  returnLabel: string;
   days: number;
   resolvedDeliveryFee: number;
   insuranceCost: number;
@@ -80,10 +84,14 @@ function resolveInvoiceViewModel(input: BuildInvoiceHtmlInput): ResolvedInvoiceV
   const ledger = ledgerOverride ?? booking.ledger ?? getBookingLedger(booking);
   const rawSym = getCurrencySymbol(currency);
   const fmt = (value: number) => formatCurrency(value, rawSym);
-  const days = getInclusiveRentalDays(
-    booking.rawStartDate || booking.startDate,
-    booking.rawEndDate || booking.endDate,
-  );
+  const pickupIso = booking.pickupAt || booking.rawStartDate || booking.startDate;
+  const returnIso = booking.returnAt || booking.rawEndDate || booking.endDate;
+  const pickupLabel = formatShopDateTime(pickupIso, booking.bookingTimezone);
+  const returnLabel = formatShopDateTime(returnIso, booking.bookingTimezone);
+  const days =
+    booking.pricingDaysSnapshot && booking.pricingDaysSnapshot >= 1
+      ? booking.pricingDaysSnapshot
+      : calculateBillableDuration(pickupIso, returnIso).billableDays;
   const assetCount = booking.rentedAssets?.length || 1;
   const resolvedDeliveryFee = billing?.defaultDeliveryFee ?? DELIVERY_FEE;
   const insuranceRate =
@@ -155,6 +163,8 @@ function resolveInvoiceViewModel(input: BuildInvoiceHtmlInput): ResolvedInvoiceV
   return {
     displayInvoiceId,
     invoiceDateLabel: formatDate(generatedDate),
+    pickupLabel,
+    returnLabel,
     days,
     resolvedDeliveryFee,
     insuranceCost,
@@ -407,8 +417,8 @@ export async function generateInvoicePdf(input: GenerateInvoicePdfInput) {
     infoRightY += Math.max(4.4, wrapped.length * 3.9 + 0.5);
   };
 
-  drawMetaRow('Start Date', booking.startDate);
-  drawMetaRow('End Date', `${booking.endDate} (${vm.days} day${vm.days === 1 ? '' : 's'})`);
+  drawMetaRow('Pickup', vm.pickupLabel);
+  drawMetaRow('Return', `${vm.returnLabel} (${vm.days} day${vm.days === 1 ? '' : 's'})`);
   drawMetaRow('Fulfillment', booking.deliveryType || 'Pickup');
   drawMetaRow('Status', booking.status, COLORS.brand);
 
@@ -980,8 +990,8 @@ export function buildInvoiceHtml(input: BuildInvoiceHtmlInput): string {
         </div>
         <div class="inv-info">
           <div class="inv-section-title">Rental Logistics</div>
-          <div class="inv-info-row"><span class="inv-info-label">Start Date</span><span class="inv-info-value">${escapeHtml(booking.startDate)}</span></div>
-          <div class="inv-info-row"><span class="inv-info-label">End Date</span><span class="inv-info-value">${escapeHtml(booking.endDate)} (${vm.days} day${vm.days === 1 ? '' : 's'})</span></div>
+          <div class="inv-info-row"><span class="inv-info-label">Pickup</span><span class="inv-info-value">${escapeHtml(vm.pickupLabel)}</span></div>
+          <div class="inv-info-row"><span class="inv-info-label">Return</span><span class="inv-info-value">${escapeHtml(vm.returnLabel)} (${vm.days} day${vm.days === 1 ? '' : 's'})</span></div>
           <div class="inv-info-row"><span class="inv-info-label">Fulfillment</span><span class="inv-info-value">${escapeHtml(booking.deliveryType)}</span></div>
           <div class="inv-info-row"><span class="inv-info-label">Status</span><span class="inv-info-value" style="color: #4338CA;">${escapeHtml(booking.status)}</span></div>
         </div>

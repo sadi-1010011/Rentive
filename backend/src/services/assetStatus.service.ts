@@ -1,16 +1,25 @@
 import type { TypedSupabaseClient } from './supabase';
 import type { Database } from '../types/database.types';
-import { getEndOfToday } from '../utils/validation';
+import { getShopDayBoundsUtc } from '../utils/bookingTime';
 
 type AssetRow = Database['public']['Tables']['assets']['Row'];
 
 interface ActiveBookingJoinRow {
   asset_id: string;
   bookings:
-    | { status: string; start_date: string; actual_handover_at: string | null; tenant_id: string }
+    | {
+        status: string;
+        start_date: string;
+        pickup_at?: string | null;
+        booking_timezone?: string | null;
+        actual_handover_at: string | null;
+        tenant_id: string;
+      }
     | Array<{
         status: string;
         start_date: string;
+        pickup_at?: string | null;
+        booking_timezone?: string | null;
         actual_handover_at: string | null;
         tenant_id: string;
       }>
@@ -33,7 +42,9 @@ export async function getActiveRentedAssetIds(
 ): Promise<Set<string>> {
   let query = supabase
     .from('booking_assets')
-    .select('asset_id, bookings!inner(status, start_date, actual_handover_at, tenant_id)')
+    .select(
+      'asset_id, bookings!inner(status, start_date, pickup_at, booking_timezone, actual_handover_at, tenant_id)',
+    )
     .in('bookings.status', ['Active', 'Out for Delivery'])
     .eq('bookings.tenant_id', tenantId);
 
@@ -44,16 +55,22 @@ export async function getActiveRentedAssetIds(
     query = query.neq('booking_id', options.excludeBookingId);
   }
 
-  const { data, error } = await query;
+  const [{ data, error }, { data: profile }] = await Promise.all([
+    query,
+    supabase.from('profiles').select('timezone').eq('id', tenantId).maybeSingle(),
+  ]);
   if (error) throw error;
 
-  const todayEnd = getEndOfToday();
   const activeIds = new Set<string>();
+  const now = new Date();
 
   for (const row of (data || []) as ActiveBookingJoinRow[]) {
     const booking = getJoinedBooking(row.bookings);
     if (!booking) continue;
-    if (booking.actual_handover_at || new Date(booking.start_date) <= todayEnd) {
+    const effectiveTz = booking.booking_timezone || profile?.timezone;
+    const { endUtc: shopTodayEnd } = getShopDayBoundsUtc(now, effectiveTz);
+    const effectivePickup = new Date(booking.pickup_at || booking.start_date);
+    if (booking.actual_handover_at || effectivePickup <= shopTodayEnd) {
       activeIds.add(row.asset_id);
     }
   }

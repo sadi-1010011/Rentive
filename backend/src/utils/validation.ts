@@ -63,6 +63,40 @@ export function parseValidDateRange(startStr: string, endStr: string): { start: 
   return { start, end };
 }
 
+/**
+ * Validates exact pickup/return timestamp range (return must be strictly after pickup).
+ * Rejects invalid dates, missing timezone offsets, and return_at <= pickup_at.
+ */
+export function parseStrictBookingRange(
+  pickupInput: unknown,
+  returnInput: unknown,
+  options?: { allowEqualForLegacy?: boolean },
+): { start: Date; end: Date } {
+  if (typeof pickupInput !== 'string' || !pickupInput.trim()) {
+    throw new HttpError(400, 'pickup_at is required.');
+  }
+  if (typeof returnInput !== 'string' || !returnInput.trim()) {
+    throw new HttpError(400, 'return_at is required.');
+  }
+  const pTrim = pickupInput.trim();
+  const rTrim = returnInput.trim();
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(pTrim)) {
+    throw new HttpError(400, 'pickup_at must include a timezone offset (e.g. Z or +05:30).');
+  }
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(rTrim)) {
+    throw new HttpError(400, 'return_at must include a timezone offset (e.g. Z or +05:30).');
+  }
+  const start = new Date(pTrim);
+  const end = new Date(rTrim);
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    throw new HttpError(400, 'Invalid pickup_at or return_at datetime.');
+  }
+  if (options?.allowEqualForLegacy ? end < start : end <= start) {
+    throw new HttpError(400, 'Return date-time must be strictly after pickup date-time.');
+  }
+  return { start, end };
+}
+
 export function getEndOfToday(): Date {
   const todayEnd = new Date();
   todayEnd.setHours(23, 59, 59, 999);

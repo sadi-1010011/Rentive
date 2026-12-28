@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { StatusBadge } from '@/components/ui';
+import { formatShopRange } from '@/lib/domain';
 import type { Booking } from '@/types';
 
 interface AssetHistoryTabProps {
@@ -32,8 +33,12 @@ export function AssetHistoryTab({ bookings, onSelectBooking }: AssetHistoryTabPr
               >
                 <div className="min-w-0">
                   <span className="text-ink block truncate font-semibold">{b.customerName}</span>
-                  <span className="text-ink-subtle block">
-                    {b.startDate} – {b.endDate}
+                  <span className="text-ink-subtle block tabular-nums">
+                    {formatShopRange(
+                      b.pickupAt || b.rawStartDate || b.startDate,
+                      b.returnAt || b.rawEndDate || b.endDate,
+                      b.bookingTimezone,
+                    )}
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

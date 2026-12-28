@@ -259,13 +259,13 @@ describe('HandoverConfirmDialog & ReturnBookingModal', () => {
     const onConfirm = vi.fn();
     render(
       <HandoverConfirmDialog
-        booking={makeBooking({ status: 'Ready for Pickup', startDate: 'Dec 28, 2026' })}
+        booking={makeBooking({ status: 'Ready for Pickup', startDate: 'Dec 28, 2026', rawStartDate: '2026-12-28T04:30:00.000Z', bookingTimezone: 'Asia/Kolkata' })}
         onClose={vi.fn()}
         onConfirm={onConfirm}
       />,
     );
 
-    expect(screen.getByText(/Scheduled to start on Dec 28, 2026\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Scheduled to start on 28 Dec 2026, 10:00 AM IST\./i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Confirm Handover/i }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(typeof onConfirm.mock.calls[0]?.[0]).toBe('string');
@@ -273,9 +273,11 @@ describe('HandoverConfirmDialog & ReturnBookingModal', () => {
 
   it('calculates late fee, allows editing, resetting, and waiving without charging', () => {
     const onConfirm = vi.fn();
-    // End date Dec 20, 2026 -> canonical scheduled return Dec 20 12:00 PM local
+    // Scheduled return Dec 20, 2026 12:00 PM IST (06:30:00Z)
     const booking = makeBooking({
-      rawEndDate: '2026-12-20T12:00:00.000Z',
+      rawEndDate: '2026-12-20T06:30:00.000Z',
+      returnAt: '2026-12-20T06:30:00.000Z',
+      bookingTimezone: 'Asia/Kolkata',
       rentedAssets: [{ id: 'asset-1', name: 'Sony A7 IV', rate: 2400, status: 'Rented' }],
     });
 

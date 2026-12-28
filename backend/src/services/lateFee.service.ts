@@ -17,30 +17,56 @@ export interface LateFeeCalculation {
 }
 
 /**
- * Resolves a booking's canonical scheduled return timestamp (12:00 PM local on the end date).
+ * Resolves a booking's scheduled return timestamp.
+ * Uses the exact stored `return_at` timestamp whenever available.
+ * Only falls back to canonical 12:00 PM local on the date for legacy date-only inputs.
  */
 export function getScheduledReturnAt(
-  rawEndDate: Date | string,
+  rawReturnAt: Date | string,
   returnHour = DEFAULT_RETURN_HOUR,
   returnMinute = DEFAULT_RETURN_MINUTE,
+  options?: { forceCanonicalNoon?: boolean },
 ): Date {
-  const parsed = rawEndDate instanceof Date ? rawEndDate : new Date(rawEndDate);
+  if (rawReturnAt instanceof Date) {
+    if (isNaN(rawReturnAt.getTime())) return new Date(NaN);
+    if (options?.forceCanonicalNoon) {
+      return new Date(
+        rawReturnAt.getFullYear(),
+        rawReturnAt.getMonth(),
+        rawReturnAt.getDate(),
+        returnHour,
+        returnMinute,
+        0,
+        0,
+      );
+    }
+    return new Date(rawReturnAt.getTime());
+  }
+
+  const trimmed = String(rawReturnAt || '').trim();
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(trimmed);
+  const parsed = new Date(trimmed);
   if (isNaN(parsed.getTime())) return new Date(NaN);
-  return new Date(
-    parsed.getFullYear(),
-    parsed.getMonth(),
-    parsed.getDate(),
-    returnHour,
-    returnMinute,
-    0,
-    0,
-  );
+
+  if (isDateOnly || options?.forceCanonicalNoon) {
+    return new Date(
+      parsed.getFullYear(),
+      parsed.getMonth(),
+      parsed.getDate(),
+      returnHour,
+      returnMinute,
+      0,
+      0,
+    );
+  }
+  return parsed;
 }
 
 /**
  * Calculates late fee using hourly proration:
  *   dailyRateSum / 24 × ceil(billableOverdueHours), rounded to the nearest whole rupee.
  * Uses a 60-minute default grace period.
+ * Always compares `actualReturnAt` against exact `scheduledReturnAt`.
  */
 export function calculateLateFee(params: {
   scheduledEndDate: Date | string;
@@ -49,12 +75,14 @@ export function calculateLateFee(params: {
   graceMinutes?: number;
   returnHour?: number;
   returnMinute?: number;
+  forceCanonicalNoon?: boolean;
 }): LateFeeCalculation {
   const graceMinutes = params.graceMinutes ?? LATE_FEE_GRACE_MINUTES;
   const scheduledReturnAt = getScheduledReturnAt(
     params.scheduledEndDate,
     params.returnHour ?? DEFAULT_RETURN_HOUR,
     params.returnMinute ?? DEFAULT_RETURN_MINUTE,
+    { forceCanonicalNoon: params.forceCanonicalNoon },
   );
   const actualReturnAt =
     params.actualReturnAt instanceof Date ? params.actualReturnAt : new Date(params.actualReturnAt);

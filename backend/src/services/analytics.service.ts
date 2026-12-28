@@ -1,5 +1,6 @@
 import type { TypedSupabaseClient } from './supabase';
 import type { Database } from '../types/database.types';
+import { calculateBillableDuration } from '../utils/bookingTime';
 import { formatCurrency } from '../utils/format';
 import { reconcileAssetStatuses } from './assetStatus.service';
 import { isRevenueCollectionKind, summarizePayments } from './booking.service';
@@ -510,12 +511,22 @@ export async function generateAnalyticsReport(
   const avgUtil =
     activeFleetAssets.length > 0 ? (rentedAssetsCount / activeFleetAssets.length) * 100 : 0;
 
+  const getBookingTermDays = (b: BookingRow): number | null => {
+    if (b.pricing_days_snapshot && b.pricing_days_snapshot >= 1) {
+      return b.pricing_days_snapshot;
+    }
+    const p = b.pickup_at || b.start_date;
+    const r = b.return_at || b.end_date;
+    if (!p || !r) return null;
+    return calculateBillableDuration(p, r).billableDays;
+  };
+
   let totalRentalDays = 0;
   let totalBookings = 0;
   for (const b of scopedBookings) {
-    if (b.start_date && b.end_date) {
-      const diff = new Date(b.end_date).getTime() - new Date(b.start_date).getTime();
-      totalRentalDays += Math.max(1, diff / (1000 * 3600 * 24));
+    const days = getBookingTermDays(b);
+    if (days !== null) {
+      totalRentalDays += days;
       totalBookings++;
     }
   }
@@ -553,14 +564,7 @@ export async function generateAnalyticsReport(
   for (const b of bookings) {
     if (b.status === 'Cancelled' || b.status === 'Draft' || !b.created_at) continue;
     const d = new Date(b.created_at).getTime();
-    const term =
-      b.start_date && b.end_date
-        ? Math.max(
-            1,
-            (new Date(b.end_date).getTime() - new Date(b.start_date).getTime()) /
-              (1000 * 3600 * 24),
-          )
-        : 0;
+    const term = getBookingTermDays(b) ?? 0;
     if (d >= thirtyDaysAgo) {
       if (['Active', 'Out for Delivery', 'Completed'].includes(b.status)) {
         currUtilBookings++;

@@ -21,6 +21,7 @@ import {
   ROUTES,
   TIMEZONE_OPTIONS,
 } from '@/constants';
+import { resolveShopTimezone } from '@/lib/domain';
 import { toast } from '@/hooks/useToast';
 import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
 import { tabPanelVariants } from '@/lib/motion';
@@ -50,8 +51,15 @@ export default function Settings({ onLogout }: SettingsProps) {
 
   const activeTab = resolveTab(searchParams.get('tab'));
 
+  const tzInfo = resolveShopTimezone(user?.timezone);
   const [currency, setCurrency] = useState(user?.currency || 'INR');
-  const [timezone, setTimezone] = useState(user?.timezone || 'IST');
+  const [timezone, setTimezone] = useState(() =>
+    tzInfo.isAmbiguous
+      ? (user?.currency || 'INR') === 'INR'
+        ? 'Asia/Kolkata'
+        : ''
+      : tzInfo.timezone,
+  );
   const [notifications, setNotifications] = useState(
     user?.notifications || { ...DEFAULT_USER_NOTIFICATION_PREFS },
   );
@@ -61,7 +69,14 @@ export default function Settings({ onLogout }: SettingsProps) {
   useEffect(() => {
     if (!user) return;
     setCurrency(user.currency || 'INR');
-    setTimezone(user.timezone || 'IST');
+    const resolved = resolveShopTimezone(user.timezone);
+    setTimezone(
+      resolved.isAmbiguous
+        ? (user.currency || 'INR') === 'INR'
+          ? 'Asia/Kolkata'
+          : ''
+        : resolved.timezone,
+    );
     if (user.notifications) {
       setNotifications(user.notifications);
     }
@@ -213,12 +228,37 @@ export default function Settings({ onLogout }: SettingsProps) {
                       options={CURRENCY_OPTIONS}
                     />
                     <SelectInput
-                      label="Timezone Location"
+                      label="Shop Timezone (IANA)"
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
-                      options={TIMEZONE_OPTIONS}
+                      options={
+                        timezone === ''
+                          ? [{ value: '', label: 'Select shop timezone...' }, ...TIMEZONE_OPTIONS]
+                          : TIMEZONE_OPTIONS
+                      }
                     />
                   </div>
+                  {tzInfo.requiresConfirmation && (
+                    <div
+                      role="alert"
+                      className="border-warning-border bg-warning-tint text-warning rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+                    >
+                      {tzInfo.original ? (
+                        <>
+                          Your saved timezone <strong>{tzInfo.original}</strong> is an ambiguous
+                          abbreviation. Please confirm an IANA timezone above (preselected to{' '}
+                          <strong>Asia/Kolkata</strong> for INR) and click{' '}
+                          <strong>Save Preferences</strong>. Existing bookings keep their own
+                          snapshotted timezone.
+                        </>
+                      ) : (
+                        <>
+                          Please confirm your shop&apos;s IANA timezone above and click{' '}
+                          <strong>Save Preferences</strong>.
+                        </>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 

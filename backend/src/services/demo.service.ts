@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import type { Database } from '../types/database.types';
+import { getShopDateKey, parseShopLocalToUtcIso } from '../utils/bookingTime';
 import { HttpError } from '../utils/httpError';
 import { getAdminClient, type TypedSupabaseClient } from './supabase';
+
+export const DEMO_TIMEZONE = 'Asia/Kolkata' as const;
 
 export const DEMO_TOKEN_PREFIX = 'rnt_demo.';
 export const DEMO_TOKEN_SCOPE = 'demo_readonly' as const;
@@ -252,25 +255,23 @@ export function sanitizeDemoProfileResponse(
   };
 }
 
-function localDateTime(base: Date, dayOffset: number, hour: number, minute: number): string {
-  const d = new Date(
-    base.getFullYear(),
-    base.getMonth(),
-    base.getDate() + dayOffset,
-    hour,
-    minute,
-    0,
-    0,
-  );
-  return d.toISOString();
+function addDaysToDateKey(dateKey: string, dayOffset: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + dayOffset));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
 }
 
-function localDateOnly(base: Date, dayOffset: number): string {
-  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + dayOffset);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+function demoShopDateTime(base: Date, dayOffset: number, hour: number, minute: number): string {
+  const baseKey = getShopDateKey(base, DEMO_TIMEZONE);
+  const targetKey = addDaysToDateKey(baseKey, dayOffset);
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  return parseShopLocalToUtcIso(targetKey, `${hh}:${mm}`, DEMO_TIMEZONE);
+}
+
+function demoShopDateOnly(base: Date, dayOffset: number): string {
+  const baseKey = getShopDateKey(base, DEMO_TIMEZONE);
+  return addDaysToDateKey(baseKey, dayOffset);
 }
 
 export interface DemoSeedPlan {
@@ -302,6 +303,10 @@ export interface DemoSeedPlan {
     assetKeys: string[];
     start_date: string;
     end_date: string;
+    pickup_at: string;
+    return_at: string;
+    booking_timezone: string;
+    pricing_days_snapshot: number;
     actual_handover_at: string;
     status: 'Active';
     delivery_type: 'Pickup';
@@ -326,6 +331,10 @@ export interface DemoSeedPlan {
     assetKeys: string[];
     start_date: string;
     end_date: string;
+    pickup_at: string;
+    return_at: string;
+    booking_timezone: string;
+    pricing_days_snapshot: number;
     actual_handover_at: string;
     actual_return_at: string;
     status: 'Completed';
@@ -376,18 +385,20 @@ export function buildDemoSeedPlan(tenantId: string, now: Date = new Date()): Dem
   // (3500 + 1200) * 3 = 14100; Basic insurance 150 * 3 * 2 = 900; pre-tax = 15000
   // GST 18% = 2700 (CGST 9% 1350 + SGST 9% 1350); total = 17700
   // Advance 7000 => Due 10700; Deposit held 10000
-  const liveStart = localDateTime(now, -1, 10, 0);
-  const liveEnd = localDateTime(now, 1, 12, 0);
-  const liveHandover = localDateTime(now, -1, 10, 15);
+  // Duration: Day -1 10:00 AM IST -> Day +1 6:00 PM IST (56h -> billed as 3 days)
+  const liveStart = demoShopDateTime(now, -1, 10, 0);
+  const liveEnd = demoShopDateTime(now, 1, 18, 0);
+  const liveHandover = demoShopDateTime(now, -1, 10, 15);
 
   // Settled booking math (exact match to calculateAuthoritativeBookingTotals):
   // (2000 + 900) * 3 = 8700; Delivery = 200; Discount = 400; pre-tax = 8500
   // GST 18% = 1530 (CGST 9% 765 + SGST 9% 765); total = 10030
   // Advance 4000 + Balance 6030 = 10030 => Due 0; Deposit 5000 held - 5000 refunded = 0
-  const settledStart = localDateTime(now, -5, 10, 0);
-  const settledEnd = localDateTime(now, -3, 12, 0);
-  const settledHandover = localDateTime(now, -5, 10, 5);
-  const settledReturn = localDateTime(now, -3, 11, 45);
+  // Duration: Day -5 10:30 AM IST -> Day -3 6:00 PM IST (55.5h -> billed as 3 days)
+  const settledStart = demoShopDateTime(now, -5, 10, 30);
+  const settledEnd = demoShopDateTime(now, -3, 18, 0);
+  const settledHandover = demoShopDateTime(now, -5, 10, 35);
+  const settledReturn = demoShopDateTime(now, -3, 17, 45);
 
   return {
     profile: {
@@ -396,7 +407,7 @@ export function buildDemoSeedPlan(tenantId: string, now: Date = new Date()): Dem
       full_name: 'Aarav Nair (Demo)',
       industry: 'Audio & Visual',
       currency: 'INR',
-      timezone: 'IST',
+      timezone: DEMO_TIMEZONE,
       phone: '+91 90000 00000',
       avatar_url: null,
       onboarding_completed: true,
@@ -554,6 +565,10 @@ export function buildDemoSeedPlan(tenantId: string, now: Date = new Date()): Dem
       assetKeys: ['fx3', 'gm2470'],
       start_date: liveStart,
       end_date: liveEnd,
+      pickup_at: liveStart,
+      return_at: liveEnd,
+      booking_timezone: DEMO_TIMEZONE,
+      pricing_days_snapshot: 3,
       actual_handover_at: liveHandover,
       status: 'Active',
       delivery_type: 'Pickup',
@@ -600,6 +615,10 @@ export function buildDemoSeedPlan(tenantId: string, now: Date = new Date()): Dem
       assetKeys: ['a7iv', 'rs4'],
       start_date: settledStart,
       end_date: settledEnd,
+      pickup_at: settledStart,
+      return_at: settledEnd,
+      booking_timezone: DEMO_TIMEZONE,
+      pricing_days_snapshot: 3,
       actual_handover_at: settledHandover,
       actual_return_at: settledReturn,
       status: 'Completed',
@@ -661,7 +680,7 @@ export function buildDemoSeedPlan(tenantId: string, now: Date = new Date()): Dem
       description: 'XLR connector inspection & windshield replacement',
       technician: 'Kochi Audio Lab',
       cost: 850,
-      date: localDateOnly(now, 0),
+      date: demoShopDateOnly(now, 0),
       status: 'Pending',
     },
     notifications: [
@@ -869,6 +888,11 @@ export async function seedDemoWorkspaceUnlocked(
       customer_id: liveCustomerId,
       start_date: plan.liveBooking.start_date,
       end_date: plan.liveBooking.end_date,
+      pickup_at: plan.liveBooking.pickup_at,
+      return_at: plan.liveBooking.return_at,
+      booking_timezone: plan.liveBooking.booking_timezone,
+      is_legacy_migrated: false,
+      pricing_days_snapshot: plan.liveBooking.pricing_days_snapshot,
       actual_handover_at: plan.liveBooking.actual_handover_at,
       status: plan.liveBooking.status,
       delivery_type: plan.liveBooking.delivery_type,
@@ -905,6 +929,11 @@ export async function seedDemoWorkspaceUnlocked(
       customer_id: settledCustomerId,
       start_date: plan.settledBooking.start_date,
       end_date: plan.settledBooking.end_date,
+      pickup_at: plan.settledBooking.pickup_at,
+      return_at: plan.settledBooking.return_at,
+      booking_timezone: plan.settledBooking.booking_timezone,
+      is_legacy_migrated: false,
+      pricing_days_snapshot: plan.settledBooking.pricing_days_snapshot,
       actual_handover_at: plan.settledBooking.actual_handover_at,
       actual_return_at: plan.settledBooking.actual_return_at,
       status: plan.settledBooking.status,

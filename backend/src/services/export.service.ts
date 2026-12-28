@@ -1,3 +1,5 @@
+import { formatShopDateTime, resolveShopTimezone } from '../utils/bookingTime';
+
 export interface ExportRow {
   [key: string]: unknown;
 }
@@ -49,7 +51,7 @@ export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): st
     ),
     sectionToCsv(
       'BOOKINGS',
-      ['id', 'customer_id', 'start_date', 'end_date', 'actual_handover_at', 'actual_return_at', 'status', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'tax_type', 'tax_mode', 'shop_state', 'shop_gstin', 'shop_name', 'shop_address', 'customer_state', 'total_amount', 'place_of_supply', 'delivery_type', 'insurance_type', 'payment_method', 'notes', 'created_at'],
+      ['id', 'customer_id', 'pickup_at', 'return_at', 'booking_timezone', 'pickup_local', 'return_local', 'is_legacy_migrated', 'pricing_days_snapshot', 'start_date', 'end_date', 'actual_handover_at', 'actual_return_at', 'status', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'tax_type', 'tax_mode', 'shop_state', 'shop_gstin', 'shop_name', 'shop_address', 'customer_state', 'total_amount', 'place_of_supply', 'delivery_type', 'insurance_type', 'payment_method', 'notes', 'created_at'],
       bundle.bookings,
     ),
     sectionToCsv(
@@ -81,10 +83,20 @@ export function buildWorkspaceExportBundle(params: {
 }): WorkspaceExportBundle {
   const prefix = (params.invoicePrefix || 'INV').trim() || 'INV';
 
-  const safeBookings = params.bookings.map((b) => {
+  const safeBookings: ExportRow[] = params.bookings.map((b) => {
     const { share_token: _omitShare, ...rest } = b;
     void _omitShare;
-    return rest;
+    const pickupIso = (b.pickup_at ?? b.start_date ?? null) as string | null;
+    const returnIso = (b.return_at ?? b.end_date ?? null) as string | null;
+    const tz = resolveShopTimezone(b.booking_timezone as string | null | undefined).timezone;
+    return {
+      ...rest,
+      pickup_at: pickupIso,
+      return_at: returnIso,
+      booking_timezone: (b.booking_timezone as string | null | undefined) ?? tz,
+      pickup_local: pickupIso ? formatShopDateTime(pickupIso, tz) : '',
+      return_local: returnIso ? formatShopDateTime(returnIso, tz) : '',
+    };
   });
 
   const invoices = safeBookings.map((b) => ({

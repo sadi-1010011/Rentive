@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { attachLedgersToBookings } from '../services/booking.service';
 import { escapeEmailHtml, sendEmail } from '../services/email.service';
 import { getAdminClient } from '../services/supabase';
+import { formatShopDateTime, getShopDayBoundsUtc, resolveShopTimezone } from '../utils/bookingTime';
 import { formatCurrency } from '../utils/format';
 import { asyncHandler, HttpError } from '../utils/httpError';
 
@@ -20,14 +21,12 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
   const supabase = getAdminClient();
   const { data: profiles, error: profErr } = await supabase
     .from('profiles')
-    .select('id, business_name, full_name, preferences, currency, is_demo')
+    .select('id, business_name, full_name, preferences, currency, timezone, is_demo')
     .eq('is_demo', false);
 
   if (profErr) throw profErr;
 
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const endOfToday = new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000 - 1);
+  const now = new Date();
 
   let notificationsCreated = 0;
   let emailsSent = 0;
@@ -40,16 +39,19 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
       weeklyReports?: boolean;
     };
 
+    const shopTz = resolveShopTimezone(profile.timezone).timezone;
+    const { startUtc: startOfToday, endUtc: endOfToday } = getShopDayBoundsUtc(now, shopTz);
+
     const { data: bookings } = await supabase
       .from('bookings')
-      .select('id, status, start_date, end_date, customers(name)')
+      .select('id, status, start_date, end_date, pickup_at, return_at, booking_timezone, customers(name)')
       .eq('tenant_id', profile.id)
       .in('status', ['Upcoming', 'Ready for Pickup', 'Active', 'Out for Delivery', 'Overdue Payment']);
 
     const bookingsWithLedger = await attachLedgersToBookings(supabase, profile.id, bookings || []);
 
     const dueHandovers = bookingsWithLedger.filter((b) => {
-      const sd = new Date(b.start_date);
+      const sd = new Date(b.pickup_at || b.start_date);
       return (
         ['Upcoming', 'Ready for Pickup'].includes(b.status) &&
         sd >= startOfToday &&
@@ -58,9 +60,18 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
     });
 
     const dueReturns = bookingsWithLedger.filter((b) => {
-      const ed = new Date(b.end_date);
+      const ed = new Date(b.return_at || b.end_date);
       return ['Active', 'Out for Delivery'].includes(b.status) && ed <= endOfToday;
     });
+
+    const handoverPreview = dueHandovers
+      .slice(0, 3)
+      .map((b) => formatShopDateTime(b.pickup_at || b.start_date, b.booking_timezone || shopTz))
+      .join(', ');
+    const returnPreview = dueReturns
+      .slice(0, 3)
+      .map((b) => formatShopDateTime(b.return_at || b.end_date, b.booking_timezone || shopTz))
+      .join(', ');
 
     const outstandingBalance =
       Math.round(
@@ -86,7 +97,7 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
       await supabase.from('notifications').insert({
         tenant_id: profile.id,
         title: "Today's Rental Agenda",
-        message: `${dueHandovers.length} handover(s) and ${dueReturns.length} return(s) scheduled today.${balanceNote}`,
+        message: `${dueHandovers.length} handover(s)${handoverPreview ? ` (${handoverPreview})` : ''} and ${dueReturns.length} return(s)${returnPreview ? ` (${returnPreview})` : ''} scheduled today.${balanceNote}`,
         type: dueReturns.length > 0 || openBalanceCount > 0 ? 'warning' : 'info',
         link: '/calendar',
         is_read: false,

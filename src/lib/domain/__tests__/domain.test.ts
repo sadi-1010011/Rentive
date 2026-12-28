@@ -50,18 +50,18 @@ const makeBooking = (overrides: Partial<Booking> = {}): Booking => ({
 });
 
 describe('bookingPricing', () => {
-  it('computes inclusive days, subtotal, delivery, insurance, and discount', () => {
+  it('computes billable days (duration with 60m grace), subtotal, delivery, insurance, and discount', () => {
     const result = calculateBookingPricing({
       assets: [makeAsset({ rate: 500 }), makeAsset({ id: 'asset-2', rate: 300 })],
-      startDate: '2026-12-18',
-      endDate: '2026-12-20',
+      startDate: '2026-12-18T04:30:00.000Z', // 18 Dec 10:00 AM IST
+      endDate: '2026-12-20T12:30:00.000Z', // 20 Dec 6:00 PM IST = 56h -> 3 billable days
       deliveryType: 'Delivery',
       insuranceType: 'Premium',
       discountType: 'Percentage',
       discountValue: '10',
     });
 
-    // 3 inclusive days * (500 + 300) = 2400
+    // 3 billable days (56h) * (500 + 300) = 2400
     expect(result.days).toBe(3);
     expect(result.subtotal).toBe(2400);
     expect(result.deliveryFee).toBe(DELIVERY_FEE);
@@ -417,40 +417,44 @@ describe('lateFee (12:00 PM local, 60m grace, hourly proration rounded to neares
     expect(twoHours.billableOverdueHours).toBe(2);
     expect(twoHours.calculatedFee).toBe(208);
 
-    // Same-day overdue check respects canonical 12:00 PM + 60m grace
+    // Exact return_at overdue check respects return_at + 60m grace
     const activeBooking = makeBooking({
       status: 'Active',
-      rawEndDate: '2026-12-20T12:00:00.000Z',
+      rawEndDate: '2026-12-20T06:30:00.000Z', // 12:00 PM IST
+      returnAt: '2026-12-20T06:30:00.000Z',
     });
-    expect(isBookingOverdueReturn(activeBooking, new Date(2026, 11, 20, 12, 45, 0))).toBe(false);
-    expect(isBookingOverdueReturn(activeBooking, new Date(2026, 11, 20, 13, 5, 0))).toBe(true);
+    expect(isBookingOverdueReturn(activeBooking, new Date('2026-12-20T07:15:00.000Z'))).toBe(false); // 12:45 PM IST
+    expect(isBookingOverdueReturn(activeBooking, new Date('2026-12-20T07:35:00.000Z'))).toBe(true); // 1:05 PM IST
   });
 });
 
 describe('agenda builders', () => {
   it('generates today handover and return items cleanly', () => {
-    const refToday = new Date(2026, 11, 18, 10, 0, 0);
+    const refToday = new Date('2026-12-18T04:30:00.000Z'); // 10:00 AM IST
     const bookings = [
       makeBooking({
         id: 'b1',
         status: 'Ready for Pickup',
         deliveryType: 'Delivery',
-        rawStartDate: '2026-12-18',
-        rawEndDate: '2026-12-20',
+        rawStartDate: '2026-12-18T04:30:00.000Z',
+        rawEndDate: '2026-12-20T06:30:00.000Z',
+        bookingTimezone: 'Asia/Kolkata',
       }),
       makeBooking({
         id: 'b2',
         status: 'Active',
-        rawStartDate: '2026-12-15',
-        rawEndDate: '2026-12-18',
+        rawStartDate: '2026-12-15T04:30:00.000Z',
+        rawEndDate: '2026-12-18T06:30:00.000Z',
+        bookingTimezone: 'Asia/Kolkata',
       }),
     ];
 
-    const todayItems = buildTodayAgendaItems(bookings, new Set(['start-b1']), refToday);
+    const todayItems = buildTodayAgendaItems(bookings, new Set(['start-b1']), refToday, 'Asia/Kolkata');
     expect(todayItems).toHaveLength(2);
     expect(todayItems[0]).toMatchObject({
       id: 'start-b1',
       type: 'DELIVERY',
+      time: '10:00 AM',
       isCompleted: true,
     });
     expect(todayItems[1]).toMatchObject({
@@ -466,11 +470,13 @@ describe('agenda builders', () => {
         makeBooking({
           id: 'b-future',
           status: 'Ready for Pickup',
-          rawStartDate: '2026-12-25',
-          rawEndDate: '2026-12-27',
+          rawStartDate: '2026-12-25T04:30:00.000Z',
+          rawEndDate: '2026-12-27T06:30:00.000Z',
+          bookingTimezone: 'Asia/Kolkata',
         }),
       ],
       refToday,
+      'Asia/Kolkata',
     );
     expect(calendarItems).toHaveLength(6);
     const futureHandover = calendarItems.find((i) => i.id === 'start-b-future');

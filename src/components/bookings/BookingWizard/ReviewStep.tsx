@@ -20,6 +20,9 @@ interface ReviewStepProps {
   selectedAssets: Asset[];
   startDate: string;
   endDate: string;
+  pickupTimeLabel?: string;
+  returnTimeLabel?: string;
+  durationLabel?: string;
   durationDays: number;
   deliveryType: DeliveryType;
   discountType: DiscountType;
@@ -54,6 +57,9 @@ export function ReviewStep({
   selectedAssets,
   startDate,
   endDate,
+  pickupTimeLabel,
+  returnTimeLabel,
+  durationLabel,
   durationDays,
   deliveryType,
   discountType,
@@ -166,7 +172,9 @@ export function ReviewStep({
               <span className="text-ink block text-sm font-bold tabular-nums sm:text-xl">
                 {startDate}
               </span>
-              <span className="text-ink-subtle block text-xs">10:00 AM</span>
+              <span className="text-ink-subtle block text-xs tabular-nums">
+                {pickupTimeLabel || '10:00 AM'}
+              </span>
             </div>
             <div className="bg-surface-subtle text-ink-subtle flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
               <ArrowRight className="h-4 w-4" />
@@ -176,13 +184,15 @@ export function ReviewStep({
               <span className="text-ink block text-sm font-bold tabular-nums sm:text-xl">
                 {endDate}
               </span>
-              <span className="text-ink-subtle block text-xs">12:00 PM</span>
+              <span className="text-ink-subtle block text-xs tabular-nums">
+                {returnTimeLabel || '12:00 PM'}
+              </span>
             </div>
           </div>
           <div className="bg-surface-subtle flex items-center justify-center gap-2 rounded-xl p-2.5">
             <CalendarIcon className="text-brand h-4 w-4" />
             <span className="text-ink text-xs font-bold tabular-nums">
-              Total Duration: {durationDays} Day{durationDays !== 1 ? 's' : ''}
+              {durationLabel || `Total Duration: ${durationDays} Day${durationDays !== 1 ? 's' : ''}`}
             </span>
           </div>
           {actualHandoverAt && (

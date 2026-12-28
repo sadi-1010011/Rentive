@@ -1,5 +1,6 @@
 import { CheckCircle, Clock, Wrench } from 'lucide-react';
 import { Button, Modal, StatusBadge } from '@/components/ui';
+import { formatShopRange } from '@/lib/domain';
 import type { AssetStatus, Booking } from '@/types';
 
 interface AvailabilityModalProps {
@@ -83,8 +84,12 @@ export function AvailabilityModal({
                 >
                   <div className="min-w-0 flex-1">
                     <span className="text-ink block truncate font-semibold">{b.customerName}</span>
-                    <span className="text-ink-subtle text-xs">
-                      {b.startDate} → {b.endDate}
+                    <span className="text-ink-subtle text-xs tabular-nums">
+                      {formatShopRange(
+                        b.pickupAt || b.rawStartDate || b.startDate,
+                        b.returnAt || b.rawEndDate || b.endDate,
+                        b.bookingTimezone,
+                      )}
                     </span>
                   </div>
                   <div className="shrink-0">

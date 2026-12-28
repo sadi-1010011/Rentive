@@ -185,13 +185,29 @@ export const getMaintenanceSummary = asyncHandler(async (req: AuthRequest, res: 
 
 export const createMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
-  const { asset_id, description, date, technician, cost, status } = req.body;
+  const { asset_id, description, date, technician, cost, status, scheduled_start_at, scheduled_end_at } = req.body;
 
   const validatedAssetId = requireUuid(asset_id, 'asset_id');
   const validatedDescription = requireString(description, 'description');
   const validatedDate = requireString(date, 'date');
   const validatedStatus =
     status !== undefined ? validateEnum(status, MAINTENANCE_STATUSES, 'status') : 'Pending';
+
+  let parsedSchedStart: string | null = null;
+  let parsedSchedEnd: string | null = null;
+  if (scheduled_start_at !== undefined && scheduled_start_at !== null && scheduled_start_at !== '') {
+    const s = new Date(String(scheduled_start_at));
+    if (isNaN(s.getTime())) throw new HttpError(400, 'Invalid scheduled_start_at datetime.');
+    parsedSchedStart = s.toISOString();
+  }
+  if (scheduled_end_at !== undefined && scheduled_end_at !== null && scheduled_end_at !== '') {
+    const e = new Date(String(scheduled_end_at));
+    if (isNaN(e.getTime())) throw new HttpError(400, 'Invalid scheduled_end_at datetime.');
+    parsedSchedEnd = e.toISOString();
+  }
+  if (parsedSchedStart && parsedSchedEnd && new Date(parsedSchedEnd) <= new Date(parsedSchedStart)) {
+    throw new HttpError(400, 'scheduled_end_at must be strictly after scheduled_start_at.');
+  }
 
   const supabase = getAdminClient();
 
@@ -209,6 +225,8 @@ export const createMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
     asset_id: validatedAssetId,
     description: validatedDescription,
     date: validatedDate,
+    scheduled_start_at: parsedSchedStart,
+    scheduled_end_at: parsedSchedEnd,
     technician: optionalString(technician) ?? null,
     cost: optionalNonNegativeNumber(cost, 'cost') ?? 0,
     status: validatedStatus,
@@ -223,13 +241,13 @@ export const createMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
 export const updateMaintenanceLog = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const id = requireUuid(req.params.id, 'maintenance log id');
-  const { status, description, date, technician, cost } = req.body;
+  const { status, description, date, technician, cost, scheduled_start_at, scheduled_end_at } = req.body;
 
   const supabase = getAdminClient();
 
   const { data: existing, error: fetchErr } = await supabase
     .from('maintenance_logs')
-    .select('id, asset_id, assets!inner(tenant_id, status)')
+    .select('id, asset_id, scheduled_start_at, scheduled_end_at, assets!inner(tenant_id, status)')
     .eq('id', id)
     .eq('assets.tenant_id', tenantId)
     .maybeSingle();
@@ -245,6 +263,27 @@ export const updateMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
   }
   if (description !== undefined) updates.description = requireString(description, 'description');
   if (date !== undefined) updates.date = requireString(date, 'date');
+  if (scheduled_start_at !== undefined) {
+    if (scheduled_start_at === null || scheduled_start_at === '') updates.scheduled_start_at = null;
+    else {
+      const s = new Date(String(scheduled_start_at));
+      if (isNaN(s.getTime())) throw new HttpError(400, 'Invalid scheduled_start_at datetime.');
+      updates.scheduled_start_at = s.toISOString();
+    }
+  }
+  if (scheduled_end_at !== undefined) {
+    if (scheduled_end_at === null || scheduled_end_at === '') updates.scheduled_end_at = null;
+    else {
+      const e = new Date(String(scheduled_end_at));
+      if (isNaN(e.getTime())) throw new HttpError(400, 'Invalid scheduled_end_at datetime.');
+      updates.scheduled_end_at = e.toISOString();
+    }
+  }
+  const effStart = updates.scheduled_start_at !== undefined ? updates.scheduled_start_at : existing.scheduled_start_at;
+  const effEnd = updates.scheduled_end_at !== undefined ? updates.scheduled_end_at : existing.scheduled_end_at;
+  if (effStart && effEnd && new Date(effEnd) <= new Date(effStart)) {
+    throw new HttpError(400, 'scheduled_end_at must be strictly after scheduled_start_at.');
+  }
   if (technician !== undefined) updates.technician = optionalString(technician) ?? null;
   if (cost !== undefined) updates.cost = optionalNonNegativeNumber(cost, 'cost') ?? 0;
 

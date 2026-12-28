@@ -93,7 +93,9 @@ export function BillingSettingsCard() {
         phone: user.phone || '',
         company: user.businessName || '',
         currency: user.currency || 'INR',
-        timezone: user.timezone || 'IST',
+        ...(user.timezone && user.timezone !== 'PST' && user.timezone !== 'EST' && user.timezone !== 'GMT' && user.timezone !== 'GST' && user.timezone !== 'SGT'
+          ? { timezone: user.timezone }
+          : {}),
         avatarUrl: user.avatar || '',
         notifications: user.notifications || { ...DEFAULT_USER_NOTIFICATION_PREFS },
         ...nextBilling,

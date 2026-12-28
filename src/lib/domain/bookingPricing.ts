@@ -1,6 +1,6 @@
 import { DELIVERY_FEE, INSURANCE_RATES } from '@/constants';
-import { getInclusiveRentalDays } from '@/lib/utils';
 import type { Asset, DeliveryType, DiscountType, InsuranceType } from '@/types';
+import { calculateBillableDuration } from './bookingTime';
 
 export interface BookingPricingInput {
   assets: ReadonlyArray<Pick<Asset, 'rate'>>;
@@ -14,10 +14,15 @@ export interface BookingPricingInput {
   taxRate?: number;
   deliveryFeeOverride?: number;
   insuranceRatesOverride?: Record<'Premium' | 'Basic' | 'None', number>;
+  billableDaysOverride?: number | null;
 }
 
 export interface BookingPricingResult {
   days: number;
+  durationMinutes: number;
+  durationHours: number;
+  graceApplied: boolean;
+  durationLabel: string;
   dailyRateSum: number;
   subtotal: number;
   deliveryFee: number;
@@ -43,7 +48,11 @@ export function calculateDiscountAmount(
 }
 
 export function calculateBookingPricing(input: BookingPricingInput): BookingPricingResult {
-  const days = getInclusiveRentalDays(input.startDate, input.endDate);
+  const duration = calculateBillableDuration(input.startDate, input.endDate);
+  const days =
+    input.billableDaysOverride && input.billableDaysOverride >= 1
+      ? Math.floor(input.billableDaysOverride)
+      : duration.billableDays;
   const dailyRateSum = input.assets.reduce((sum, asset) => sum + asset.rate, 0);
   const subtotal = dailyRateSum * days;
   const resolvedDeliveryFee = input.deliveryFeeOverride ?? DELIVERY_FEE;
@@ -62,6 +71,10 @@ export function calculateBookingPricing(input: BookingPricingInput): BookingPric
 
   return {
     days,
+    durationMinutes: duration.durationMinutes,
+    durationHours: duration.durationHours,
+    graceApplied: duration.graceApplied,
+    durationLabel: duration.label,
     dailyRateSum,
     subtotal,
     deliveryFee,

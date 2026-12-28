@@ -17,6 +17,9 @@ interface ItemsStepProps {
   selectedAssets: Asset[];
   startDate: string;
   endDate: string;
+  pickupDisplay?: string;
+  returnDisplay?: string;
+  durationLabel?: string;
   durationDays: number;
   currencySymbol: string;
   showMobilePortal: boolean;
@@ -32,6 +35,9 @@ export function ItemsStep({
   selectedAssets,
   startDate,
   endDate,
+  pickupDisplay,
+  returnDisplay,
+  durationLabel,
   durationDays,
   currencySymbol,
   showMobilePortal,
@@ -110,16 +116,16 @@ export function ItemsStep({
             <CalendarIcon className="h-4 w-4 md:h-5 md:w-5" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-ink-subtle text-[10px] font-bold tracking-wider uppercase">
-                Rental Dates
+                Pickup &amp; Return
               </span>
               <span className="bg-brand-tint text-brand rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums">
-                {durationDays}d
+                {durationLabel || `${durationDays}d`}
               </span>
             </div>
             <span className="text-ink block truncate text-sm font-bold tabular-nums">
-              {startDate} &rarr; {endDate}
+              {pickupDisplay || startDate} &rarr; {returnDisplay || endDate}
             </span>
           </div>
         </div>

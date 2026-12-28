@@ -7,6 +7,7 @@ import {
 } from '@/constants';
 import { parseLocalDate } from '@/lib/utils';
 import type { Booking } from '@/types';
+import { calculateBillableDuration } from './bookingTime';
 
 export interface LateFeeCalculation {
   scheduledReturnAt: Date;
@@ -49,22 +50,32 @@ export function toLocalDateWithTime(
 }
 
 /**
- * Resolves a booking's canonical scheduled return timestamp (12:00 PM local on the end date).
+ * Resolves a booking's scheduled return timestamp.
+ * Uses the exact stored `return_at` / timestamp whenever provided.
+ * Only falls back to 12:00 PM local for bare `YYYY-MM-DD` date-only strings.
  */
-export function getScheduledReturnAt(rawEndDate: Date | string): Date {
-  return toLocalDateWithTime(rawEndDate, DEFAULT_RETURN_HOUR, DEFAULT_RETURN_MINUTE);
+export function getScheduledReturnAt(rawReturnAt: Date | string): Date {
+  if (rawReturnAt instanceof Date) {
+    return isNaN(rawReturnAt.getTime()) ? new Date(NaN) : new Date(rawReturnAt.getTime());
+  }
+  const trimmed = String(rawReturnAt || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return toLocalDateWithTime(trimmed, DEFAULT_RETURN_HOUR, DEFAULT_RETURN_MINUTE);
+  }
+  const parsed = new Date(trimmed);
+  return isNaN(parsed.getTime()) ? new Date(NaN) : parsed;
 }
 
 /**
- * True when an active/in-delivery booking is past its canonical scheduled return time + grace period.
+ * True when an active/in-delivery booking is past its exact scheduled return time + grace period.
  */
 export function isBookingOverdueReturn(
-  booking: Pick<Booking, 'status' | 'rawEndDate' | 'endDate'>,
+  booking: Pick<Booking, 'status' | 'returnAt' | 'rawEndDate' | 'endDate'>,
   referenceDate: Date = new Date(),
   graceMinutes = LATE_FEE_GRACE_MINUTES,
 ): boolean {
   if (booking.status !== 'Active' && booking.status !== 'Out for Delivery') return false;
-  const target = booking.rawEndDate || booking.endDate;
+  const target = booking.returnAt || booking.rawEndDate || booking.endDate;
   if (!target) return false;
   const scheduled = getScheduledReturnAt(target);
   if (isNaN(scheduled.getTime())) return false;
@@ -75,7 +86,18 @@ export function isBookingOverdueReturn(
  * Sum of daily rental rates for all assets on a booking.
  */
 export function getBookingDailyRateSum(
-  booking: Pick<Booking, 'rentedAssets' | 'subtotal' | 'rawStartDate' | 'startDate' | 'rawEndDate' | 'endDate'>,
+  booking: Pick<
+    Booking,
+    | 'rentedAssets'
+    | 'subtotal'
+    | 'pricingDaysSnapshot'
+    | 'pickupAt'
+    | 'returnAt'
+    | 'rawStartDate'
+    | 'startDate'
+    | 'rawEndDate'
+    | 'endDate'
+  >,
 ): number {
   const fromAssets = (booking.rentedAssets || []).reduce(
     (sum, a) => sum + (Number.isFinite(a.rate) ? a.rate : 0),
@@ -83,17 +105,13 @@ export function getBookingDailyRateSum(
   );
   if (fromAssets > 0) return fromAssets;
   if (booking.subtotal && booking.subtotal > 0) {
-    const start = parseLocalDate(booking.rawStartDate || booking.startDate);
-    const end = parseLocalDate(booking.rawEndDate || booking.endDate);
-    if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
-      const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-      const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-      const days = Math.max(
-        1,
-        Math.round((endDay.getTime() - startDay.getTime()) / (24 * 60 * 60 * 1000)) + 1,
-      );
-      return booking.subtotal / days;
-    }
+    const start = booking.pickupAt || booking.rawStartDate || booking.startDate;
+    const end = booking.returnAt || booking.rawEndDate || booking.endDate;
+    const days =
+      booking.pricingDaysSnapshot && booking.pricingDaysSnapshot >= 1
+        ? booking.pricingDaysSnapshot
+        : calculateBillableDuration(start, end).billableDays;
+    return booking.subtotal / Math.max(1, days);
   }
   return 0;
 }
@@ -112,7 +130,7 @@ function formatDurationMinutes(totalMinutes: number): string {
 /**
  * Calculates late return fee using hourly proration:
  *   (dailyRateSum / 24) × ceil(billableOverdueHours), rounded to nearest whole rupee.
- * Default grace period is 60 minutes.
+ * Default grace period is 60 minutes. Uses exact scheduled return timestamp.
  */
 export function calculateLateFee(params: {
   scheduledEndDate: Date | string;

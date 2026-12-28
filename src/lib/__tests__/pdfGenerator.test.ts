@@ -317,10 +317,10 @@ describe('generateInvoicePdf (vector A4 + real text extraction)', () => {
     expect(text).toContain('Rental Subtotal');
     expect(text).toContain('Total Charges');
 
-    // Full, unclipped dates
+    // Full, unclipped pickup/return date-times with timezone label
     expect(text).toContain('Date: 27 Dec 2026');
     expect(text).toContain('23 Dec 2026');
-    expect(text).toContain('23 Dec 2026 (1 day)');
+    expect(text).toContain('IST (1 day)');
 
     // Snapshotted shop identity, GSTIN, Kerala state & CGST+SGST (ZERO live leakage)
     expect(text).toContain('LensCraft Rentals');

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Clock } from 'lucide-react';
 import { Button, Modal } from '@/components/ui';
 import { formatDateTimeLocalInput } from '@/lib/domain/lateFee';
-import { formatDateTime } from '@/lib/utils';
+import { formatShopDateTime } from '@/lib/domain/bookingTime';
 import type { Booking } from '@/types';
 
 interface HandoverConfirmDialogProps {
@@ -57,7 +57,14 @@ export function HandoverConfirmDialog({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="space-y-0.5">
               <p className="font-bold">
-                Scheduled to start on {booking.startDate}.
+                Scheduled to start on{' '}
+                {booking.pickupAt || booking.rawStartDate
+                  ? formatShopDateTime(
+                      booking.pickupAt || booking.rawStartDate,
+                      booking.bookingTimezone,
+                    )
+                  : booking.startDate}
+                .
               </p>
               <p>
                 Handing over <strong>{booking.assetName}</strong> to{' '}
@@ -87,7 +94,10 @@ export function HandoverConfirmDialog({
             />
             {handoverInput && !isNaN(new Date(handoverInput).getTime()) && (
               <p className="text-ink-muted ml-0.5 text-[11px]">
-                Selected: <strong className="text-ink">{formatDateTime(handoverInput)}</strong>
+                Selected:{' '}
+                <strong className="text-ink">
+                  {formatShopDateTime(new Date(handoverInput), booking.bookingTimezone)}
+                </strong>
               </p>
             )}
             {error && (

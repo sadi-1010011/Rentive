@@ -1,6 +1,6 @@
-import { isBookingFuture, toLocalDateKey } from '@/lib/utils';
 import type { Booking, BookingStatus, DeliveryType } from '@/types';
 import { getBookingAssetIssue } from './bookingAvailability';
+import { formatShopTime, getShopDateKey, resolveShopTimezone } from './bookingTime';
 
 export interface AgendaItem {
   id: string;
@@ -21,19 +21,26 @@ export interface AgendaItem {
   isEarlyHandover: boolean;
   disabledReason: string | null;
   badgeLabel: string;
+  scheduledAtIso?: string;
+  timezone?: string;
 }
 
 export function buildTodayAgendaItems(
   bookings: ReadonlyArray<Booking>,
   optimisticallyCompletedIds: ReadonlySet<string> = new Set(),
   referenceDate: Date = new Date(),
+  shopTimezone?: string | null,
 ): AgendaItem[] {
-  const todayKey = toLocalDateKey(referenceDate);
+  const defaultTz = resolveShopTimezone(shopTimezone).timezone;
   const items: AgendaItem[] = [];
 
   for (const b of bookings) {
-    const startKey = b.rawStartDate ? toLocalDateKey(b.rawStartDate) : '';
-    const endKey = b.rawEndDate ? toLocalDateKey(b.rawEndDate) : '';
+    const tz = resolveShopTimezone(b.bookingTimezone || defaultTz).timezone;
+    const todayKey = getShopDateKey(referenceDate, tz);
+    const pickupIso = b.pickupAt || b.rawStartDate || '';
+    const returnIso = b.returnAt || b.rawEndDate || '';
+    const startKey = pickupIso ? getShopDateKey(pickupIso, tz) : '';
+    const endKey = returnIso ? getShopDateKey(returnIso, tz) : '';
 
     if (startKey === todayKey) {
       const id = `start-${b.id}`;
@@ -47,7 +54,7 @@ export function buildTodayAgendaItems(
         bookingId: b.id,
         actionType: 'start',
         deliveryType: b.deliveryType,
-        time: '10:00 AM',
+        time: formatShopTime(pickupIso, tz) || '10:00 AM',
         date: todayKey,
         type: b.deliveryType === 'Delivery' ? 'DELIVERY' : 'SELF PICKUP',
         assetId: b.assetId,
@@ -65,10 +72,13 @@ export function buildTodayAgendaItems(
         isEarlyHandover: false,
         disabledReason: assetIssue ? assetIssue.message : null,
         badgeLabel: isCompleted ? 'Handed Over' : b.status,
+        scheduledAtIso: pickupIso,
+        timezone: tz,
       });
     }
 
-    if (endKey === todayKey && startKey !== todayKey) {
+    // Same-day bookings MUST appear as both a pickup AND a return on Today's Agenda.
+    if (endKey === todayKey) {
       const id = `end-${b.id}`;
       const isCompleted =
         optimisticallyCompletedIds.has(id) || ['Completed', 'Cancelled'].includes(b.status);
@@ -87,7 +97,7 @@ export function buildTodayAgendaItems(
         bookingId: b.id,
         actionType: 'end',
         deliveryType: b.deliveryType,
-        time: '12:00 PM',
+        time: formatShopTime(returnIso, tz) || '12:00 PM',
         date: todayKey,
         type: 'RETURN',
         assetId: b.assetId,
@@ -107,28 +117,40 @@ export function buildTodayAgendaItems(
         isEarlyHandover: false,
         disabledReason,
         badgeLabel: isCompleted ? b.status : 'In Transit',
+        scheduledAtIso: returnIso,
+        timezone: tz,
       });
     }
   }
 
-  return items;
+  return items.sort((a, b) => {
+    const aMs = a.scheduledAtIso ? new Date(a.scheduledAtIso).getTime() : 0;
+    const bMs = b.scheduledAtIso ? new Date(b.scheduledAtIso).getTime() : 0;
+    return aMs - bMs;
+  });
 }
 
 export function buildCalendarAgendaItems(
   bookings: ReadonlyArray<Booking>,
   referenceDate: Date = new Date(),
+  shopTimezone?: string | null,
 ): AgendaItem[] {
+  const defaultTz = resolveShopTimezone(shopTimezone).timezone;
   const items: AgendaItem[] = [];
 
   for (const b of bookings) {
-    const startKey = b.rawStartDate ? toLocalDateKey(b.rawStartDate) : '';
-    const endKey = b.rawEndDate ? toLocalDateKey(b.rawEndDate) : '';
+    const tz = resolveShopTimezone(b.bookingTimezone || defaultTz).timezone;
+    const pickupIso = b.pickupAt || b.rawStartDate || '';
+    const returnIso = b.returnAt || b.rawEndDate || '';
+    const startKey = pickupIso ? getShopDateKey(pickupIso, tz) : '';
+    const endKey = returnIso ? getShopDateKey(returnIso, tz) : '';
 
     if (startKey) {
       const isHandedOver = ['Active', 'Out for Delivery', 'Completed', 'Cancelled'].includes(
         b.status,
       );
-      const isFutureStart = b.rawStartDate ? isBookingFuture(b.rawStartDate, referenceDate) : false;
+      const startMs = Date.parse(pickupIso);
+      const isFutureStart = Number.isFinite(startMs) && startMs > referenceDate.getTime();
       const assetIssue = isHandedOver ? null : getBookingAssetIssue(b);
       const badgeLabel =
         b.status === 'Completed'
@@ -144,7 +166,7 @@ export function buildCalendarAgendaItems(
         bookingId: b.id,
         actionType: 'start',
         deliveryType: b.deliveryType,
-        time: '10:00 AM',
+        time: formatShopTime(pickupIso, tz) || '10:00 AM',
         date: startKey,
         type: 'HANDOVER',
         assetId: b.assetId || b.rentedAssets?.[0]?.id,
@@ -164,6 +186,8 @@ export function buildCalendarAgendaItems(
         isEarlyHandover: !isHandedOver && isFutureStart,
         disabledReason: assetIssue ? assetIssue.message : null,
         badgeLabel,
+        scheduledAtIso: pickupIso,
+        timezone: tz,
       });
     }
 
@@ -184,7 +208,7 @@ export function buildCalendarAgendaItems(
         bookingId: b.id,
         actionType: 'end',
         deliveryType: b.deliveryType,
-        time: '12:00 PM',
+        time: formatShopTime(returnIso, tz) || '12:00 PM',
         date: endKey,
         type: 'RETURN',
         assetId: b.assetId || b.rentedAssets?.[0]?.id,
@@ -204,6 +228,8 @@ export function buildCalendarAgendaItems(
         isEarlyHandover: false,
         disabledReason,
         badgeLabel: b.status,
+        scheduledAtIso: returnIso,
+        timezone: tz,
       });
     }
   }

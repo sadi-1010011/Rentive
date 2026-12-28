@@ -5,6 +5,7 @@ import { getAdminClient } from '../services/supabase';
 import {
   attachLedgersToBookings,
   calculateAuthoritativeBookingTotals,
+  checkBookingAssetsConflicts,
   getBookingLedger,
   summarizePayments,
   syncAssetsForBookingStatus,
@@ -12,9 +13,17 @@ import {
   verifyBookingAssetsForTransition,
   verifyCustomerOwnership,
 } from '../services/booking.service';
+import { calculateLateFee } from '../services/lateFee.service';
 import type { Database, Json } from '../types/database.types';
+import {
+  calculateBillableDuration,
+  formatShopRange,
+  parseShopLocalToUtcIso,
+  parseStrictTimestampWithOffset,
+  resolveShopTimezone,
+  validateIanaTimezoneInput,
+} from '../utils/bookingTime';
 import { asyncHandler, HttpError } from '../utils/httpError';
-import { formatDate } from '../utils/format';
 import { resolveGstState, resolveTaxType, validateCanonicalIndianState } from '../utils/gst';
 import {
   buildPaginatedResponse,
@@ -24,6 +33,7 @@ import {
 import {
   optionalNonNegativeNumber,
   optionalString,
+  parseStrictBookingRange,
   parseValidDateRange,
   requireString,
   requireUuid,
@@ -195,6 +205,14 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     customer_id,
     start_date,
     end_date,
+    pickup_at,
+    return_at,
+    pickup_date,
+    pickup_time,
+    return_date,
+    return_time,
+    booking_timezone,
+    timezone,
     status,
     delivery_type,
     insurance_type,
@@ -211,15 +229,68 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
   } = req.body;
 
   const validatedCustomerId = requireUuid(customer_id, 'customer_id');
-  const validatedStart = requireString(start_date, 'start_date');
-  const validatedEnd = requireString(end_date, 'end_date');
-  const { start: reqStart, end: reqEnd } = parseValidDateRange(validatedStart, validatedEnd);
-
-  const initialStatus =
-    status !== undefined ? validateEnum(status, BOOKING_STATUSES, 'status') : 'Ready for Pickup';
 
   const supabase = getAdminClient();
   await verifyCustomerOwnership(supabase, tenantId, validatedCustomerId);
+
+  // Always snapshot shop identity (name, address, state, GSTIN, timezone) at creation
+  // so later shop-settings changes never mutate old invoices or displayed booking times.
+  const { data: shopProfile } = await supabase
+    .from('profiles')
+    .select('business_name, business_address, business_state, tax_id, timezone')
+    .eq('id', tenantId)
+    .maybeSingle();
+
+  const rawRequestedTz = booking_timezone ?? timezone;
+  const usingNewTimeFields =
+    pickup_at !== undefined ||
+    return_at !== undefined ||
+    pickup_date !== undefined ||
+    return_date !== undefined;
+
+  let resolvedBookingTimezone: string;
+  if (rawRequestedTz !== undefined && rawRequestedTz !== null && rawRequestedTz !== '') {
+    resolvedBookingTimezone = validateIanaTimezoneInput(rawRequestedTz, 'booking_timezone');
+  } else {
+    const profileTz = resolveShopTimezone(shopProfile?.timezone);
+    if (profileTz.requiresConfirmation && usingNewTimeFields) {
+      throw new HttpError(
+        400,
+        shopProfile?.timezone
+          ? `Shop timezone "${shopProfile.timezone}" is ambiguous. Please confirm a valid IANA timezone (e.g. Asia/Kolkata) in Settings before creating bookings.`
+          : 'Shop timezone is missing. Please select a valid IANA timezone (e.g. Asia/Kolkata) in Settings.',
+      );
+    }
+    resolvedBookingTimezone = profileTz.timezone;
+  }
+
+  let reqStart: Date;
+  let reqEnd: Date;
+  if (pickup_date !== undefined || return_date !== undefined) {
+    const pIso = parseShopLocalToUtcIso(
+      requireString(pickup_date, 'pickup_date'),
+      requireString(pickup_time, 'pickup_time'),
+      resolvedBookingTimezone,
+    );
+    const rIso = parseShopLocalToUtcIso(
+      requireString(return_date, 'return_date'),
+      requireString(return_time, 'return_time'),
+      resolvedBookingTimezone,
+    );
+    ({ start: reqStart, end: reqEnd } = parseStrictBookingRange(pIso, rIso));
+  } else if (pickup_at !== undefined || return_at !== undefined) {
+    ({ start: reqStart, end: reqEnd } = parseStrictBookingRange(pickup_at, return_at));
+  } else {
+    const validatedStart = requireString(start_date, 'start_date');
+    const validatedEnd = requireString(end_date, 'end_date');
+    ({ start: reqStart, end: reqEnd } = parseValidDateRange(validatedStart, validatedEnd));
+  }
+
+  const validatedPickupIso = reqStart.toISOString();
+  const validatedReturnIso = reqEnd.toISOString();
+
+  const initialStatus =
+    status !== undefined ? validateEnum(status, BOOKING_STATUSES, 'status') : 'Ready for Pickup';
 
   const explicitPlaceOfSupply =
     place_of_supply !== undefined
@@ -230,14 +301,6 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
       ? validateCanonicalIndianState(customer_state, 'customer_state')
       : null;
 
-  // Always snapshot shop identity (name, address, state, GSTIN), customer state,
-  // place of supply, tax type, and tax mode at creation so later shop-settings
-  // changes never mutate old invoices.
-  const { data: shopProfile } = await supabase
-    .from('profiles')
-    .select('business_name, business_address, business_state, tax_id')
-    .eq('id', tenantId)
-    .maybeSingle();
   const shopGstState = resolveGstState(shopProfile?.business_state, shopProfile?.tax_id);
   const resolvedShopState = shopGstState?.name ?? null;
   const resolvedShopGstin = optionalString(shopProfile?.tax_id) ?? null;
@@ -257,6 +320,8 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     reqStart,
     reqEnd,
     initialStatus,
+    undefined,
+    resolvedBookingTimezone,
   );
 
   const resolvedDeliveryType = optionalString(delivery_type) ?? null;
@@ -306,8 +371,13 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
   const newBooking: BookingInsert = {
     tenant_id: tenantId,
     customer_id: validatedCustomerId,
-    start_date: validatedStart,
-    end_date: validatedEnd,
+    start_date: validatedPickupIso,
+    end_date: validatedReturnIso,
+    pickup_at: validatedPickupIso,
+    return_at: validatedReturnIso,
+    booking_timezone: resolvedBookingTimezone,
+    is_legacy_migrated: false,
+    pricing_days_snapshot: pricing.days,
     status: initialStatus,
     total_amount: pricing.total_amount,
     delivery_type: resolvedDeliveryType,
@@ -377,7 +447,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
     if (isRpcMissingError(rpcError)) {
       throw new HttpError(
         500,
-        'Database migration 20261222_ledger_single_source_of_truth.sql must be applied before creating bookings.',
+        'Database migration 20261230_booking_pickup_return_time.sql must be applied before creating bookings.',
       );
     }
     throw rpcError || new HttpError(500, 'Failed to create booking.');
@@ -390,7 +460,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
       await supabase.from('notifications').insert({
         tenant_id: tenantId,
         title: 'New Booking Created',
-        message: `Booking scheduled from ${formatDate(validatedStart)} to ${formatDate(validatedEnd)}.`,
+        message: `Booking scheduled ${formatShopRange(reqStart, reqEnd, resolvedBookingTimezone)}.`,
         type: 'success',
         link: '/bookings',
         is_read: false,
@@ -412,6 +482,13 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     asset_ids,
     start_date,
     end_date,
+    pickup_at,
+    return_at,
+    pickup_date,
+    pickup_time,
+    return_date,
+    return_time,
+    booking_timezone,
     status,
     delivery_type,
     insurance_type,
@@ -445,7 +522,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   const { data: existingBooking, error: existingErr } = await supabase
     .from('bookings')
     .select(
-      'id, status, start_date, end_date, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount, tax_amount, tax_rate, tax_name, place_of_supply, tax_type, shop_state, customer_state, tax_mode, actual_handover_at, actual_return_at',
+      'id, status, start_date, end_date, pickup_at, return_at, booking_timezone, is_legacy_migrated, pricing_days_snapshot, notes, delivery_type, insurance_type, discount_type, discount_value, total_amount, tax_amount, tax_rate, tax_name, place_of_supply, tax_type, shop_state, customer_state, tax_mode, actual_handover_at, actual_return_at',
     )
     .eq('id', id)
     .eq('tenant_id', tenantId)
@@ -453,6 +530,17 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   if (existingErr) throw existingErr;
   if (!existingBooking) throw new HttpError(404, 'Booking not found');
+
+  const bookingTz = resolveShopTimezone(existingBooking.booking_timezone).timezone;
+
+  // booking_timezone is immutable after creation
+  if (
+    booking_timezone !== undefined &&
+    booking_timezone !== null &&
+    booking_timezone !== existingBooking.booking_timezone
+  ) {
+    throw new HttpError(400, 'booking_timezone is immutable after booking creation.');
+  }
 
   const updates: BookingUpdate = {
     updated_at: new Date().toISOString(),
@@ -463,8 +551,49 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     await verifyCustomerOwnership(supabase, tenantId, validatedCustomerId);
     updates.customer_id = validatedCustomerId;
   }
-  if (start_date !== undefined) updates.start_date = requireString(start_date, 'start_date');
-  if (end_date !== undefined) updates.end_date = requireString(end_date, 'end_date');
+
+  const existingPickupIso = existingBooking.pickup_at || existingBooking.start_date;
+  const existingReturnIso = existingBooking.return_at || existingBooking.end_date;
+
+  let nextPickupInput: string | undefined;
+  let nextReturnInput: string | undefined;
+  if (pickup_date !== undefined && pickup_time !== undefined) {
+    nextPickupInput = parseShopLocalToUtcIso(
+      requireString(pickup_date, 'pickup_date'),
+      requireString(pickup_time, 'pickup_time'),
+      bookingTz,
+    );
+  } else if (pickup_at !== undefined) {
+    nextPickupInput = requireString(pickup_at, 'pickup_at');
+  } else if (start_date !== undefined) {
+    nextPickupInput = requireString(start_date, 'start_date');
+  }
+
+  if (return_date !== undefined && return_time !== undefined) {
+    nextReturnInput = parseShopLocalToUtcIso(
+      requireString(return_date, 'return_date'),
+      requireString(return_time, 'return_time'),
+      bookingTz,
+    );
+  } else if (return_at !== undefined) {
+    nextReturnInput = requireString(return_at, 'return_at');
+  } else if (end_date !== undefined) {
+    nextReturnInput = requireString(end_date, 'end_date');
+  }
+
+  const timesChanged = nextPickupInput !== undefined || nextReturnInput !== undefined;
+
+  if (nextPickupInput !== undefined) {
+    const pIso = parseStrictTimestampWithOffset(nextPickupInput, 'pickup_at').toISOString();
+    updates.pickup_at = pIso;
+    updates.start_date = pIso;
+  }
+  if (nextReturnInput !== undefined) {
+    const rIso = parseStrictTimestampWithOffset(nextReturnInput, 'return_at').toISOString();
+    updates.return_at = rIso;
+    updates.end_date = rIso;
+  }
+
   if (status !== undefined) updates.status = validateEnum(status, BOOKING_STATUSES, 'status');
   if (delivery_type !== undefined) updates.delivery_type = optionalString(delivery_type) ?? null;
   if (insurance_type !== undefined) updates.insurance_type = optionalString(insurance_type) ?? null;
@@ -474,7 +603,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     updates.discount_value = optionalNonNegativeNumber(discount_value, 'discount_value') ?? null;
   }
   // Only Draft bookings may change place_of_supply / customer_state before invoicing.
-  // Confirmed bookings keep their immutable GST snapshot (tax_type, shop_state, customer_state, place_of_supply, tax_mode).
+  // Confirmed bookings keep their immutable GST snapshot.
   if (existingBooking.status === 'Draft') {
     const posChanged = place_of_supply !== undefined;
     const custStateChanged = customer_state !== undefined;
@@ -507,12 +636,15 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   }
 
   const effectiveStatus = updates.status ?? existingBooking.status;
-  const effectiveStartStr = updates.start_date ?? existingBooking.start_date;
-  const effectiveEndStr = updates.end_date ?? existingBooking.end_date;
-  const { start: effectiveStart, end: effectiveEnd } = parseValidDateRange(
-    effectiveStartStr,
-    effectiveEndStr,
-  );
+  const effectiveStartStr = updates.pickup_at ?? existingPickupIso;
+  const effectiveEndStr = updates.return_at ?? existingReturnIso;
+  const { start: effectiveStart, end: effectiveEnd } = timesChanged
+    ? parseStrictBookingRange(effectiveStartStr, effectiveEndStr)
+    : parseValidDateRange(effectiveStartStr, effectiveEndStr);
+
+  if (timesChanged) {
+    updates.is_legacy_migrated = false;
+  }
 
   const validatedHandoverAt = parseOptionalTimestamp(actual_handover_at, 'actual_handover_at');
   const validatedReturnAt = parseOptionalTimestamp(actual_return_at, 'actual_return_at');
@@ -575,8 +707,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
   const replaceAssets = Array.isArray(asset_ids);
   const pricingFieldsChanged =
     replaceAssets ||
-    start_date !== undefined ||
-    end_date !== undefined ||
+    timesChanged ||
     delivery_type !== undefined ||
     insurance_type !== undefined ||
     discount_type !== undefined ||
@@ -584,8 +715,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const shouldRevalidateAssets =
     replaceAssets ||
-    start_date !== undefined ||
-    end_date !== undefined ||
+    timesChanged ||
     (existingBooking.status === 'Draft' && effectiveStatus !== 'Draft');
 
   let targetAssetIds: string[] = replaceAssets
@@ -610,16 +740,21 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
       effectiveEnd,
       effectiveStatus,
       id,
+      bookingTz,
     );
   }
 
   // Authoritative server-side recalculation whenever pricing inputs change.
-  // Preserve snapshotted tax rate/name/type for already-confirmed bookings so
-  // later shop settings changes never rewrite historical tax regimes or rates.
+  // Preserve snapshotted tax rate/name/type for already-confirmed bookings.
+  // Never silently reprice legacy migrated bookings unless times actually changed.
   let nextAuthoritativeTotal = Number(existingBooking.total_amount ?? 0);
   if (pricingFieldsChanged && targetAssetIds.length > 0) {
     const isAlreadyConfirmed = existingBooking.status !== 'Draft';
     const existingTaxRate = Number(existingBooking.tax_rate ?? 0);
+    const legacyDaysOverride =
+      !timesChanged && existingBooking.is_legacy_migrated
+        ? existingBooking.pricing_days_snapshot
+        : null;
     const pricing = await calculateAuthoritativeBookingTotals(
       supabase,
       tenantId,
@@ -641,6 +776,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
             taxName: existingBooking.tax_name,
           }
         : undefined,
+      legacyDaysOverride,
     );
     updates.subtotal = pricing.subtotal;
     updates.discount = pricing.discount;
@@ -648,6 +784,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
     updates.tax_rate = pricing.tax_rate;
     updates.tax_name = pricing.tax_name;
     updates.total_amount = pricing.total_amount;
+    updates.pricing_days_snapshot = pricing.days;
     nextAuthoritativeTotal = pricing.total_amount;
 
     if (!isAlreadyConfirmed) {
@@ -741,6 +878,7 @@ export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response
       updates.status,
       effectiveStartStr,
       updates.actual_handover_at ?? existingBooking.actual_handover_at,
+      bookingTz,
     );
   }
 
@@ -952,10 +1090,103 @@ export const deleteBookingPayment = asyncHandler(async (_req: AuthRequest, _res:
   );
 });
 
+export const quoteBookingChange = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const bookingId = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('bookings')
+    .select('*')
+    .eq('id', bookingId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (!existing) throw new HttpError(404, 'Booking not found');
+
+  const bookingTz = resolveShopTimezone(existing.booking_timezone).timezone;
+  const currentPickup = existing.pickup_at || existing.start_date;
+  const currentReturn = existing.return_at || existing.end_date;
+
+  const rawNewPickup = req.body?.new_pickup_at ?? req.body?.pickup_at ?? currentPickup;
+  const rawNewReturn = req.body?.new_return_at ?? req.body?.return_at ?? req.body?.new_end_date ?? currentReturn;
+  const { start: nextStart, end: nextEnd } = parseStrictBookingRange(rawNewPickup, rawNewReturn);
+
+  const { data: links, error: linksErr } = await supabase
+    .from('booking_assets')
+    .select('asset_id')
+    .eq('booking_id', bookingId);
+  if (linksErr) throw linksErr;
+  const assetIds = Array.isArray(req.body?.asset_ids)
+    ? Array.from(new Set((req.body.asset_ids as unknown[]).map((aid) => requireUuid(aid, 'asset_id'))))
+    : (links || []).map((l) => l.asset_id).filter(Boolean);
+
+  const conflicts = await checkBookingAssetsConflicts(
+    supabase,
+    tenantId,
+    assetIds,
+    nextStart,
+    nextEnd,
+    existing.status,
+    { excludeBookingId: bookingId, shopTimezone: bookingTz },
+  );
+
+  const existingTaxRate = Number(existing.tax_rate ?? 0);
+  const pricing = await calculateAuthoritativeBookingTotals(
+    supabase,
+    tenantId,
+    assetIds,
+    nextStart,
+    nextEnd,
+    existing.delivery_type,
+    existing.insurance_type,
+    existing.discount_type,
+    existing.discount_value,
+    existing.status !== 'Draft'
+      ? {
+          taxEnabled: existingTaxRate > 0,
+          taxRate: existingTaxRate,
+          taxName: existing.tax_name,
+        }
+      : undefined,
+  );
+
+  const currentLedger = await getBookingLedger(supabase, tenantId, bookingId);
+  const previousTotal = existing.status === 'Draft' ? Number(existing.total_amount ?? 0) : currentLedger.rentCharged;
+  const newTotal = pricing.total_amount;
+  const deltaAmount = roundMoney(newTotal - previousTotal);
+  const prevDuration = calculateBillableDuration(currentPickup, currentReturn);
+  const prevDays = existing.pricing_days_snapshot ?? prevDuration.billableDays;
+
+  res.json({
+    bookingId,
+    timezone: bookingTz,
+    pickupAt: nextStart.toISOString(),
+    returnAt: nextEnd.toISOString(),
+    formattedRange: formatShopRange(nextStart, nextEnd, bookingTz),
+    durationMinutes: pricing.durationMinutes,
+    durationHours: pricing.durationHours,
+    billableDays: pricing.days,
+    previousDays: prevDays,
+    addedDays: pricing.days - prevDays,
+    graceApplied: pricing.graceApplied,
+    durationLabel: pricing.durationLabel,
+    previousTotal,
+    newTotal,
+    deltaAmount,
+    taxDelta: roundMoney(pricing.tax_amount - Number(existing.tax_amount ?? 0)),
+    pricing,
+    hasConflict: conflicts.length > 0,
+    conflictMessage: conflicts.length > 0 ? conflicts.map((c) => c.message).join(' ') : null,
+    conflicts,
+  });
+});
+
 export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const bookingId = requireUuid(req.params.id, 'booking id');
-  const rawNewEnd = requireString(req.body?.new_end_date, 'new_end_date');
+  const rawNewEnd = req.body?.new_return_at ?? req.body?.new_end_date;
   const supabase = getAdminClient();
 
   const { data: existing, error: fetchErr } = await supabase
@@ -971,14 +1202,13 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     throw new HttpError(400, `Cannot extend a ${existing.status.toLowerCase()} booking.`);
   }
 
-  const currentEnd = new Date(existing.end_date);
-  const newEnd = new Date(rawNewEnd);
-  if (isNaN(newEnd.getTime())) {
-    throw new HttpError(400, 'Invalid new_end_date format.');
-  }
-  const currentStart = new Date(existing.start_date);
+  const bookingTz = resolveShopTimezone(existing.booking_timezone).timezone;
+  const currentEnd = new Date(existing.return_at || existing.end_date);
+  const currentStart = new Date(existing.pickup_at || existing.start_date);
+  const newEnd = parseStrictTimestampWithOffset(rawNewEnd, 'new_return_at');
+
   if (newEnd <= currentEnd) {
-    throw new HttpError(400, 'New return date must be after the current end date.');
+    throw new HttpError(400, 'New return date-time must be strictly after the current return date-time.');
   }
 
   const { data: links, error: linksErr } = await supabase
@@ -997,6 +1227,7 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     newEnd,
     existing.status,
     bookingId,
+    bookingTz,
   );
 
   const existingTaxRate = Number(existing.tax_rate ?? 0);
@@ -1020,24 +1251,19 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
   );
 
   const currentLedger = await getBookingLedger(supabase, tenantId, bookingId);
-  const previousTotal = currentLedger.rentCharged;
+  const previousTotal = existing.status === 'Draft' ? Number(existing.total_amount ?? 0) : currentLedger.rentCharged;
   const newTotal = pricing.total_amount;
   const deltaAmount = roundMoney(newTotal - previousTotal);
-  const addedDays = Math.max(
-    1,
-    Math.round(
-      (new Date(newEnd.getFullYear(), newEnd.getMonth(), newEnd.getDate()).getTime() -
-        new Date(
-          currentEnd.getFullYear(),
-          currentEnd.getMonth(),
-          currentEnd.getDate(),
-        ).getTime()) /
-        (24 * 60 * 60 * 1000),
-    ),
-  );
+  const prevDuration = calculateBillableDuration(currentStart, currentEnd);
+  const prevDays = existing.pricing_days_snapshot ?? prevDuration.billableDays;
+  const addedDays = Math.max(0, pricing.days - prevDays);
+  const newEndIso = newEnd.toISOString();
 
   const updates: BookingUpdate = {
-    end_date: newEnd.toISOString(),
+    end_date: newEndIso,
+    return_at: newEndIso,
+    is_legacy_migrated: false,
+    pricing_days_snapshot: pricing.days,
     subtotal: pricing.subtotal,
     discount: pricing.discount,
     tax_amount: pricing.tax_amount,
@@ -1049,19 +1275,20 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const ledgerEntries: Array<{ kind: string; amount: number; method: string; note: string }> = [];
   if (existing.status !== 'Draft') {
+    const extRangeLabel = formatShopRange(currentStart, newEnd, bookingTz);
     if (deltaAmount > 0) {
       ledgerEntries.push({
         kind: 'rent_charge',
         amount: deltaAmount,
         method: 'System',
-        note: `Booking extended by ${addedDays} day${addedDays === 1 ? '' : 's'}`,
+        note: `Booking extended (${pricing.durationLabel}) · ${extRangeLabel}`,
       });
     } else if (deltaAmount < 0) {
       ledgerEntries.push({
         kind: 'rent_credit',
         amount: Math.abs(deltaAmount),
         method: 'System',
-        note: `Booking pricing adjustment on extension`,
+        note: `Booking pricing adjustment on extension · ${extRangeLabel}`,
       });
     }
   }
@@ -1079,7 +1306,7 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     if (isRpcMissingError(rpcError)) {
       throw new HttpError(
         500,
-        'Database migration 20261222_ledger_single_source_of_truth.sql must be applied before extending bookings.',
+        'Database migration 20261230_booking_pickup_return_time.sql must be applied before extending bookings.',
       );
     }
     throw rpcError || new HttpError(500, 'Failed to extend booking.');
@@ -1092,7 +1319,7 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     await supabase.from('notifications').insert({
       tenant_id: tenantId,
       title: 'Booking Extended',
-      message: `Booking ${bookingId.slice(0, 8).toUpperCase()} extended by ${addedDays} day${addedDays === 1 ? '' : 's'} to ${formatDate(newEnd)}.`,
+      message: `Booking ${bookingId.slice(0, 8).toUpperCase()} extended to ${formatShopRange(currentStart, newEnd, bookingTz)}.`,
       type: 'info',
       link: `/bookings?bookingId=${bookingId}`,
       is_read: false,
@@ -1108,6 +1335,11 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
     newTotal,
     deltaAmount,
     addedDays,
+    durationMinutes: pricing.durationMinutes,
+    durationHours: pricing.durationHours,
+    billableDays: pricing.days,
+    graceApplied: pricing.graceApplied,
+    durationLabel: pricing.durationLabel,
   });
 });
 
@@ -1118,7 +1350,7 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const { data: existing, error: fetchErr } = await supabase
     .from('bookings')
-    .select('id, status, start_date, end_date, notes, actual_handover_at')
+    .select('id, status, start_date, end_date, pickup_at, return_at, booking_timezone, notes, actual_handover_at')
     .eq('id', bookingId)
     .eq('tenant_id', tenantId)
     .maybeSingle();
@@ -1137,13 +1369,50 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
   const validatedReturnAt = parseOptionalTimestamp(req.body?.actual_return_at, 'actual_return_at');
   const resolvedReturnAt = validatedReturnAt ?? new Date().toISOString();
 
+  // Authoritative server-side late fee recomputation (never blindly trust client late_fee_amount)
+  const { data: linkedAssetRows, error: assetsErr } = await supabase
+    .from('booking_assets')
+    .select('assets(daily_rate)')
+    .eq('booking_id', bookingId);
+  if (assetsErr) throw assetsErr;
+
+  const dailyRateSum = (linkedAssetRows || []).reduce((sum, row) => {
+    const joined = row.assets as { daily_rate: number } | Array<{ daily_rate: number }> | null;
+    const asset = Array.isArray(joined) ? joined[0] : joined;
+    return sum + Number(asset?.daily_rate || 0);
+  }, 0);
+
+  const scheduledReturnStr = existing.return_at || existing.end_date;
+  const serverCalc = calculateLateFee({
+    scheduledEndDate: scheduledReturnStr,
+    actualReturnAt: resolvedReturnAt,
+    dailyRateSum,
+  });
+
   const lateFeeWaived = Boolean(req.body?.late_fee_waived);
-  const rawLateFee = optionalNonNegativeNumber(req.body?.late_fee_amount, 'late_fee_amount') ?? 0;
-  const lateFeeApplied = lateFeeWaived ? 0 : roundMoney(rawLateFee);
-  const calculatedLateFee =
-    optionalNonNegativeNumber(req.body?.calculated_late_fee, 'calculated_late_fee') ?? 0;
+  const lateFeeAdjusted = Boolean(req.body?.late_fee_adjusted);
   const lateFeeNote = optionalString(req.body?.late_fee_note);
   const waiveReason = optionalString(req.body?.waive_reason);
+  const hasClientFee = req.body?.late_fee_amount !== undefined && req.body?.late_fee_amount !== null && req.body?.late_fee_amount !== '';
+  const clientLateFee = hasClientFee
+    ? roundMoney(optionalNonNegativeNumber(req.body?.late_fee_amount, 'late_fee_amount') ?? 0)
+    : undefined;
+
+  let lateFeeApplied: number;
+  if (lateFeeWaived) {
+    lateFeeApplied = 0;
+  } else if (clientLateFee === undefined) {
+    lateFeeApplied = serverCalc.isLate ? serverCalc.calculatedFee : 0;
+  } else if (clientLateFee === serverCalc.calculatedFee) {
+    lateFeeApplied = serverCalc.calculatedFee;
+  } else if (lateFeeAdjusted && lateFeeNote) {
+    lateFeeApplied = clientLateFee;
+  } else {
+    throw new HttpError(
+      400,
+      `Late fee mismatch: server calculated ₹${serverCalc.calculatedFee} (${serverCalc.billableOverdueHours}h billable overdue). Refresh and try again, or provide an explicit adjustment reason.`,
+    );
+  }
 
   const updates: BookingUpdate = {
     status: 'Completed',
@@ -1160,15 +1429,21 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
   }> = [];
 
   if (lateFeeApplied > 0) {
+    const defaultNote =
+      lateFeeAdjusted && clientLateFee !== serverCalc.calculatedFee
+        ? `Late return fee adjusted (calculated ₹${serverCalc.calculatedFee}): ${lateFeeNote}`
+        : lateFeeNote ||
+          `Late return fee: ${serverCalc.billableOverdueHours}h billable past 60m grace`;
     ledgerEntries.push({
       kind: 'late_fee',
       amount: lateFeeApplied,
       method: 'System',
       paid_at: resolvedReturnAt,
-      note: lateFeeNote || 'Late return fee recorded on return',
+      note: defaultNote,
     });
   } else if (lateFeeWaived) {
-    const calcLabel = calculatedLateFee > 0 ? ` (calculated ₹${Math.round(calculatedLateFee)})` : '';
+    const calcLabel =
+      serverCalc.calculatedFee > 0 ? ` (calculated ₹${Math.round(serverCalc.calculatedFee)})` : '';
     const auditLine = waiveReason
       ? `Late fee waived${calcLabel}: ${waiveReason}`
       : `Late fee waived${calcLabel}`;
@@ -1188,7 +1463,7 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
     if (isRpcMissingError(rpcError)) {
       throw new HttpError(
         500,
-        'Database migration 20261224_handover_return_timestamps.sql must be applied before returning bookings.',
+        'Database migration 20261230_booking_pickup_return_time.sql must be applied before returning bookings.',
       );
     }
     throw rpcError || new HttpError(500, 'Failed to return booking.');
@@ -1199,8 +1474,9 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
     tenantId,
     bookingId,
     'Completed',
-    existing.start_date,
+    existing.pickup_at || existing.start_date,
     existing.actual_handover_at,
+    existing.booking_timezone,
   );
 
   const ledger = await getBookingLedger(supabase, tenantId, bookingId);
@@ -1210,5 +1486,7 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
     ledger,
     lateFeeApplied,
     lateFeeWaived,
+    calculatedLateFee: serverCalc.calculatedFee,
+    billableOverdueHours: serverCalc.billableOverdueHours,
   });
 });

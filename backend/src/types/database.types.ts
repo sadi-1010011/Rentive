@@ -124,6 +124,11 @@ export type Database = {
           share_token: string | null;
           actual_handover_at: string | null;
           actual_return_at: string | null;
+          pickup_at: string | null;
+          return_at: string | null;
+          booking_timezone: string | null;
+          is_legacy_migrated: boolean | null;
+          pricing_days_snapshot: number | null;
           place_of_supply: string | null;
           tax_type: string | null;
           shop_state: string | null;
@@ -159,6 +164,11 @@ export type Database = {
           share_token?: string | null;
           actual_handover_at?: string | null;
           actual_return_at?: string | null;
+          pickup_at?: string | null;
+          return_at?: string | null;
+          booking_timezone?: string | null;
+          is_legacy_migrated?: boolean | null;
+          pricing_days_snapshot?: number | null;
           place_of_supply?: string | null;
           tax_type?: string | null;
           shop_state?: string | null;
@@ -194,6 +204,11 @@ export type Database = {
           share_token?: string | null;
           actual_handover_at?: string | null;
           actual_return_at?: string | null;
+          pickup_at?: string | null;
+          return_at?: string | null;
+          booking_timezone?: string | null;
+          is_legacy_migrated?: boolean | null;
+          pricing_days_snapshot?: number | null;
           place_of_supply?: string | null;
           tax_type?: string | null;
           shop_state?: string | null;
@@ -538,6 +553,8 @@ export type Database = {
           date: string;
           description: string | null;
           id: string;
+          scheduled_end_at: string | null;
+          scheduled_start_at: string | null;
           status: string | null;
           technician: string | null;
           updated_at: string | null;
@@ -549,6 +566,8 @@ export type Database = {
           date?: string;
           description?: string | null;
           id?: string;
+          scheduled_end_at?: string | null;
+          scheduled_start_at?: string | null;
           status?: string | null;
           technician?: string | null;
           updated_at?: string | null;
@@ -560,6 +579,8 @@ export type Database = {
           date?: string;
           description?: string | null;
           id?: string;
+          scheduled_end_at?: string | null;
+          scheduled_start_at?: string | null;
           status?: string | null;
           technician?: string | null;
           updated_at?: string | null;

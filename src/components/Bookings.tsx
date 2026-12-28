@@ -39,13 +39,22 @@ import {
 } from '@/hooks/queries';
 import { toast } from '@/hooks/useToast';
 import {
+  calculateBillableDuration,
   calculateBookingPricing,
   filterBookingsByQueryAndTab,
   formatDateTimeLocalInput,
+  formatShopDateTime,
+  formatShopRange,
+  formatShopTime,
   getBookingAssetIssue,
   getConflictingAssetIds,
+  getDefaultPickupReturn,
+  getShopDateKey,
+  getShopTimeInput,
+  isBookingOverdueReturn,
   resolveGstState,
-  toLocalDateWithTime,
+  resolveShopTimezone,
+  safeParseShopLocalToUtcIso,
   type BookingsTab,
 } from '@/lib/domain';
 import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
@@ -60,7 +69,6 @@ import {
   isBookingUpcoming,
   parseLocalDate,
   toLocalDateKey,
-  toSafeDateISO,
 } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type {
@@ -153,30 +161,44 @@ export default function Bookings() {
     return [];
   });
 
-  const initialStartDateObj = useMemo(() => {
+  const shopTzInfo = useMemo(() => resolveShopTimezone(user?.timezone), [user?.timezone]);
+  const shopTz = shopTzInfo.timezone;
+
+  const initialDefaults = useMemo(() => {
+    const def = getDefaultPickupReturn(new Date(), shopTz);
     const paramStart = searchParams.get('startDate');
+    const paramEnd = searchParams.get('endDate');
+    let startObj = parseLocalDate(def.pickupDate);
+    let endObj = parseLocalDate(def.returnDate);
     if (paramStart) {
       const parsed = parseLocalDate(paramStart);
-      if (!isNaN(parsed.getTime())) return parsed;
+      if (!isNaN(parsed.getTime())) {
+        startObj = parsed;
+        if (!paramEnd) {
+          endObj = new Date(parsed);
+          endObj.setDate(endObj.getDate() + 1);
+        }
+      }
     }
-    return new Date();
-  }, [searchParams]);
-
-  const [currentMonthView, setCurrentMonthView] = useState(
-    () => new Date(initialStartDateObj.getFullYear(), initialStartDateObj.getMonth(), 1),
-  );
-  const [startDate, setStartDate] = useState(() => formatDate(initialStartDateObj));
-  const [endDate, setEndDate] = useState(() => {
-    const paramEnd = searchParams.get('endDate');
     if (paramEnd) {
       const parsedEnd = parseLocalDate(paramEnd);
-      if (!isNaN(parsedEnd.getTime())) return formatDate(parsedEnd);
-      return paramEnd;
+      if (!isNaN(parsedEnd.getTime())) endObj = parsedEnd;
     }
-    const d = new Date(initialStartDateObj);
-    d.setDate(d.getDate() + 3);
-    return formatDate(d);
-  });
+    return {
+      startObj,
+      endObj,
+      pickupTime: def.pickupTime,
+      returnTime: def.returnTime,
+    };
+  }, [searchParams, shopTz]);
+
+  const [currentMonthView, setCurrentMonthView] = useState(
+    () => new Date(initialDefaults.startObj.getFullYear(), initialDefaults.startObj.getMonth(), 1),
+  );
+  const [startDate, setStartDate] = useState(() => formatDate(initialDefaults.startObj));
+  const [endDate, setEndDate] = useState(() => formatDate(initialDefaults.endObj));
+  const [pickupTime, setPickupTime] = useState(() => initialDefaults.pickupTime);
+  const [returnTime, setReturnTime] = useState(() => initialDefaults.returnTime);
 
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('Delivery');
   const [insuranceType, setInsuranceType] = useState<InsuranceType>('None');
@@ -330,10 +352,38 @@ export default function Bookings() {
     return () => setMobileDockHidden(false);
   }, [isWizardOverlayActive, setMobileDockHidden]);
 
-  const wizardConflictingAssetIds = useMemo(
-    () => getConflictingAssetIds(bookings, startDate, endDate, editingDraftId),
-    [bookings, startDate, endDate, editingDraftId],
+  const pickupDateKey = useMemo(() => {
+    const parsed = parseLocalDate(startDate);
+    if (isNaN(parsed.getTime())) return getShopDateKey(new Date(), shopTz);
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+  }, [startDate, shopTz]);
+
+  const returnDateKey = useMemo(() => {
+    const parsed = parseLocalDate(endDate);
+    if (isNaN(parsed.getTime())) return getShopDateKey(new Date(), shopTz);
+    return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+  }, [endDate, shopTz]);
+
+  const parsedPickupIso = useMemo(
+    () => safeParseShopLocalToUtcIso(pickupDateKey, pickupTime, shopTz),
+    [pickupDateKey, pickupTime, shopTz],
   );
+  const parsedReturnIso = useMemo(
+    () => safeParseShopLocalToUtcIso(returnDateKey, returnTime, shopTz),
+    [returnDateKey, returnTime, shopTz],
+  );
+
+  const pickupIso = parsedPickupIso.iso || '';
+  const returnIso = parsedReturnIso.iso || '';
+  const pickupDisplay = pickupIso ? formatShopDateTime(pickupIso, shopTz) : startDate;
+  const returnDisplay = returnIso ? formatShopDateTime(returnIso, shopTz) : endDate;
+  const pickupTimeLabel = pickupIso ? formatShopTime(pickupIso, shopTz) : pickupTime;
+  const returnTimeLabel = returnIso ? formatShopTime(returnIso, shopTz) : returnTime;
+
+  const wizardConflictingAssetIds = useMemo(() => {
+    if (!pickupIso || !returnIso) return new Set<string>();
+    return getConflictingAssetIds(bookings, pickupIso, returnIso, editingDraftId);
+  }, [bookings, pickupIso, returnIso, editingDraftId]);
 
   // Drop selected items that become unavailable for newly chosen dates (side-effect outside state updater)
   useEffect(() => {
@@ -346,7 +396,7 @@ export default function Bookings() {
     );
     if (valid.length !== selectedAssets.length) {
       setSelectedAssets(valid);
-      toast.warning('Removed item(s) unavailable for the newly selected dates.');
+      toast.warning('Removed item(s) unavailable for the newly selected date & time.');
     }
   }, [wizardConflictingAssetIds, showWizard, selectedAssets]);
 
@@ -354,8 +404,8 @@ export default function Bookings() {
     () =>
       calculateBookingPricing({
         assets: selectedAssets,
-        startDate,
-        endDate,
+        startDate: pickupIso || startDate,
+        endDate: returnIso || endDate,
         deliveryType,
         insuranceType,
         discountType,
@@ -373,6 +423,8 @@ export default function Bookings() {
       }),
     [
       selectedAssets,
+      pickupIso,
+      returnIso,
       startDate,
       endDate,
       deliveryType,
@@ -384,21 +436,25 @@ export default function Bookings() {
   );
 
   const isBackdatedStart = useMemo(() => {
+    if (pickupIso) {
+      return new Date(pickupIso).getTime() < Date.now();
+    }
     const startKey = toLocalDateKey(startDate);
     const todayKey = toLocalDateKey();
     return Boolean(startKey && todayKey && startKey < todayKey);
-  }, [startDate]);
+  }, [pickupIso, startDate]);
 
-  // Auto-check "Already handed over" whenever startDate moves into the past (backdated walk-in)
+  // Auto-check "Already handed over" whenever pickup date-time moves into the past (backdated walk-in)
   useEffect(() => {
     if (isBackdatedStart) {
       setAlreadyHandedOver(true);
-      setActualHandoverAt(formatDateTimeLocalInput(toLocalDateWithTime(startDate)));
+      const handoverDate = pickupIso ? new Date(pickupIso) : new Date();
+      setActualHandoverAt(formatDateTimeLocalInput(handoverDate));
     } else {
       setAlreadyHandedOver(false);
       setActualHandoverAt('');
     }
-  }, [isBackdatedStart, startDate]);
+  }, [isBackdatedStart, pickupIso]);
 
   const advanceNum = parseFloat(advanceCollected) || 0;
   const depositNum = parseFloat(depositCollected) || 0;
@@ -412,7 +468,6 @@ export default function Bookings() {
   );
 
   const bookingSummary = useMemo(() => {
-    const todayKey = toLocalDateKey();
     let upcoming = 0;
     let active = 0;
     let completed = 0;
@@ -438,16 +493,18 @@ export default function Bookings() {
 
       if (b.status === 'Completed' || b.status === 'Cancelled' || b.status === 'Draft') continue;
 
-      const sKey = toLocalDateKey(b.rawStartDate || b.startDate);
-      const eKey = toLocalDateKey(b.rawEndDate || b.endDate);
+      const bTz = resolveShopTimezone(b.bookingTimezone || shopTz).timezone;
+      const bTodayKey = getShopDateKey(new Date(), bTz);
+      const sKey = getShopDateKey(b.pickupAt || b.rawStartDate || b.startDate, bTz);
+      const eKey = getShopDateKey(b.returnAt || b.rawEndDate || b.endDate, bTz);
 
-      if (sKey === todayKey && !['Active', 'Out for Delivery'].includes(b.status)) {
+      if (sKey === bTodayKey && !['Active', 'Out for Delivery'].includes(b.status)) {
         todayHandovers++;
       }
-      if (eKey === todayKey && ['Active', 'Out for Delivery'].includes(b.status)) {
+      if (eKey === bTodayKey && ['Active', 'Out for Delivery'].includes(b.status)) {
         todayReturns++;
       }
-      if (eKey && eKey < todayKey && ['Active', 'Out for Delivery'].includes(b.status)) {
+      if (isBookingOverdueReturn(b)) {
         overdueReturns++;
       }
       if (b.status === 'Overdue Payment') {
@@ -466,7 +523,7 @@ export default function Bookings() {
       overduePayments,
       urgentCount: overdueReturns + overduePayments,
     };
-  }, [bookings]);
+  }, [bookings, shopTz]);
 
   const handleTabChange = (tab: BookingsTab) => {
     if (tab === activeTab) return;
@@ -481,16 +538,18 @@ export default function Bookings() {
   };
 
   const resetWizardState = (explicitCustomer: Customer | null = null) => {
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const def = getDefaultPickupReturn(new Date(), shopTz);
+    const startObj = parseLocalDate(def.pickupDate);
+    const endObj = parseLocalDate(def.returnDate);
     setEditingDraftId(null);
     setWizardStep(1);
     setSelectedCustomer(explicitCustomer);
     setSelectedAssets([]);
-    setStartDate(formatDate(today));
-    setEndDate(formatDate(tomorrow));
-    setCurrentMonthView(new Date(today.getFullYear(), today.getMonth(), 1));
+    setStartDate(formatDate(startObj));
+    setEndDate(formatDate(endObj));
+    setPickupTime(def.pickupTime);
+    setReturnTime(def.returnTime);
+    setCurrentMonthView(new Date(startObj.getFullYear(), startObj.getMonth(), 1));
     setDeliveryType('Pickup');
     setPaymentMethod('Cash');
     setDiscountType('Percentage');
@@ -527,8 +586,30 @@ export default function Bookings() {
   const handleConfirmBooking = (isDraft: boolean = false) => {
     if (!selectedCustomer || selectedAssets.length === 0) return;
 
-    const safeStart = toSafeDateISO(startDate);
-    const safeEnd = toSafeDateISO(endDate);
+    if (shopTzInfo.requiresConfirmation && !editingDraftId) {
+      toast.error(
+        shopTzInfo.original
+          ? `Your shop timezone (${shopTzInfo.original}) is ambiguous. Confirm an IANA timezone in Settings before creating new bookings.`
+          : 'Please confirm your shop timezone in Settings before creating new bookings.',
+      );
+      return;
+    }
+
+    if (parsedPickupIso.error || !pickupIso) {
+      toast.error(parsedPickupIso.error || 'Please choose a valid pickup date and time.');
+      return;
+    }
+    if (parsedReturnIso.error || !returnIso) {
+      toast.error(parsedReturnIso.error || 'Please choose a valid return date and time.');
+      return;
+    }
+    if (new Date(returnIso).getTime() <= new Date(pickupIso).getTime()) {
+      toast.error('Return date & time must be strictly after pickup date & time.');
+      return;
+    }
+
+    const safeStart = pickupIso;
+    const safeEnd = returnIso;
     const shouldHandoverNow = !isDraft && isBackdatedStart && alreadyHandedOver;
     const finalStatus = isDraft
       ? 'Draft'
@@ -556,6 +637,9 @@ export default function Bookings() {
       asset_ids: selectedAssets.map((a) => a.id),
       start_date: safeStart,
       end_date: safeEnd,
+      pickup_at: safeStart,
+      return_at: safeEnd,
+      booking_timezone: shopTz,
       status: finalStatus,
       total_amount: pricing.total,
       delivery_type: deliveryType,
@@ -583,6 +667,11 @@ export default function Bookings() {
       assetName: selectedAssets[0]?.name || 'Multiple Items',
       rawStartDate: safeStart,
       rawEndDate: safeEnd,
+      pickupAt: safeStart,
+      returnAt: safeEnd,
+      bookingTimezone: apiBooking?.booking_timezone ?? shopTz,
+      isLegacyMigrated: false,
+      pricingDaysSnapshot: pricing.days,
       actualHandoverAt: resolvedHandoverIso,
       startDate: formatDate(safeStart),
       endDate: formatDate(safeEnd),
@@ -624,6 +713,8 @@ export default function Bookings() {
         asset_ids: selectedAssets.map((a) => a.id),
         start_date: safeStart,
         end_date: safeEnd,
+        pickup_at: safeStart,
+        return_at: safeEnd,
         status: finalStatus,
         total_amount: pricing.total,
         delivery_type: deliveryType,
@@ -680,17 +771,22 @@ export default function Bookings() {
     setEditingDraftId(booking.id);
     setSelectedCustomer(matchedCustomer);
     setSelectedAssets(matchedAssets);
-    if (booking.rawStartDate) {
-      const parsed = parseLocalDate(booking.rawStartDate);
+    const editTz = resolveShopTimezone(booking.bookingTimezone || shopTz).timezone;
+    const editPickupIso = booking.pickupAt || booking.rawStartDate;
+    const editReturnIso = booking.returnAt || booking.rawEndDate;
+    if (editPickupIso) {
+      const parsed = parseLocalDate(getShopDateKey(editPickupIso, editTz));
       if (!isNaN(parsed.getTime())) {
         setStartDate(formatDate(parsed));
+        setPickupTime(getShopTimeInput(editPickupIso, editTz));
         setCurrentMonthView(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
       }
     }
-    if (booking.rawEndDate) {
-      const parsedEnd = parseLocalDate(booking.rawEndDate);
+    if (editReturnIso) {
+      const parsedEnd = parseLocalDate(getShopDateKey(editReturnIso, editTz));
       if (!isNaN(parsedEnd.getTime())) {
         setEndDate(formatDate(parsedEnd));
+        setReturnTime(getShopTimeInput(editReturnIso, editTz));
       }
     }
     setDeliveryType(booking.deliveryType || 'Pickup');
@@ -1069,6 +1165,9 @@ export default function Bookings() {
                 selectedAssets={selectedAssets}
                 startDate={startDate}
                 endDate={endDate}
+                pickupDisplay={pickupDisplay}
+                returnDisplay={returnDisplay}
+                durationLabel={pricing.durationLabel}
                 durationDays={pricing.days}
                 currencySymbol={currencySymbol}
                 showMobilePortal={showMobilePortal}
@@ -1091,6 +1190,9 @@ export default function Bookings() {
               <DetailsStep
                 startDate={startDate}
                 endDate={endDate}
+                pickupDisplay={pickupDisplay}
+                returnDisplay={returnDisplay}
+                durationLabel={pricing.durationLabel}
                 durationDays={pricing.days}
                 deliveryType={deliveryType}
                 advanceCollected={advanceCollected}
@@ -1131,6 +1233,9 @@ export default function Bookings() {
                 selectedAssets={selectedAssets}
                 startDate={startDate}
                 endDate={endDate}
+                pickupTimeLabel={pickupTimeLabel}
+                returnTimeLabel={returnTimeLabel}
+                durationLabel={pricing.durationLabel}
                 durationDays={pricing.days}
                 deliveryType={deliveryType}
                 discountType={discountType}
@@ -1177,11 +1282,18 @@ export default function Bookings() {
           isOpen={showCalendarPicker}
           startDate={startDate}
           endDate={endDate}
+          pickupTime={pickupTime}
+          returnTime={returnTime}
+          timezone={shopTz}
           currentMonthView={currentMonthView}
           onMonthChange={setCurrentMonthView}
-          onChangeRange={(nextStart, nextEnd) => {
+          onChangeRange={(nextStart, nextEnd, times) => {
             setStartDate(nextStart);
             setEndDate(nextEnd);
+            if (times) {
+              setPickupTime(times.pickupTime);
+              setReturnTime(times.returnTime);
+            }
           }}
           onClose={() => setShowCalendarPicker(false)}
         />
@@ -1198,10 +1310,26 @@ export default function Bookings() {
                 tier: lastCreatedBooking.customerTier,
               }
             : selectedCustomer;
+          const successPickup = lastCreatedBooking?.pickupAt || lastCreatedBooking?.rawStartDate;
+          const successReturn = lastCreatedBooking?.returnAt || lastCreatedBooking?.rawEndDate;
+          const successPeriodLabel =
+            successPickup && successReturn
+              ? formatShopRange(
+                  successPickup,
+                  successReturn,
+                  lastCreatedBooking?.bookingTimezone || shopTz,
+                )
+              : undefined;
+          const successDurationLabel =
+            successPickup && successReturn
+              ? calculateBillableDuration(successPickup, successReturn).label
+              : undefined;
           return (
             <BookingSuccessView
               customer={confirmationCustomer}
               bookingIds={lastCreatedBookingIds}
+              periodLabel={successPeriodLabel}
+              durationLabel={successDurationLabel}
               advancePaid={createdLedger?.paymentsCollected ?? lastCreatedBooking?.advancePaid ?? 0}
               securityDeposit={createdLedger?.depositHeld ?? lastCreatedBooking?.securityDeposit ?? 0}
               balanceDue={createdLedger?.amountDue ?? 0}

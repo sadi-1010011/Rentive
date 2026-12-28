@@ -1,4 +1,5 @@
 export * from './bookingPricing';
+export * from './bookingTime';
 export * from './bookingAvailability';
 export * from './assetReconciliation';
 export * from './agenda';

@@ -1,25 +1,61 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Calendar as CalendarIcon } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Calendar as CalendarIcon, Clock } from 'lucide-react';
 import { Button } from '@/components/ui';
-import { formatDate, getInclusiveRentalDays } from '@/lib/utils';
+import {
+  applyDurationPreset,
+  calculateBillableDuration,
+  formatShopRange,
+  getDefaultPickupReturn,
+  getShopDateKey,
+  getTimezoneLabel,
+  resolveShopTimezone,
+  safeParseShopLocalToUtcIso,
+  type DurationPreset,
+} from '@/lib/domain';
+import { formatDate, parseLocalDate } from '@/lib/utils';
 
 interface DateRangePickerModalProps {
   isOpen: boolean;
   startDate: string;
   endDate: string;
+  pickupTime?: string;
+  returnTime?: string;
+  timezone?: string | null;
   currentMonthView: Date;
   onMonthChange: (nextMonth: Date) => void;
-  onChangeRange: (start: string, end: string) => void;
+  onChangeRange: (
+    start: string,
+    end: string,
+    times?: { pickupTime: string; returnTime: string },
+  ) => void;
   onClose: () => void;
 }
 
 const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 
+const PRESETS: Array<{ id: Exclude<DurationPreset, 'custom'>; label: string }> = [
+  { id: '4h', label: '+4h' },
+  { id: '12h', label: '+12h' },
+  { id: '1d', label: '+1 day' },
+  { id: '2d', label: '+2 days' },
+];
+
+function toDateKeyInput(dateStr: string, tz: string): string {
+  const trimmed = (dateStr || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = parseLocalDate(trimmed);
+  if (isNaN(parsed.getTime())) return getShopDateKey(new Date(), tz);
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+}
+
 export function DateRangePickerModal({
   isOpen,
   startDate,
   endDate,
+  pickupTime = '10:00',
+  returnTime = '10:00',
+  timezone,
   currentMonthView,
   onMonthChange,
   onChangeRange,
@@ -27,6 +63,20 @@ export function DateRangePickerModal({
 }: DateRangePickerModalProps) {
   const calendarRef = useRef<HTMLDivElement>(null);
   const [isSelectingEndDate, setIsSelectingEndDate] = useState(false);
+  const [activePreset, setActivePreset] = useState<DurationPreset>('custom');
+  const [localPickupTime, setLocalPickupTime] = useState(pickupTime);
+  const [localReturnTime, setLocalReturnTime] = useState(returnTime);
+
+  const tz = resolveShopTimezone(timezone).timezone;
+  const tzLabel = getTimezoneLabel(tz);
+
+  useEffect(() => {
+    if (isOpen) {
+      setLocalPickupTime(pickupTime || '10:00');
+      setLocalReturnTime(returnTime || '10:00');
+      setActivePreset('custom');
+    }
+  }, [isOpen, pickupTime, returnTime]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -48,6 +98,34 @@ export function DateRangePickerModal({
     };
   }, [isOpen, onClose]);
 
+  const startKey = toDateKeyInput(startDate, tz);
+  const endKey = toDateKeyInput(endDate, tz);
+
+  const parsedPickup = useMemo(
+    () => safeParseShopLocalToUtcIso(startKey, localPickupTime, tz),
+    [startKey, localPickupTime, tz],
+  );
+  const parsedReturn = useMemo(
+    () => safeParseShopLocalToUtcIso(endKey, localReturnTime, tz),
+    [endKey, localReturnTime, tz],
+  );
+
+  const validationError = useMemo(() => {
+    if (parsedPickup.error) return `Pickup: ${parsedPickup.error}`;
+    if (parsedReturn.error) return `Return: ${parsedReturn.error}`;
+    if (parsedPickup.iso && parsedReturn.iso) {
+      if (new Date(parsedReturn.iso).getTime() <= new Date(parsedPickup.iso).getTime()) {
+        return 'Return date & time must be after pickup date & time.';
+      }
+    }
+    return null;
+  }, [parsedPickup, parsedReturn]);
+
+  const duration = useMemo(() => {
+    if (!parsedPickup.iso || !parsedReturn.iso || validationError) return null;
+    return calculateBillableDuration(parsedPickup.iso, parsedReturn.iso);
+  }, [parsedPickup.iso, parsedReturn.iso, validationError]);
+
   if (!isOpen) return null;
 
   const year = currentMonthView.getFullYear();
@@ -58,18 +136,31 @@ export function DateRangePickerModal({
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const startD = new Date(startDate);
+  const startD = parseLocalDate(startDate);
   startD.setHours(0, 0, 0, 0);
-  const endD = new Date(endDate);
+  const endD = parseLocalDate(endDate);
   endD.setHours(0, 0, 0, 0);
 
-  const durationDays = getInclusiveRentalDays(startDate, endDate);
+  const emitChange = (s: string, e: string, pTime: string, rTime: string) => {
+    onChangeRange(s, e, { pickupTime: pTime, returnTime: rTime });
+  };
+
+  const handlePreset = (preset: Exclude<DurationPreset, 'custom'>) => {
+    const baseIso = parsedPickup.iso;
+    if (!baseIso) return;
+    const applied = applyDurationPreset(baseIso, preset, tz);
+    const formattedEnd = formatDate(parseLocalDate(applied.returnDate));
+    setLocalReturnTime(applied.returnTime);
+    setActivePreset(preset);
+    setIsSelectingEndDate(false);
+    emitChange(startDate, formattedEnd, localPickupTime, applied.returnTime);
+  };
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Select booking dates"
+      aria-label="Select booking date and time"
       className="bg-surface-alt/80 fixed inset-0 z-100 backdrop-blur-sm"
     >
       <div
@@ -85,12 +176,109 @@ export function DateRangePickerModal({
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          <h1 className="text-brand text-lg font-bold sm:text-xl">Select Dates</h1>
+          <div className="text-center">
+            <h1 className="text-brand text-lg font-bold sm:text-xl">Pickup &amp; Return</h1>
+            <p className="text-ink-muted text-[11px] font-medium">
+              Shop time: {tz} ({tzLabel})
+            </p>
+          </div>
           <div className="w-9" />
         </header>
 
-        <div className="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-6">
-          <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
+          {/* Quick Presets */}
+          <div className="space-y-2">
+            <span className="text-ink-muted block text-[10px] font-bold tracking-wider uppercase">
+              Quick Duration Presets
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handlePreset(preset.id)}
+                  className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                    activePreset === preset.id
+                      ? 'bg-brand text-brand-contrast border-brand shadow-xs'
+                      : 'bg-surface border-edge-strong text-ink hover:border-brand'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setActivePreset('custom')}
+                className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                  activePreset === 'custom'
+                    ? 'bg-brand-tint text-brand border-brand/40'
+                    : 'bg-surface border-edge-strong text-ink-secondary hover:border-brand'
+                }`}
+              >
+                Custom
+              </button>
+            </div>
+          </div>
+
+          {/* Exact Time Inputs */}
+          <div className="bg-surface-field border-edge grid grid-cols-1 gap-3 rounded-2xl border p-3.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label
+                htmlFor="wizard-pickup-time"
+                className="text-ink-muted flex items-center gap-1.5 text-[10px] font-bold tracking-wider uppercase"
+              >
+                <Clock className="text-brand h-3.5 w-3.5" />
+                Pickup Time ({startDate})
+              </label>
+              <input
+                id="wizard-pickup-time"
+                type="time"
+                value={localPickupTime}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setLocalPickupTime(next);
+                  setActivePreset('custom');
+                  emitChange(startDate, endDate, next, localReturnTime);
+                }}
+                className="border-edge-strong bg-surface text-ink focus:border-brand h-10 w-full rounded-xl border px-3 text-sm font-semibold tabular-nums outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="wizard-return-time"
+                className="text-ink-muted flex items-center gap-1.5 text-[10px] font-bold tracking-wider uppercase"
+              >
+                <Clock className="text-brand h-3.5 w-3.5" />
+                Return Time ({endDate})
+              </label>
+              <input
+                id="wizard-return-time"
+                type="time"
+                value={localReturnTime}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setLocalReturnTime(next);
+                  setActivePreset('custom');
+                  emitChange(startDate, endDate, localPickupTime, next);
+                }}
+                className="border-edge-strong bg-surface text-ink focus:border-brand h-10 w-full rounded-xl border px-3 text-sm font-semibold tabular-nums outline-none"
+              />
+            </div>
+          </div>
+
+          {validationError && (
+            <div
+              role="alert"
+              className="border-danger-border bg-danger-tint text-danger flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{validationError}</span>
+            </div>
+          )}
+
+          {/* Month Header */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center justify-between gap-2.5 sm:justify-start sm:gap-4">
               <h2 className="text-ink truncate text-lg font-bold sm:text-2xl">
                 {currentMonthView.toLocaleDateString('en-US', {
@@ -124,8 +312,11 @@ export function DateRangePickerModal({
                   const yday = new Date();
                   yday.setDate(yday.getDate() - 1);
                   onMonthChange(new Date(yday.getFullYear(), yday.getMonth(), 1));
-                  const dateStr = formatDate(yday);
-                  onChangeRange(dateStr, formatDate(new Date()));
+                  const sStr = formatDate(yday);
+                  const eStr = formatDate(new Date());
+                  setLocalPickupTime('10:00');
+                  setLocalReturnTime('10:00');
+                  emitChange(sStr, eStr, '10:00', '10:00');
                   setIsSelectingEndDate(false);
                 }}
                 className="border-edge-strong text-ink-secondary bg-surface hover:bg-surface-muted shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-bold transition-colors"
@@ -135,15 +326,20 @@ export function DateRangePickerModal({
               <button
                 type="button"
                 onClick={() => {
-                  const todayDate = new Date();
-                  onMonthChange(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
-                  const dateStr = formatDate(todayDate);
-                  onChangeRange(dateStr, dateStr);
-                  setIsSelectingEndDate(true);
+                  const def = getDefaultPickupReturn(new Date(), tz);
+                  const startObj = parseLocalDate(def.pickupDate);
+                  onMonthChange(new Date(startObj.getFullYear(), startObj.getMonth(), 1));
+                  const sStr = formatDate(startObj);
+                  const eStr = formatDate(parseLocalDate(def.returnDate));
+                  setLocalPickupTime(def.pickupTime);
+                  setLocalReturnTime(def.returnTime);
+                  setActivePreset('1d');
+                  emitChange(sStr, eStr, def.pickupTime, def.returnTime);
+                  setIsSelectingEndDate(false);
                 }}
                 className="border-edge-strong text-ink bg-surface hover:bg-surface-muted shrink-0 cursor-pointer rounded-full border px-3.5 py-2 text-xs font-bold transition-colors"
               >
-                Today
+                Next Slot
               </button>
             </div>
           </div>
@@ -178,11 +374,12 @@ export function DateRangePickerModal({
                   type="button"
                   onClick={() => {
                     const dateStr = formatDate(cellDate);
+                    setActivePreset('custom');
                     if (!isSelectingEndDate || cellDate < startD) {
-                      onChangeRange(dateStr, dateStr);
+                      emitChange(dateStr, dateStr, localPickupTime, localReturnTime);
                       setIsSelectingEndDate(true);
                     } else {
-                      onChangeRange(startDate, dateStr);
+                      emitChange(startDate, dateStr, localPickupTime, localReturnTime);
                       setIsSelectingEndDate(false);
                     }
                   }}
@@ -210,23 +407,29 @@ export function DateRangePickerModal({
         </div>
 
         <div className="bg-surface/95 border-edge flex shrink-0 flex-col justify-between gap-3 border-t px-4 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:flex-row sm:items-center md:px-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <div className="flex items-center gap-1.5">
-              <CalendarIcon className="text-brand h-3.5 w-3.5" />
+              <CalendarIcon className="text-brand h-3.5 w-3.5 shrink-0" />
               <span className="text-ink-subtle tabular-nums">
-                <strong className="text-ink">{startDate}</strong> &rarr;{' '}
-                <strong className="text-ink">{endDate}</strong>
+                <strong className="text-ink">
+                  {parsedPickup.iso && parsedReturn.iso
+                    ? formatShopRange(parsedPickup.iso, parsedReturn.iso, tz)
+                    : `${startDate} → ${endDate}`}
+                </strong>
               </span>
             </div>
-            <span className="bg-brand-tint text-brand border-brand/20 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
-              {durationDays} Day{durationDays !== 1 ? 's' : ''}
-            </span>
+            {duration && (
+              <span className="bg-brand-tint text-brand border-brand/20 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
+                {duration.label}
+              </span>
+            )}
           </div>
 
           <Button
             type="button"
             variant="primary"
             size="md"
+            disabled={Boolean(validationError)}
             onClick={onClose}
             className="w-full sm:w-auto sm:min-w-40"
           >

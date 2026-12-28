@@ -9,6 +9,7 @@ import {
   getBookingById,
   getBookingPayments,
   getBookings,
+  quoteBookingChange,
   returnBooking,
   reverseBookingPayment,
   updateBooking,
@@ -20,6 +21,7 @@ router.get('/', getBookings);
 router.get('/:id', getBookingById);
 router.post('/', createBooking);
 router.post('/:id/share-token', ensureBookingShareToken);
+router.post('/:id/quote', quoteBookingChange);
 router.post('/:id/extend', extendBooking);
 router.post('/:id/return', returnBooking);
 router.get('/:id/payments', getBookingPayments);
