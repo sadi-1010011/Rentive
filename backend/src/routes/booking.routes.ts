@@ -10,8 +10,10 @@ import {
   getBookingPayments,
   getBookings,
   quoteBookingChange,
+  regenerateBookingShareToken,
   returnBooking,
   reverseBookingPayment,
+  revokeBookingShareToken,
   updateBooking,
 } from '../controllers/booking.controller';
 
@@ -21,6 +23,8 @@ router.get('/', getBookings);
 router.get('/:id', getBookingById);
 router.post('/', createBooking);
 router.post('/:id/share-token', ensureBookingShareToken);
+router.post('/:id/share-token/regenerate', regenerateBookingShareToken);
+router.delete('/:id/share-token', revokeBookingShareToken);
 router.post('/:id/quote', quoteBookingChange);
 router.post('/:id/extend', extendBooking);
 router.post('/:id/return', returnBooking);

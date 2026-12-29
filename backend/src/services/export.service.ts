@@ -7,10 +7,12 @@ export interface ExportRow {
 export interface WorkspaceExportBundle {
   exportedAt: string;
   tenantId: string;
+  categories: ExportRow[];
   assets: ExportRow[];
   customers: ExportRow[];
   bookings: ExportRow[];
   payments: ExportRow[];
+  maintenanceLogs: ExportRow[];
   invoices: ExportRow[];
 }
 
@@ -20,8 +22,7 @@ export interface WorkspaceExportBundle {
  */
 export function escapeCsvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  let str =
-    typeof value === 'object' ? JSON.stringify(value) : String(value);
+  let str = typeof value === 'object' ? JSON.stringify(value) : String(value);
   if (/^[=+\-@\t\r]/.test(str)) {
     str = `'${str}`;
   }
@@ -39,6 +40,7 @@ function sectionToCsv(title: string, columns: string[], rows: ExportRow[]): stri
 
 export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): string {
   const sections = [
+    sectionToCsv('CATEGORIES', ['id', 'name', 'image_url', 'created_at'], bundle.categories),
     sectionToCsv(
       'ASSETS',
       ['id', 'name', 'sku', 'category_id', 'daily_rate', 'replacement_value', 'health_score', 'status', 'created_at'],
@@ -60,6 +62,11 @@ export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): st
       bundle.payments,
     ),
     sectionToCsv(
+      'MAINTENANCE_LOGS',
+      ['id', 'asset_id', 'description', 'technician', 'cost', 'date', 'scheduled_start_at', 'scheduled_end_at', 'status', 'created_at'],
+      bundle.maintenanceLogs,
+    ),
+    sectionToCsv(
       'INVOICE_METADATA',
       ['invoice_number', 'booking_id', 'status', 'issued_at', 'subtotal', 'discount', 'tax_name', 'tax_rate', 'tax_amount', 'tax_type', 'tax_mode', 'shop_state', 'shop_gstin', 'shop_name', 'shop_address', 'customer_state', 'total_amount', 'place_of_supply'],
       bundle.invoices,
@@ -75,10 +82,12 @@ export function serializeWorkspaceExportToCsv(bundle: WorkspaceExportBundle): st
 export function buildWorkspaceExportBundle(params: {
   tenantId: string;
   invoicePrefix?: string | null;
+  categories?: ExportRow[];
   assets: ExportRow[];
   customers: ExportRow[];
   bookings: ExportRow[];
   payments: ExportRow[];
+  maintenanceLogs?: ExportRow[];
   exportedAt?: string;
 }): WorkspaceExportBundle {
   const prefix = (params.invoicePrefix || 'INV').trim() || 'INV';
@@ -123,10 +132,12 @@ export function buildWorkspaceExportBundle(params: {
   return {
     exportedAt: params.exportedAt ?? new Date().toISOString(),
     tenantId: params.tenantId,
+    categories: params.categories ?? [],
     assets: params.assets,
     customers: params.customers,
     bookings: safeBookings,
     payments: params.payments,
+    maintenanceLogs: params.maintenanceLogs ?? [],
     invoices,
   };
 }

@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
+import { alertFailedWebhook, logEvent } from '../services/observability.service';
 import { getAdminClient } from '../services/supabase';
 import { formatDate } from '../utils/format';
 import {
@@ -26,7 +27,7 @@ import {
   type RazorpayNotes,
 } from '../services/razorpay.service';
 import { asyncHandler, HttpError } from '../utils/httpError';
-import { isValidUuid, requireString, validateEnum } from '../utils/validation';
+import { isValidUuid, requireString, requireUuid, validateEnum } from '../utils/validation';
 
 interface RefundEntity {
   id?: string;
@@ -45,6 +46,7 @@ export interface BillingWebhookDeps {
   isWebhookConfigured?: () => boolean;
   webhookSecret?: string;
   now?: () => Date;
+  onAlertFailedWebhook?: typeof alertFailedWebhook;
 }
 
 function getAssetLimitForPlan(planId: string): number | null {
@@ -259,16 +261,93 @@ export const verifyPayment = asyncHandler(async (req: AuthRequest, res: Response
   });
 });
 
+export const listSubscriptionPayments = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const supabase = getAdminClient();
+
+  const { data, error } = await supabase
+    .from('subscription_payments')
+    .select(
+      'id, plan_id, billing_cycle, amount_paise, currency, status, razorpay_order_id, razorpay_payment_id, receipt_reference, period_start, period_end, paid_at, refunded_at',
+    )
+    .eq('tenant_id', tenantId)
+    .order('paid_at', { ascending: false });
+
+  if (error) {
+    // Gracefully return empty list if Phase 2A migration has not been applied yet
+    if (error.code === '42P01' || error.code === 'PGRST205') {
+      res.json({ payments: [], migrationPending: true });
+      return;
+    }
+    throw error;
+  }
+
+  res.json({ payments: data || [], migrationPending: false });
+});
+
+export const getSubscriptionPaymentReceipt = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const paymentId = requireUuid(req.params.paymentId, 'payment id');
+  const supabase = getAdminClient();
+
+  const [{ data: payment, error: payErr }, { data: profile, error: profErr }] = await Promise.all([
+    supabase
+      .from('subscription_payments')
+      .select(
+        'id, plan_id, billing_cycle, amount_paise, currency, status, razorpay_order_id, razorpay_payment_id, receipt_reference, period_start, period_end, paid_at, refunded_at',
+      )
+      .eq('id', paymentId)
+      .eq('tenant_id', tenantId)
+      .maybeSingle(),
+    supabase
+      .from('profiles')
+      .select('business_name, full_name, business_address, business_email, tax_id')
+      .eq('id', tenantId)
+      .maybeSingle(),
+  ]);
+
+  if (payErr) throw payErr;
+  if (profErr) throw profErr;
+  if (!payment) {
+    throw new HttpError(404, 'Payment receipt not found.');
+  }
+
+  const planMeta =
+    payment.plan_id === 'starter' || payment.plan_id === 'growth' || payment.plan_id === 'business'
+      ? PLAN_CATALOG[payment.plan_id]
+      : null;
+
+  res.json({
+    receiptNumber:
+      payment.receipt_reference || `RCPT-${payment.id.slice(0, 8).toUpperCase()}`,
+    documentType: 'PAYMENT_RECEIPT',
+    isTaxInvoice: false,
+    taxInvoiceNote:
+      'This is a payment receipt confirming your prepaid subscription payment. It is not a GST tax invoice. Contact support if you need a formal tax invoice once available.',
+    renewalMode: 'manual',
+    renewalNote:
+      'Prepaid one-time plan payment. Manual renewal only — your card/UPI will not be auto-charged.',
+    payment,
+    planName: planMeta?.name || payment.plan_id,
+    customer: {
+      businessName: profile?.business_name || '',
+      contactName: profile?.full_name || '',
+      address: profile?.business_address || '',
+      email: profile?.business_email || req.user?.email || '',
+      gstin: profile?.tax_id || '',
+    },
+  });
+});
+
 export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
   const getClient = deps.getClient ?? getAdminClient;
   const checkWebhookConfigured = deps.isWebhookConfigured ?? isRazorpayWebhookConfigured;
   const getNow = deps.now ?? (() => new Date());
+  const notifyFailure = deps.onAlertFailedWebhook ?? alertFailedWebhook;
 
   return asyncHandler(async (req: Request, res: Response) => {
     if (!checkWebhookConfigured()) {
-      process.stderr.write(
-        '[Billing Webhook] Webhook received, but webhook verification is not configured. Returning 503 for retry.\n',
-      );
+      logEvent('warn', 'billing.webhook.unconfigured', {});
       res.status(503).json({ error: PAYMENTS_UNAVAILABLE_MESSAGE });
       return;
     }
@@ -277,9 +356,7 @@ export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
     const rawBody = (req as Request & { rawBody?: string }).rawBody || '';
 
     if (!verifyRazorpayWebhookSignature(rawBody, signature, deps.webhookSecret)) {
-      process.stderr.write(
-        '[Billing Webhook] Rejected webhook request due to invalid signature.\n',
-      );
+      logEvent('warn', 'billing.webhook.invalid_signature', {});
       throw new HttpError(401, 'Invalid webhook signature.');
     }
 
@@ -450,48 +527,34 @@ export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
           pendingOrderId: existingSub?.pending_order_id,
         });
 
-        const { error: upsertErr } = await supabase.from('subscriptions').upsert(
+        const notifTitle = `Upgraded to ${PLAN_CATALOG[validation.planId].name} Plan`;
+        const notifMessage = `Your prepaid ${validation.billingCycle} plan is active through ${formatDate(periodEnd)}. Manual renewal only (no auto-charge).`;
+
+        const { data: rpcResult, error: rpcErr } = await supabase.rpc(
+          'activate_subscription_atomic',
           {
-            tenant_id: validation.tenantId,
-            plan_id: validation.planId,
-            billing_cycle: validation.billingCycle,
-            status: 'active',
-            current_period_start: periodStart,
-            current_period_end: periodEnd,
-            razorpay_order_id: resolvedOrderId,
-            razorpay_payment_id: payment?.id ?? null,
-            last_payment_amount_paise: validation.amountPaise,
-            last_payment_currency: validation.currency,
-            last_receipt_reference: receiptReference,
-            pending_order_id: null,
-            pending_plan_id: null,
-            pending_billing_cycle: null,
-            pending_amount_paise: null,
-            pending_receipt_reference: null,
-            last_payment_status: 'captured',
-            last_payment_error: null,
-            last_payment_failed_at: null,
-            updated_at: nowIso,
+            p_tenant_id: validation.tenantId,
+            p_plan_id: validation.planId,
+            p_billing_cycle: validation.billingCycle,
+            p_amount_paise: validation.amountPaise,
+            p_currency: validation.currency,
+            p_razorpay_order_id: resolvedOrderId,
+            p_razorpay_payment_id: payment?.id ?? null,
+            p_receipt_reference: receiptReference,
+            p_period_start: periodStart,
+            p_period_end: periodEnd,
+            p_notification_title: notifTitle,
+            p_notification_message: notifMessage,
+            p_now: nowIso,
           },
-          { onConflict: 'tenant_id' },
         );
 
-        if (upsertErr) throw upsertErr;
+        if (rpcErr) throw rpcErr;
 
-        const { error: notifErr } = await supabase.from('notifications').insert({
-          tenant_id: validation.tenantId,
-          title: `Upgraded to ${PLAN_CATALOG[validation.planId].name} Plan`,
-          message: `Your ${validation.billingCycle} subscription is now active through ${formatDate(periodEnd)}.`,
-          type: 'success',
-          link: '/profile',
-          is_read: false,
-        });
-
-        if (notifErr) {
-          process.stderr.write(
-            `[Billing Webhook] Notification insert failed for tenant=${validation.tenantId}: ${notifErr.message}\n`,
-          );
-        }
+        const rpcRecord =
+          rpcResult && typeof rpcResult === 'object' && !Array.isArray(rpcResult)
+            ? (rpcResult as { duplicate?: boolean; activated?: boolean })
+            : null;
 
         await updateWebhookEvent(supabase, eventKey, {
           status: 'processed',
@@ -500,6 +563,11 @@ export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
           razorpay_order_id: resolvedOrderId,
           processed_at: nowIso,
         });
+
+        if (rpcRecord?.duplicate) {
+          res.json({ received: true, verified: true, duplicate: true });
+          return;
+        }
 
         res.json({ received: true, verified: true });
         return;
@@ -609,6 +677,21 @@ export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
 
         if (updateErr) throw updateErr;
 
+        if (refundedPaymentId) {
+          const { error: histErr } = await supabase
+            .from('subscription_payments')
+            .update({ status: 'refunded', refunded_at: nowIso })
+            .eq('tenant_id', tenantId)
+            .eq('razorpay_payment_id', refundedPaymentId);
+          if (histErr && histErr.code !== '42P01' && histErr.code !== 'PGRST205') {
+            logEvent('warn', 'billing.webhook.refund_history_update_failed', {
+              tenantId,
+              razorpayPaymentId: refundedPaymentId,
+              reason: histErr.message,
+            });
+          }
+        }
+
         const { error: notifErr } = await supabase.from('notifications').insert({
           tenant_id: tenantId,
           title: 'Payment refunded',
@@ -645,6 +728,14 @@ export function createRazorpayWebhookHandler(deps: BillingWebhookDeps = {}) {
       await updateWebhookEvent(supabase, eventKey, {
         status: 'failed',
         error_message: errMsg.slice(0, 240),
+      });
+      await notifyFailure({
+        eventKey,
+        eventType,
+        reason: errMsg.slice(0, 240),
+        tenantId: safeInitialTenantId,
+        razorpayOrderId: resolvedOrderId,
+        razorpayPaymentId: payment?.id ?? refund?.payment_id ?? null,
       });
       throw err;
     }

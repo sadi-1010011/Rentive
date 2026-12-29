@@ -2,19 +2,22 @@ import { Router } from 'express';
 import {
   createCheckoutOrder,
   getSubscription,
-  handleRazorpayWebhook,
+  getSubscriptionPaymentReceipt,
+  listSubscriptionPayments,
   verifyPayment,
 } from '../controllers/billing.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
 
 const router = Router();
 
-// Public webhook verified strictly via HMAC-SHA256 signature
-router.post('/webhook', handleRazorpayWebhook);
+// Note: POST /api/billing/webhook is mounted directly in src/index.ts BEFORE apiLimiter
+// so HMAC-verified Razorpay webhook retry bursts are never dropped with HTTP 429.
 
 // Protected billing routes
 router.use(requireAuth);
 router.get('/subscription', getSubscription);
+router.get('/payments', listSubscriptionPayments);
+router.get('/payments/:paymentId/receipt', getSubscriptionPaymentReceipt);
 router.post('/checkout', createCheckoutOrder);
 router.post('/verify', verifyPayment);
 

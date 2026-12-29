@@ -136,6 +136,39 @@ export function BookingDetailsModal({
     }
   };
 
+  const handleRegenerateInvoiceLink = async () => {
+    if (!booking || sharingLink) return;
+    setSharingLink(true);
+    try {
+      const token = await bookingsApi.regenerateShareToken(booking.id);
+      const url = `${window.location.origin}${getPublicInvoiceRoute(token)}`;
+      setShareUrl(url);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      }
+      toast.success('New invoice link generated. Previous link revoked.');
+    } catch {
+      toast.error('Could not regenerate invoice link.');
+    } finally {
+      setSharingLink(false);
+    }
+  };
+
+  const handleRevokeInvoiceLink = async () => {
+    if (!booking || sharingLink) return;
+    setSharingLink(true);
+    try {
+      await bookingsApi.revokeShareToken(booking.id);
+      setShareUrl(null);
+      setCopiedLink(false);
+      toast.success('Public invoice link revoked.');
+    } catch {
+      toast.error('Could not revoke invoice link.');
+    } finally {
+      setSharingLink(false);
+    }
+  };
+
   const resolvedDeliveryFee = userBilling?.defaultDeliveryFee ?? DELIVERY_FEE;
 
   const pickupIso = booking ? booking.pickupAt || booking.rawStartDate || booking.startDate : '';
@@ -363,6 +396,32 @@ export function BookingDetailsModal({
                       <Link2 className="text-brand-text h-4 w-4 shrink-0" />
                     )}
                     {copiedLink ? 'Link Copied' : 'Copy Share Link'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={sharingLink}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleRegenerateInvoiceLink();
+                    }}
+                    className="text-ink hover:bg-surface-muted flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <Link2 className="text-ink-muted h-4 w-4 shrink-0" />
+                    Regenerate Link
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={sharingLink}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      void handleRevokeInvoiceLink();
+                    }}
+                    className="text-danger hover:bg-danger-tint flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    <XCircle className="h-4 w-4 shrink-0" />
+                    Revoke Share Link
                   </button>
                 </motion.div>
               )}

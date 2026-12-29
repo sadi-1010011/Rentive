@@ -30,6 +30,7 @@ const PublicInvoicePage = lazy(() => import('./components/pages/PublicInvoicePag
 const NotFoundPage = lazy(() => import('./components/pages/NotFoundPage'));
 const PrivacyPolicy = lazy(() => import('./components/legal/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./components/legal/TermsOfService'));
+const RefundPolicy = lazy(() => import('./components/legal/RefundPolicy'));
 const VerifyEmailPage = lazy(() => import('./components/auth/VerifyEmailPage'));
 const AuthCallbackPage = lazy(() => import('./components/auth/AuthCallbackPage'));
 const ResetPasswordPage = lazy(() => import('./components/auth/ResetPasswordPage'));
@@ -171,6 +172,12 @@ export default function App() {
     content = (
       <Suspense fallback={<PublicRouteSkeleton />}>
         <TermsOfService isAuthenticated={isAuthenticated === true} />
+      </Suspense>
+    );
+  } else if (location.pathname === ROUTES.REFUND) {
+    content = (
+      <Suspense fallback={<PublicRouteSkeleton />}>
+        <RefundPolicy isAuthenticated={isAuthenticated === true} />
       </Suspense>
     );
   } else if (location.pathname.startsWith('/i/')) {

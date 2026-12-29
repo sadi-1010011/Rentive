@@ -46,6 +46,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         html: input.html,
         ...(input.replyTo ? { reply_to: input.replyTo } : {}),
       }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {

@@ -4,7 +4,10 @@ export type AuditAction =
   | 'workspace_export'
   | 'document_view'
   | 'document_delete'
-  | 'account_delete';
+  | 'account_delete'
+  | 'invoice_token_revoke'
+  | 'invoice_token_regenerate'
+  | 'deletion_dry_run';
 
 export interface AuditLogInput {
   tenantId: string;

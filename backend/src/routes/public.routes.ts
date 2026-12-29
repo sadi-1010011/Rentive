@@ -25,9 +25,17 @@ const demoSessionLimiter = rateLimit({
   message: { error: 'Too many demo requests. Please wait a few minutes and try again.' },
 });
 
+export const publicInvoiceLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many invoice requests. Please wait a few minutes and try again.' },
+});
+
 router.post('/demo/session', demoSessionLimiter, createDemoSession);
 router.post('/waitlist', leadLimiter, submitWaitlist);
 router.post('/contact', leadLimiter, submitContactInquiry);
-router.get('/invoices/:token', getPublicInvoiceByToken);
+router.get('/invoices/:token', publicInvoiceLimiter, getPublicInvoiceByToken);
 
 export default router;

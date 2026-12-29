@@ -308,6 +308,68 @@ export type Database = {
         };
         Relationships: [];
       };
+      subscription_payments: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          plan_id: string;
+          billing_cycle: string;
+          amount_paise: number;
+          currency: string;
+          status: string;
+          razorpay_order_id: string | null;
+          razorpay_payment_id: string | null;
+          receipt_reference: string | null;
+          period_start: string;
+          period_end: string;
+          paid_at: string;
+          refunded_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          plan_id: string;
+          billing_cycle: string;
+          amount_paise: number;
+          currency?: string;
+          status?: string;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          receipt_reference?: string | null;
+          period_start: string;
+          period_end: string;
+          paid_at?: string;
+          refunded_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          plan_id?: string;
+          billing_cycle?: string;
+          amount_paise?: number;
+          currency?: string;
+          status?: string;
+          razorpay_order_id?: string | null;
+          razorpay_payment_id?: string | null;
+          receipt_reference?: string | null;
+          period_start?: string;
+          period_end?: string;
+          paid_at?: string;
+          refunded_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscription_payments_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       subscriptions: {
         Row: {
           billing_cycle: string;
@@ -820,6 +882,24 @@ export type Database = {
       };
     };
     Functions: {
+      activate_subscription_atomic: {
+        Args: {
+          p_amount_paise: number;
+          p_billing_cycle: string;
+          p_currency: string;
+          p_notification_message: string;
+          p_notification_title: string;
+          p_now?: string;
+          p_period_end: string;
+          p_period_start: string;
+          p_plan_id: string;
+          p_razorpay_order_id: string | null;
+          p_razorpay_payment_id: string | null;
+          p_receipt_reference: string | null;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       add_payment_ledger_entry_atomic: {
         Args: {
           p_amount: number;

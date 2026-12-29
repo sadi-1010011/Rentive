@@ -23,12 +23,93 @@ interface Row {
 function createMockSupabase(initialSubs: Row[] = []) {
   const tables: Record<string, Row[]> = {
     subscriptions: initialSubs.map((r) => ({ ...r })),
+    subscription_payments: [],
     billing_webhook_events: [],
     notifications: [],
   };
 
   function matches(row: Row, filters: Array<[string, unknown]>) {
     return filters.every(([k, v]) => row[k] === v);
+  }
+
+  // Simulates Postgres row-level FOR UPDATE lock + unique razorpay_payment_id guard
+  async function rpc(name: string, args: Row) {
+    if (name !== 'activate_subscription_atomic') {
+      return { data: null, error: { code: 'PGRST202', message: `Unknown RPC ${name}` } };
+    }
+    const tenantId = String(args.p_tenant_id);
+    const paymentId = (args.p_razorpay_payment_id as string | null) ?? null;
+
+    let sub = tables.subscriptions.find((r) => r.tenant_id === tenantId);
+    if (!sub) {
+      sub = {
+        id: `sub_${tables.subscriptions.length + 1}`,
+        tenant_id: tenantId,
+        plan_id: 'trial',
+        billing_cycle: 'monthly',
+        status: 'trialing',
+      };
+      tables.subscriptions.push(sub);
+    }
+
+    if (sub.status === 'active' && paymentId && sub.razorpay_payment_id === paymentId) {
+      return { data: { activated: false, duplicate: true }, error: null };
+    }
+    if (paymentId && tables.subscription_payments.some((p) => p.razorpay_payment_id === paymentId)) {
+      return { data: { activated: false, duplicate: true }, error: null };
+    }
+
+    const paymentRowId = `sp_${tables.subscription_payments.length + 1}`;
+    tables.subscription_payments.push({
+      id: paymentRowId,
+      tenant_id: tenantId,
+      plan_id: args.p_plan_id,
+      billing_cycle: args.p_billing_cycle,
+      amount_paise: args.p_amount_paise,
+      currency: args.p_currency || 'INR',
+      status: 'captured',
+      razorpay_order_id: args.p_razorpay_order_id ?? null,
+      razorpay_payment_id: paymentId,
+      receipt_reference: args.p_receipt_reference ?? null,
+      period_start: args.p_period_start,
+      period_end: args.p_period_end,
+      paid_at: args.p_now ?? FIXED_NOW.toISOString(),
+      refunded_at: null,
+    });
+
+    Object.assign(sub, {
+      plan_id: args.p_plan_id,
+      billing_cycle: args.p_billing_cycle,
+      status: 'active',
+      current_period_start: args.p_period_start,
+      current_period_end: args.p_period_end,
+      razorpay_order_id: args.p_razorpay_order_id ?? null,
+      razorpay_payment_id: paymentId,
+      last_payment_amount_paise: args.p_amount_paise,
+      last_payment_currency: args.p_currency || 'INR',
+      last_receipt_reference: args.p_receipt_reference ?? null,
+      pending_order_id: null,
+      pending_plan_id: null,
+      pending_billing_cycle: null,
+      pending_amount_paise: null,
+      pending_receipt_reference: null,
+      last_payment_status: 'captured',
+      last_payment_error: null,
+      last_payment_failed_at: null,
+      updated_at: args.p_now ?? FIXED_NOW.toISOString(),
+    });
+
+    tables.notifications.push({
+      id: `notif_${tables.notifications.length + 1}`,
+      tenant_id: tenantId,
+      title: args.p_notification_title,
+      message: args.p_notification_message,
+      type: 'success',
+      link: '/profile',
+      is_read: false,
+    });
+
+    return { data: { activated: true, duplicate: false, payment_record_id: paymentRowId }, error: null };
   }
 
   function from(table: string) {
@@ -101,7 +182,7 @@ function createMockSupabase(initialSubs: Row[] = []) {
   }
 
   return {
-    client: { from } as unknown as Parameters<typeof createRazorpayWebhookHandler>[0] extends {
+    client: { from, rpc } as unknown as Parameters<typeof createRazorpayWebhookHandler>[0] extends {
       getClient?: () => infer T;
     }
       ? T
@@ -608,6 +689,77 @@ describe('POST /api/billing/webhook (HTTP raw-body + idempotency)', () => {
       assert.equal(sub.last_receipt_reference, 'rnt_aafc04c7_replay');
       assert.equal(sub.last_payment_amount_paise, 99900);
       assert.equal(sub.last_payment_currency, 'INR');
+    });
+  });
+
+  it('concurrent payment.captured + order.paid activates once, writes 1 payment row, and inserts 1 notification', async () => {
+    const mock = createMockSupabase([trialSubscriptionRow()]);
+    const handler = createRazorpayWebhookHandler({
+      getClient: () => mock.client,
+      isWebhookConfigured: () => true,
+      webhookSecret: WEBHOOK_SECRET,
+      now: () => FIXED_NOW,
+    });
+
+    await withWebhookServer(handler, async (baseUrl) => {
+      const paymentEntity = {
+        id: 'pay_concurrent_1',
+        order_id: 'order_UFd3Pn4U5QvyHt',
+        amount: 99900,
+        currency: 'INR',
+        status: 'captured',
+        notes: { tenant_id: TENANT_A, plan_id: 'starter', billing_cycle: 'monthly' },
+      };
+
+      const [r1, r2] = await Promise.all([
+        postWebhook(
+          baseUrl,
+          { event: 'payment.captured', payload: { payment: { entity: paymentEntity } } },
+          { eventId: 'evt_conc_cap' },
+        ),
+        postWebhook(
+          baseUrl,
+          {
+            event: 'order.paid',
+            payload: {
+              payment: { entity: paymentEntity },
+              order: { entity: { id: 'order_UFd3Pn4U5QvyHt', receipt: 'rnt_conc_1' } },
+            },
+          },
+          { eventId: 'evt_conc_ord' },
+        ),
+      ]);
+
+      assert.equal(r1.status, 200);
+      assert.equal(r2.status, 200);
+      const duplicateCount = [r1, r2].filter((r) => r.json.duplicate === true).length;
+      assert.equal(duplicateCount, 1);
+      assert.equal(mock.tables.subscription_payments.length, 1);
+      assert.equal(mock.tables.notifications.length, 1);
+      assert.equal(mock.tables.subscriptions[0].current_period_end, '2027-01-25T02:00:00.000Z');
+
+      // Refund updates both subscription and payment history accurately
+      const refundRes = await postWebhook(
+        baseUrl,
+        {
+          event: 'refund.processed',
+          payload: {
+            refund: {
+              entity: {
+                id: 'rfnd_1',
+                payment_id: 'pay_concurrent_1',
+                notes: { tenant_id: TENANT_A },
+              },
+            },
+          },
+        },
+        { eventId: 'evt_refund_1' },
+      );
+      assert.equal(refundRes.status, 200);
+      assert.equal(refundRes.json.ignored, undefined, `Unexpected ignored: ${JSON.stringify(refundRes.json)}`);
+      assert.equal(mock.tables.subscriptions[0].last_payment_status, 'refunded');
+      assert.equal(mock.tables.subscription_payments[0].status, 'refunded');
+      assert.ok(mock.tables.subscription_payments[0].refunded_at);
     });
   });
 });

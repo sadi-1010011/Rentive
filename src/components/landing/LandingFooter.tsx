@@ -1,6 +1,7 @@
 import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants';
+import { LEGAL_CONFIG } from '@/constants/legal';
 import { BRAND_META, SUPPORT_CONTACT } from '@/constants/marketing';
 import { StoreBadges, type AppPlatform } from './StoreBadges';
 
@@ -76,6 +77,11 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
                 </Link>
               </li>
               <li>
+                <Link to={ROUTES.REFUND} className="text-ink-secondary hover:text-ink">
+                  Refund &amp; Cancellation
+                </Link>
+              </li>
+              <li>
                 <Link to={ROUTES.LOGIN} className="text-ink-secondary hover:text-ink">
                   Log In
                 </Link>
@@ -94,11 +100,11 @@ export function LandingFooter({ onOpenComingSoon }: LandingFooterProps) {
             <ul className="space-y-2.5 text-xs">
               <li>
                 <a
-                  href={SUPPORT_CONTACT.mailtoUrl}
+                  href={`mailto:${LEGAL_CONFIG.supportEmail}`}
                   className="text-ink-secondary hover:text-ink inline-flex items-center gap-2 transition-colors"
                 >
                   <Mail className="text-brand-text h-3.5 w-3.5 shrink-0" />
-                  {SUPPORT_CONTACT.email}
+                  {LEGAL_CONFIG.supportEmail}
                 </a>
               </li>
               <li>

@@ -5,11 +5,18 @@ import {
   Check,
   CreditCard,
   Crown,
+  Download,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
-import { billingApi, type BillingSubscriptionResponse } from '@/api';
+import {
+  billingApi,
+  type BillingSubscriptionResponse,
+  type SubscriptionPaymentReceiptResponse,
+  type SubscriptionPaymentRecord,
+} from '@/api';
 import { Button, Card, CardContent } from '@/components/ui';
+import { LEGAL_CONFIG } from '@/constants/legal';
 import { toast } from '@/hooks/useToast';
 import { getStoredBillingCycle, setStoredBillingCycle } from '@/lib/billingPreference';
 import { DEMO_READ_ONLY_MESSAGE } from '@/lib/demoSession';
@@ -77,9 +84,58 @@ function getStatusBadgeClasses(status: string): string {
   }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function downloadPrintableReceipt(receipt: SubscriptionPaymentReceiptResponse): void {
+  const { payment } = receipt;
+  const amountText = formatCurrency(
+    payment.amount_paise / 100,
+    payment.currency === 'INR' || !payment.currency ? '₹' : `${payment.currency} `,
+  );
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Receipt ${escapeHtml(receipt.receiptNumber)}</title>
+<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:40px auto;padding:24px;color:#1c1917;border:1px solid #e7e2d8;border-radius:12px}
+h1{font-size:20px;margin:0 0 4px}.muted{color:#57534e;font-size:12px}.note{background:#fef3c7;border:1px solid #fcd34d;padding:10px 12px;border-radius:8px;font-size:12px;margin:16px 0}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}td{padding:8px 0;border-bottom:1px solid #e7e2d8}.right{text-align:right;font-weight:600}</style></head>
+<body>
+<h1>Rentive — Payment Receipt</h1>
+<p class="muted">Receipt #: ${escapeHtml(receipt.receiptNumber)} · Status: ${escapeHtml(payment.status.toUpperCase())}</p>
+<div class="note"><strong>Not a GST Tax Invoice:</strong> ${escapeHtml(receipt.taxInvoiceNote)}</div>
+<p class="muted"><strong>From:</strong> ${escapeHtml(LEGAL_CONFIG.entityName)} · ${escapeHtml(LEGAL_CONFIG.businessAddress)} · ${escapeHtml(LEGAL_CONFIG.gstin)}</p>
+<p class="muted"><strong>Paid By:</strong> ${escapeHtml(receipt.customer.businessName || receipt.customer.contactName || 'Customer')}${receipt.customer.email ? ` (${escapeHtml(receipt.customer.email)})` : ''}</p>
+<table>
+  <tr><td>Plan</td><td class="right">${escapeHtml(receipt.planName)} (${escapeHtml(payment.billing_cycle)})</td></tr>
+  <tr><td>Period Covered</td><td class="right">${escapeHtml(formatDate(payment.period_start))} – ${escapeHtml(formatDate(payment.period_end))}</td></tr>
+  <tr><td>Paid On</td><td class="right">${escapeHtml(formatDate(payment.paid_at))}</td></tr>
+  <tr><td>Razorpay Payment ID</td><td class="right">${escapeHtml(payment.razorpay_payment_id || '—')}</td></tr>
+  <tr><td>Razorpay Order ID</td><td class="right">${escapeHtml(payment.razorpay_order_id || '—')}</td></tr>
+  <tr><td><strong>Amount Paid (GST Inclusive)</strong></td><td class="right"><strong>${escapeHtml(amountText)}</strong></td></tr>
+</table>
+<p class="muted" style="margin-top:16px">${escapeHtml(receipt.renewalNote)}</p>
+</body></html>`;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `rentive-receipt-${receipt.receiptNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function SubscriptionCard() {
   const { user } = useAppStore();
   const [data, setData] = useState<BillingSubscriptionResponse | null>(null);
+  const [payments, setPayments] = useState<SubscriptionPaymentRecord[]>([]);
+  const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [billingCycle, setBillingCycleState] = useState<BillingCycle>(() =>
@@ -116,6 +172,14 @@ export function SubscriptionCard() {
       const res = await billingApi.getSubscription();
       setData(res);
       setLoadError(null);
+      if (!user?.isDemo && typeof billingApi.listPayments === 'function') {
+        void billingApi
+          .listPayments()
+          .then((hist) => setPayments(hist.payments || []))
+          .catch(() => {
+            // Non-fatal if payment history migration is pending
+          });
+      }
       return res;
     } catch (err) {
       setLoadError(getErrorMessage(err, 'Unable to load subscription details right now.'));
@@ -123,7 +187,20 @@ export function SubscriptionCard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.isDemo]);
+
+  const handleDownloadReceipt = async (paymentId: string) => {
+    setDownloadingReceiptId(paymentId);
+    try {
+      const receipt = await billingApi.getPaymentReceipt(paymentId);
+      downloadPrintableReceipt(receipt);
+      toast.success('Payment receipt downloaded.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Unable to download receipt right now.'));
+    } finally {
+      setDownloadingReceiptId(null);
+    }
+  };
 
   useEffect(() => {
     void loadSubscription();
@@ -529,8 +606,10 @@ export function SubscriptionCard() {
                     {formatCurrency(displayPrice, '₹')}
                     <span className="text-ink-muted text-xs font-medium">/mo</span>
                   </p>
-                  <p className="text-ink-muted mt-0.5 text-[11px]">
-                    GST included{billingCycle === 'annual' ? ' · billed annually' : ''}
+                  <p className="text-ink-muted mt-0.5 text-[11px] tabular-nums">
+                    {billingCycle === 'annual'
+                      ? `${formatCurrency(p.annualTotalInr, '₹')} charged once/year · GST included`
+                      : 'GST included · manual renewal (no auto-charge)'}
                   </p>
                   <p className="text-ink-muted mt-1.5 flex items-center gap-1 text-xs">
                     <Check className="text-success h-3.5 w-3.5" />
@@ -559,6 +638,56 @@ export function SubscriptionCard() {
             );
           })}
         </div>
+        <p className="text-ink-muted text-[11px] leading-relaxed">
+          Prepaid one-time plans with <strong>manual renewal only</strong> — no automatic
+          recurring charge. Prices are GST-inclusive. Downloadable receipts confirm payment and
+          are not formal GST tax invoices until owner/CA format confirmation.
+        </p>
+
+        {/* Payment History */}
+        {!user?.isDemo && payments.length > 0 && (
+          <div className="border-edge space-y-2.5 border-t pt-4">
+            <h4 className="text-ink-subtle text-[11px] font-bold tracking-widest uppercase">
+              Payment History
+            </h4>
+            <div className="space-y-2">
+              {payments.map((payment) => (
+                <div
+                  key={payment.id}
+                  className="bg-surface-field border-edge flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="text-ink font-semibold capitalize">
+                      {plans[payment.plan_id]?.name || payment.plan_id} · {payment.billing_cycle} ·{' '}
+                      <span className="tabular-nums">
+                        {formatCurrency(
+                          payment.amount_paise / 100,
+                          payment.currency === 'INR' || !payment.currency
+                            ? '₹'
+                            : `${payment.currency} `,
+                        )}
+                      </span>
+                    </p>
+                    <p className="text-ink-muted truncate text-[11px] tabular-nums">
+                      {formatDate(payment.paid_at)} · {payment.status}
+                      {payment.razorpay_payment_id ? ` · ${payment.razorpay_payment_id}` : ''}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    loading={downloadingReceiptId === payment.id}
+                    icon={<Download className="h-3.5 w-3.5" />}
+                    onClick={() => void handleDownloadReceipt(payment.id)}
+                  >
+                    Receipt
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

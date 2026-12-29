@@ -186,8 +186,9 @@ export function PricingSection() {
           <p>
             <strong className="text-ink">Billing &amp; taxes:</strong> All subscription prices are
             GST-inclusive — checkout charges the exact displayed plan price with no extra tax added
-            on top. Annual prices show the monthly equivalent billed yearly. Fees are non-refundable
-            for partial billing periods except where required by law.
+            on top. Plans are prepaid one-time payments (manual renewal only, no auto-charge).
+            Annual prices show the monthly equivalent billed yearly. Fees are non-refundable for
+            partial billing periods except where required by law.
           </p>
           <p>
             <strong className="text-ink">Plan limits &amp; WhatsApp:</strong> Approaching your
@@ -196,9 +197,10 @@ export function PricingSection() {
             live yet.
           </p>
           <p>
-            <strong className="text-ink">After your trial:</strong> Workspace access pauses when a
-            14-day trial ends or a plan expires until you subscribe. Contact support anytime for a
-            data export or deletion request.
+            <strong className="text-ink">After your trial (30-day retention):</strong> Workspace
+            access pauses when a 14-day trial or prepaid plan ends until you renew manually. Data is
+            retained for 30 days so you can export or reactivate, then deleted or anonymised
+            following manual review (unless required longer by law, tax, or dispute obligations).
           </p>
         </div>
 

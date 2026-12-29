@@ -234,8 +234,8 @@ function InvoicesMockup() {
           WhatsApp Confirmation &amp; Reminder
         </div>
         <p className="text-ink-secondary text-[11px] leading-relaxed">
-          &ldquo;Hi Ananya, your booking #INV-2026-084 is confirmed for Dec 21–23. PDF invoice link
-          attached. Balance due on pickup: ₹3,490.&rdquo;
+          &ldquo;Hi Ananya, your booking #INV-2026-084 is confirmed for Dec 21–23. Invoice link
+          included below. Balance due on pickup: ₹3,490.&rdquo;
         </p>
       </div>
     </div>

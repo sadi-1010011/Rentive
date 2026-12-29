@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { attachLedgersToBookings } from '../services/booking.service';
+import { verifyCronSecret } from '../services/demo.service';
 import { escapeEmailHtml, sendEmail } from '../services/email.service';
 import { getAdminClient } from '../services/supabase';
 import { formatShopDateTime, getShopDayBoundsUtc, resolveShopTimezone } from '../utils/bookingTime';
@@ -14,7 +15,7 @@ export const runDailyReminders = asyncHandler(async (req: Request, res: Response
   const configuredSecret = process.env.CRON_SECRET;
   const providedSecret = String(req.headers['x-cron-secret'] || '');
 
-  if (!configuredSecret || providedSecret !== configuredSecret) {
+  if (!verifyCronSecret(providedSecret, configuredSecret)) {
     throw new HttpError(401, 'Unauthorized cron invocation.');
   }
 

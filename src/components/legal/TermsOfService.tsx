@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { PublicLayout } from '@/components/landing/PublicLayout';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { ROUTES } from '@/constants';
+import { LEGAL_CONFIG } from '@/constants/legal';
 import { BRAND_META, SUPPORT_CONTACT } from '@/constants/marketing';
 
 const SECTIONS = [
@@ -29,10 +30,10 @@ const SECTIONS = [
   },
   {
     id: 'subscriptions',
-    title: '4. Free Trial, Subscriptions & Billing',
+    title: '4. Free Trial, Prepaid Plans & Billing',
     body: [
-      'New workspaces may start with a 14-day free trial with no credit card required. Paid subscription tiers (Starter, Growth, Business, or custom arrangements) are billed monthly or annually at the GST-inclusive prices displayed on our pricing page, with no extra GST added at checkout.',
-      'You may cancel anytime; cancellations take effect at the end of the current billing period. Subscription fees are non-refundable for partial billing periods except where required by applicable law. After trial/subscription expiry or cancellation, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
+      'New workspaces may start with a 14-day free trial with no credit card required. Paid plans (Starter, Growth, Business, or custom arrangements) are prepaid one-time payments for the selected monthly or annual period at the GST-inclusive prices displayed on our pricing page, with no extra GST added at checkout.',
+      'Plans operate on manual renewal only — there is no automatic recurring debit or auto-renewal. You may stop renewing anytime with no further charges. Subscription fees are non-refundable for partial billing periods except where required by applicable law or verified duplicate charges. After trial or prepaid plan expiry, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised following manual review, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
     ],
   },
   {
@@ -82,6 +83,16 @@ const SECTIONS = [
     title: '11. Updates to These Terms',
     body: [
       'We may revise these Terms from time to time. Continued use of the Service after updated Terms are published constitutes acceptance of the revised Terms.',
+    ],
+  },
+  {
+    id: 'operator',
+    title: '12. Operator Details & Governing Law',
+    body: [
+      `Legal Entity: ${LEGAL_CONFIG.entityName}`,
+      `Registered Address: ${LEGAL_CONFIG.businessAddress}`,
+      `GSTIN: ${LEGAL_CONFIG.gstin}`,
+      `Governing Law & Jurisdiction: ${LEGAL_CONFIG.jurisdiction}`,
     ],
   },
 ] as const;
@@ -152,14 +163,14 @@ export default function TermsOfService({ isAuthenticated = false }: TermsOfServi
                 ))}
 
                 <section className="bg-surface-alt border-edge rounded-2xl border p-6">
-                  <h2 className="font-display text-ink mb-2 text-lg font-bold">12. Contact</h2>
+                  <h2 className="font-display text-ink mb-2 text-lg font-bold">13. Contact</h2>
                   <p className="text-ink-secondary text-sm leading-relaxed">
                     Questions about these terms? Email{' '}
                     <a
-                      href={SUPPORT_CONTACT.mailtoUrl}
+                      href={`mailto:${LEGAL_CONFIG.supportEmail}`}
                       className="text-brand font-semibold hover:underline"
                     >
-                      {SUPPORT_CONTACT.email}
+                      {LEGAL_CONFIG.supportEmail}
                     </a>
                     , call{' '}
                     <a
@@ -168,6 +179,10 @@ export default function TermsOfService({ isAuthenticated = false }: TermsOfServi
                     >
                       {SUPPORT_CONTACT.phone}
                     </a>
+                    , read our{' '}
+                    <Link to={ROUTES.REFUND} className="text-brand font-semibold hover:underline">
+                      Refund &amp; Cancellation Policy
+                    </Link>
                     , or reach us through our{' '}
                     <Link to={ROUTES.CONTACT} className="text-brand font-semibold hover:underline">
                       Contact page

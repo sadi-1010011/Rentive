@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { captureException, logEvent } from '../services/observability.service';
 import { HttpError } from '../utils/httpError';
 
 interface SupabaseLikeError {
@@ -47,8 +48,9 @@ export const errorHandler = (
         ? err.message
         : 'Internal server error';
 
-  process.stderr.write(
-    `[API Error] ${err instanceof Error ? err.stack || err.message : String(err)}\n`,
-  );
+  logEvent('error', 'api.unhandled_error', {
+    message: err instanceof Error ? err.message : String(err),
+  });
+  void captureException(err, { scope: 'express_error_handler' });
   res.status(500).json({ error: message });
 };

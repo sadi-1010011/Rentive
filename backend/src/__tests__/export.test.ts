@@ -15,6 +15,12 @@ describe('workspace export service (isolation, secrets, CSV safety)', () => {
       tenantId: TENANT_A,
       invoicePrefix: 'INV',
       exportedAt: '2026-12-25T02:00:00.000Z',
+      categories: [
+        { id: 'cat-1', name: 'Cameras', image_url: null, created_at: '2026-11-30T00:00:00Z' },
+      ],
+      maintenanceLogs: [
+        { id: 'mnt-1', asset_id: 'asset-a1', description: 'Sensor cleaning', cost: 500, date: '2026-12-10', status: 'Completed' },
+      ],
       assets: [
         {
           id: 'asset-a1',
@@ -78,6 +84,8 @@ describe('workspace export service (isolation, secrets, CSV safety)', () => {
 
     assert.equal(bundle.tenantId, TENANT_A);
     assert.notEqual(bundle.tenantId, TENANT_B);
+    assert.equal(bundle.categories.length, 1);
+    assert.equal(bundle.maintenanceLogs.length, 1);
     assert.equal('share_token' in bundle.bookings[0], false);
     assert.equal(JSON.stringify(bundle).includes('super_secret_share_token_must_not_export'), false);
     assert.equal(bundle.invoices.length, 1);
@@ -104,10 +112,12 @@ describe('workspace export service (isolation, secrets, CSV safety)', () => {
       }),
     );
 
+    assert.match(csv, /^# CATEGORIES/m);
     assert.match(csv, /^# ASSETS/m);
     assert.match(csv, /^# CUSTOMERS/m);
     assert.match(csv, /^# BOOKINGS/m);
     assert.match(csv, /^# PAYMENTS_LEDGER/m);
+    assert.match(csv, /^# MAINTENANCE_LOGS/m);
     assert.match(csv, /^# INVOICE_METADATA/m);
     assert.match(csv, /'=1\+1/);
     assert.match(csv, /"Normal, Name"/);

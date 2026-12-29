@@ -15,6 +15,7 @@ export const ROUTES = {
   RESET_PASSWORD: '/reset-password',
   PRIVACY: '/privacy',
   TERMS: '/terms',
+  REFUND: '/refund',
   PUBLIC_INVOICE: '/i/:token',
   DASHBOARD: '/dashboard',
   INVENTORY: '/inventory',

@@ -241,7 +241,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'Can I send GST-ready PDF invoices and WhatsApp reminders?',
     answer:
-      'Yes. Every booking generates an itemized PDF invoice covering daily rates, delivery fees, protection plans, discounts, taxes, advance paid, refundable security deposits, and pending balance. For GST split details (CGST/SGST/IGST), configure your shop state in settings once the updated invoicing release is live on your workspace. Today, WhatsApp messages open pre-filled in your own WhatsApp app in one tap (automated WhatsApp API sending is not live yet).',
+      'Yes. Every booking generates an itemized PDF invoice covering daily rates, delivery fees, protection plans, discounts, taxes (including CGST/SGST/IGST splits based on shop state and place of supply), advance paid, refundable security deposits, and pending balance. Today, WhatsApp messages open pre-filled in your own WhatsApp app in one tap (automated WhatsApp API sending is not live yet).',
   },
   {
     question: 'Which currencies and payment methods are supported?',
@@ -261,7 +261,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: 'How do the free trial, cancellations, refunds, and data retention work?',
     answer:
-      'Every plan starts with a 14-day free trial with no credit card required. You can cancel anytime, and cancellations take effect at the end of your current billing period. Subscription fees are non-refundable for partial billing periods except where required by law. After trial/subscription expiry or cancellation, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
+      'Every plan starts with a 14-day free trial with no credit card required. Paid plans are prepaid one-time payments with manual renewal only (no auto-charge). You can stop renewing anytime with no further charges. Subscription fees are non-refundable for partial billing periods except where required by law. After trial or prepaid plan expiry, account data is retained for 30 days so you can export or reactivate, then deleted or anonymised following manual review, unless a longer period is required for legal, tax, security or dispute purposes. You may request export or earlier deletion via support.',
   },
   {
     question: 'How can I reach support or request a walkthrough?',

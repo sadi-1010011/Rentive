@@ -91,6 +91,7 @@ export async function createRazorpayOrder(params: {
         billing_cycle: params.billingCycle,
       },
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!response.ok) {

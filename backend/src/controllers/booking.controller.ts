@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
+import { recordAuditLog } from '../services/audit.service';
 import { getAdminClient } from '../services/supabase';
 import {
   attachLedgersToBookings,
@@ -949,6 +950,79 @@ export const ensureBookingShareToken = asyncHandler(async (req: AuthRequest, res
 
   if (updateErr) throw updateErr;
   res.json({ shareToken: token });
+});
+
+export const regenerateBookingShareToken = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error } = await supabase
+    .from('bookings')
+    .select('id, share_token')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!existing) throw new HttpError(404, 'Booking not found');
+
+  const hadPrevious = Boolean(existing.share_token);
+  const nextToken = crypto.randomBytes(18).toString('base64url');
+  const { error: updateErr } = await supabase
+    .from('bookings')
+    .update({ share_token: nextToken, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('tenant_id', tenantId);
+
+  if (updateErr) throw updateErr;
+
+  await recordAuditLog(supabase as never, {
+    tenantId,
+    actorUserId: tenantId,
+    action: 'invoice_token_regenerate',
+    resourceType: 'booking',
+    resourceId: id,
+    metadata: { hadPrevious },
+  });
+
+  res.json({ shareToken: nextToken, regenerated: true });
+});
+
+export const revokeBookingShareToken = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const tenantId = requireTenantId(req);
+  const id = requireUuid(req.params.id, 'booking id');
+  const supabase = getAdminClient();
+
+  const { data: existing, error } = await supabase
+    .from('bookings')
+    .select('id, share_token')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!existing) throw new HttpError(404, 'Booking not found');
+
+  const hadToken = Boolean(existing.share_token);
+  const { error: updateErr } = await supabase
+    .from('bookings')
+    .update({ share_token: null, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('tenant_id', tenantId);
+
+  if (updateErr) throw updateErr;
+
+  await recordAuditLog(supabase as never, {
+    tenantId,
+    actorUserId: tenantId,
+    action: 'invoice_token_revoke',
+    resourceType: 'booking',
+    resourceId: id,
+    metadata: { hadToken },
+  });
+
+  res.json({ revoked: true, hadToken });
 });
 
 export const getBookingPayments = asyncHandler(async (req: AuthRequest, res: Response) => {

@@ -189,47 +189,68 @@ export const exportWorkspaceData = asyncHandler(async (req: AuthRequest, res: Re
   }
 
   const adminSupabase = getAdminClient();
-  const [profileRes, assetsRes, customersRes, bookingsRes, paymentsRes] = await Promise.all([
-    adminSupabase
-      .from('profiles')
-      .select('invoice_prefix')
-      .eq('id', tenantId)
-      .maybeSingle(),
-    adminSupabase
-      .from('assets')
-      .select('id, name, sku, category_id, daily_rate, replacement_value, health_score, status, created_at')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false }),
-    adminSupabase
-      .from('customers')
-      .select('id, name, email, phone, dob, address, tier, kyc_status, notes, created_at')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false }),
-    adminSupabase
-      .from('bookings')
-      .select('id, customer_id, start_date, end_date, pickup_at, return_at, booking_timezone, is_legacy_migrated, pricing_days_snapshot, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
-      .eq('tenant_id', tenantId)
-      .order('created_at', { ascending: false }),
-    adminSupabase
-      .from('payments')
-      .select('id, booking_id, amount, kind, direction, reversal_of, method, paid_at, note, created_at')
-      .eq('tenant_id', tenantId)
-      .order('paid_at', { ascending: false }),
-  ]);
+  const [profileRes, categoriesRes, assetsRes, customersRes, bookingsRes, paymentsRes, maintenanceRes] =
+    await Promise.all([
+      adminSupabase
+        .from('profiles')
+        .select('invoice_prefix')
+        .eq('id', tenantId)
+        .maybeSingle(),
+      adminSupabase
+        .from('categories')
+        .select('id, name, image_url, created_at')
+        .eq('tenant_id', tenantId)
+        .order('created_at', { ascending: false }),
+      adminSupabase
+        .from('assets')
+        .select('id, name, sku, category_id, daily_rate, replacement_value, health_score, status, created_at')
+        .eq('tenant_id', tenantId)
+        .order('created_at', { ascending: false }),
+      adminSupabase
+        .from('customers')
+        .select('id, name, email, phone, dob, address, tier, kyc_status, notes, created_at')
+        .eq('tenant_id', tenantId)
+        .order('created_at', { ascending: false }),
+      adminSupabase
+        .from('bookings')
+        .select('id, customer_id, start_date, end_date, pickup_at, return_at, booking_timezone, is_legacy_migrated, pricing_days_snapshot, actual_handover_at, actual_return_at, status, subtotal, discount, tax_name, tax_rate, tax_amount, tax_type, tax_mode, shop_state, shop_gstin, shop_name, shop_address, customer_state, total_amount, place_of_supply, delivery_type, insurance_type, payment_method, notes, created_at')
+        .eq('tenant_id', tenantId)
+        .order('created_at', { ascending: false }),
+      adminSupabase
+        .from('payments')
+        .select('id, booking_id, amount, kind, direction, reversal_of, method, paid_at, note, created_at')
+        .eq('tenant_id', tenantId)
+        .order('paid_at', { ascending: false }),
+      adminSupabase
+        .from('maintenance_logs')
+        .select('id, asset_id, description, technician, cost, date, scheduled_start_at, scheduled_end_at, status, created_at, assets!inner(tenant_id)')
+        .eq('assets.tenant_id', tenantId)
+        .order('date', { ascending: false }),
+    ]);
 
   if (profileRes.error) throw profileRes.error;
+  if (categoriesRes.error) throw categoriesRes.error;
   if (assetsRes.error) throw assetsRes.error;
   if (customersRes.error) throw customersRes.error;
   if (bookingsRes.error) throw bookingsRes.error;
   if (paymentsRes.error) throw paymentsRes.error;
+  if (maintenanceRes.error) throw maintenanceRes.error;
+
+  const cleanMaintenanceLogs = (maintenanceRes.data || []).map((row) => {
+    const { assets: _omitAssetJoin, ...rest } = row as Record<string, unknown>;
+    void _omitAssetJoin;
+    return rest;
+  });
 
   const bundle = buildWorkspaceExportBundle({
     tenantId,
     invoicePrefix: profileRes.data?.invoice_prefix,
+    categories: (categoriesRes.data || []) as Record<string, unknown>[],
     assets: (assetsRes.data || []) as Record<string, unknown>[],
     customers: (customersRes.data || []) as Record<string, unknown>[],
     bookings: (bookingsRes.data || []) as Record<string, unknown>[],
     payments: (paymentsRes.data || []) as Record<string, unknown>[],
+    maintenanceLogs: cleanMaintenanceLogs,
   });
 
   await recordAuditLog(adminSupabase as never, {
@@ -241,10 +262,12 @@ export const exportWorkspaceData = asyncHandler(async (req: AuthRequest, res: Re
     metadata: {
       format,
       counts: {
+        categories: bundle.categories.length,
         assets: bundle.assets.length,
         customers: bundle.customers.length,
         bookings: bundle.bookings.length,
         payments: bundle.payments.length,
+        maintenanceLogs: bundle.maintenanceLogs.length,
         invoices: bundle.invoices.length,
       },
     },

@@ -148,6 +148,18 @@ export const bookingsApi = {
     const { data } = await api.post<{ shareToken: string }>(`/bookings/${id}/share-token`);
     return data.shareToken;
   },
+  regenerateShareToken: async (id: string) => {
+    const { data } = await api.post<{ shareToken: string; regenerated: boolean }>(
+      `/bookings/${id}/share-token/regenerate`,
+    );
+    return data.shareToken;
+  },
+  revokeShareToken: async (id: string) => {
+    const { data } = await api.delete<{ revoked: boolean; hadToken: boolean }>(
+      `/bookings/${id}/share-token`,
+    );
+    return data;
+  },
   listPayments: async (bookingId: string) => {
     const { data } = await api.get<PaymentLedgerResponse>(`/bookings/${bookingId}/payments`);
     return data;
@@ -244,9 +256,56 @@ export interface VerifyBillingPaymentResponse {
   subscription: BillingSubscriptionResponse['subscription'];
 }
 
+export interface SubscriptionPaymentRecord {
+  id: string;
+  plan_id: 'starter' | 'growth' | 'business';
+  billing_cycle: 'monthly' | 'annual';
+  amount_paise: number;
+  currency: string;
+  status: 'captured' | 'refunded';
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+  receipt_reference: string | null;
+  period_start: string;
+  period_end: string;
+  paid_at: string;
+  refunded_at: string | null;
+}
+
+export interface SubscriptionPaymentReceiptResponse {
+  receiptNumber: string;
+  documentType: 'PAYMENT_RECEIPT';
+  isTaxInvoice: false;
+  taxInvoiceNote: string;
+  renewalMode: 'manual';
+  renewalNote: string;
+  payment: SubscriptionPaymentRecord;
+  planName: string;
+  customer: {
+    businessName: string;
+    contactName: string;
+    address: string;
+    email: string;
+    gstin: string;
+  };
+}
+
 export const billingApi = {
   getSubscription: async () => {
     const { data } = await api.get<BillingSubscriptionResponse>('/billing/subscription');
+    return data;
+  },
+  listPayments: async () => {
+    const { data } = await api.get<{
+      payments: SubscriptionPaymentRecord[];
+      migrationPending?: boolean;
+    }>('/billing/payments');
+    return data;
+  },
+  getPaymentReceipt: async (paymentId: string) => {
+    const { data } = await api.get<SubscriptionPaymentReceiptResponse>(
+      `/billing/payments/${paymentId}/receipt`,
+    );
     return data;
   },
   createCheckout: async (payload: {

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { PublicLayout } from '@/components/landing/PublicLayout';
 import { SeoHead } from '@/components/shared/SeoHead';
 import { ROUTES } from '@/constants';
+import { LEGAL_CONFIG } from '@/constants/legal';
 import { BRAND_META, SUPPORT_CONTACT } from '@/constants/marketing';
 
 const SECTIONS = [
@@ -80,6 +81,7 @@ const SECTIONS = [
     title: '10. Changes to This Policy',
     body: [
       'We may update this Privacy Policy periodically as our platform grows. Material changes will be reflected on this page with an updated effective date.',
+      `Operator: ${LEGAL_CONFIG.entityName} · Address: ${LEGAL_CONFIG.businessAddress} · GSTIN: ${LEGAL_CONFIG.gstin}`,
     ],
   },
 ] as const;
@@ -159,10 +161,10 @@ export default function PrivacyPolicy({ isAuthenticated = false }: PrivacyPolicy
                   <p className="text-ink-secondary text-sm leading-relaxed">
                     For privacy inquiries, data exports, or account deletion requests, reach us at{' '}
                     <a
-                      href={SUPPORT_CONTACT.mailtoUrl}
+                      href={`mailto:${LEGAL_CONFIG.supportEmail}`}
                       className="text-brand font-semibold hover:underline"
                     >
-                      {SUPPORT_CONTACT.email}
+                      {LEGAL_CONFIG.supportEmail}
                     </a>
                     , call{' '}
                     <a
@@ -171,6 +173,10 @@ export default function PrivacyPolicy({ isAuthenticated = false }: PrivacyPolicy
                     >
                       {SUPPORT_CONTACT.phone}
                     </a>
+                    , review our{' '}
+                    <Link to={ROUTES.REFUND} className="text-brand font-semibold hover:underline">
+                      Refund &amp; Cancellation Policy
+                    </Link>
                     , or visit our{' '}
                     <Link to={ROUTES.CONTACT} className="text-brand font-semibold hover:underline">
                       Contact page
