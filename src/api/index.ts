@@ -19,7 +19,14 @@ import type {
   ApiMaintenanceLog,
   ApiNotification,
   ApiPaymentEntry,
+  AssetConditionHistoryResponse,
   AssetDeletionCheckResponse,
+  BookingConditionResponse,
+  ConditionEventType,
+  ConditionPhotoUploadUrlResponse,
+  ApiConditionChecklistItem,
+  ApiConditionEvent,
+  ApiConditionPhoto,
   CreateAssetPayload,
   CreateBookingPayload,
   CreateCategoryPayload,
@@ -81,6 +88,20 @@ export const assetsApi = {
   create: (payload: CreateAssetPayload) => api.post<ApiAsset>('/assets', payload),
   update: ({ id, ...payload }: UpdateAssetPayload) => api.put<ApiAsset>(`/assets/${id}`, payload),
   remove: (id: string) => api.delete(`/assets/${id}`),
+  getConditionHistory: async (id: string) => {
+    const { data } = await api.get<AssetConditionHistoryResponse>(`/assets/${id}/condition-history`);
+    return data;
+  },
+  clearQuarantine: async (id: string) => {
+    const { data } = await api.post<{
+      asset: ApiAsset;
+      status: string;
+      quarantineCleared: boolean;
+      remainingPendingLogs: number;
+      completedMaintenanceLogId: string | null;
+    }>(`/assets/${id}/clear-quarantine`);
+    return data;
+  },
 };
 
 export const categoriesApi = {
@@ -100,9 +121,21 @@ export const categoriesApi = {
     });
   },
   create: (payload: CreateCategoryPayload) =>
-    api.post<ApiCategory>('/categories', { name: payload.title, image_url: payload.image }),
+    api.post<ApiCategory>('/categories', {
+      name: payload.title,
+      image_url: payload.image,
+      ...(payload.checklistTemplate !== undefined
+        ? { checklist_template: payload.checklistTemplate }
+        : {}),
+    }),
   update: ({ id, ...payload }: UpdateCategoryPayload) =>
-    api.put<ApiCategory>(`/categories/${id}`, { name: payload.title, image_url: payload.image }),
+    api.put<ApiCategory>(`/categories/${id}`, {
+      name: payload.title,
+      image_url: payload.image,
+      ...(payload.checklistTemplate !== undefined
+        ? { checklist_template: payload.checklistTemplate }
+        : {}),
+    }),
   remove: (id: string) => api.delete(`/categories/${id}`),
 };
 
@@ -212,6 +245,87 @@ export const bookingsApi = {
   },
   returnBooking: async (bookingId: string, payload: ReturnBookingPayload) => {
     const { data } = await api.post<ReturnBookingResponse>(`/bookings/${bookingId}/return`, payload);
+    return data;
+  },
+  getCondition: async (bookingId: string) => {
+    const { data } = await api.get<BookingConditionResponse>(`/bookings/${bookingId}/condition`);
+    return data;
+  },
+  saveConditionEvent: async (
+    bookingId: string,
+    eventType: ConditionEventType,
+    payload: {
+      asset_id: string;
+      checklist_snapshot: ApiConditionChecklistItem[];
+      notes?: string | null;
+      quarantine_on_missing?: boolean;
+    },
+  ) => {
+    const { data } = await api.put<{
+      event: ApiConditionEvent;
+      quarantined: boolean;
+      maintenanceLogId: string | null;
+    }>(`/bookings/${bookingId}/condition/${eventType}`, payload);
+    return data;
+  },
+  requestConditionPhotoUploadUrl: async (
+    bookingId: string,
+    payload: {
+      asset_id: string;
+      event_type: ConditionEventType;
+      mime_type: string;
+      photo_id?: string;
+      caption?: string;
+    },
+  ) => {
+    const { data } = await api.post<ConditionPhotoUploadUrlResponse>(
+      `/bookings/${bookingId}/condition-photos/upload-url`,
+      payload,
+    );
+    return data;
+  },
+  confirmConditionPhoto: async (
+    bookingId: string,
+    payload: {
+      photo_id: string;
+      file_size_bytes?: number;
+      caption?: string;
+    },
+  ) => {
+    const { data } = await api.post<{ photo: ApiConditionPhoto }>(
+      `/bookings/${bookingId}/condition-photos`,
+      payload,
+    );
+    return data;
+  },
+  uploadConditionPhotoToSignedUrl: async (signedUrl: string, file: File): Promise<void> => {
+    const response = await fetch(signedUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': file.type,
+        'x-upsert': 'true',
+      },
+      body: file,
+    });
+    if (!response.ok) {
+      throw new Error(`Upload failed (${response.status}). Please retry.`);
+    }
+  },
+  deleteConditionPhoto: async (bookingId: string, photoId: string) => {
+    const { data } = await api.delete<{ deleted: boolean; id: string }>(
+      `/bookings/${bookingId}/condition-photos/${photoId}`,
+    );
+    return data;
+  },
+  linkConditionPhotosToPayment: async (
+    bookingId: string,
+    paymentId: string,
+    photoIds: string[],
+  ) => {
+    const { data } = await api.post<{ paymentId: string; linkedPhotoIds: string[] }>(
+      `/bookings/${bookingId}/payments/${paymentId}/condition-photos`,
+      { photo_ids: photoIds },
+    );
     return data;
   },
 };

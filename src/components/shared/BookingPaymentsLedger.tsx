@@ -241,6 +241,22 @@ export function BookingPaymentsLedger({
     reverseMutation.mutate({ paymentId, reason: reversalReason.trim() });
   };
 
+  const paymentsQueryData = data?.payments;
+  const conditionQuery = useQuery({
+    queryKey: scopeQueryKey(queryKeys.bookingCondition(bookingId), scope),
+    queryFn: () => bookingsApi.getCondition(bookingId),
+    enabled: Boolean(bookingId && paymentsQueryData?.some((p) => p.kind === 'damage_fee')),
+    staleTime: 60 * 1000,
+  });
+
+  const linkedPhotoCountByPaymentId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const link of conditionQuery.data?.photoPaymentLinks || []) {
+      map.set(link.payment_id, (map.get(link.payment_id) ?? 0) + 1);
+    }
+    return map;
+  }, [conditionQuery.data?.photoPaymentLinks]);
+
   const summary = data?.summary;
   const entries = useMemo(() => data?.payments || [], [data?.payments]);
 
@@ -531,6 +547,12 @@ export function BookingPaymentsLedger({
                       <span className="text-ink-muted text-[10.5px]">
                         · {formatDate(entry.paid_at)}
                       </span>
+                      {entry.kind === 'damage_fee' && (linkedPhotoCountByPaymentId.get(entry.id) ?? 0) > 0 && (
+                        <span className="bg-danger-tint text-danger border-danger-border rounded-full border px-2 py-0.5 text-[10px] font-bold">
+                          {linkedPhotoCountByPaymentId.get(entry.id)} photo
+                          {(linkedPhotoCountByPaymentId.get(entry.id) ?? 0) > 1 ? 's' : ''} linked
+                        </span>
+                      )}
                     </div>
                     {entry.note && (
                       <p className="text-ink-secondary truncate text-[11px]">{entry.note}</p>

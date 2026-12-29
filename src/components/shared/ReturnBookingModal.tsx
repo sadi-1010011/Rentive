@@ -1,16 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Receipt,
+  RotateCcw,
+  ShieldAlert,
+} from 'lucide-react';
+import { bookingsApi } from '@/api';
 import { getBookingLedger } from '@/api/mappers';
+import {
+  ConditionChecklistEditor,
+  ConditionPhotoPicker,
+  ConditionSideBySideView,
+} from '@/components/condition';
 import { Button, Modal } from '@/components/ui';
+import { formatShopDateTime } from '@/lib/domain/bookingTime';
+import {
+  initChecklistSnapshot,
+  resolveChecklistTemplate,
+  summarizeChecklistFlags,
+  type ChecklistSnapshotItem,
+} from '@/lib/domain/conditionChecklists';
 import {
   calculateLateFee,
   formatDateTimeLocalInput,
   getBookingDailyRateSum,
   getScheduledReturnAt,
 } from '@/lib/domain/lateFee';
-import { formatShopDateTime } from '@/lib/domain/bookingTime';
-import type { Booking } from '@/types';
-import type { ReturnBookingPayload } from '@/types/api';
+import { isDemoSessionActive } from '@/lib/demoSession';
+import { toast } from '@/hooks/useToast';
+import type { Booking, Category } from '@/types';
+import type {
+  ApiConditionEvent,
+  ApiConditionPhoto,
+  ReturnBookingPayload,
+  ReturnConditionEntryPayload,
+} from '@/types/api';
 
 interface ReturnBookingModalProps {
   booking: Booking | null;
@@ -18,6 +45,14 @@ interface ReturnBookingModalProps {
   onClose: () => void;
   onConfirm: (payload: ReturnBookingPayload) => void;
   isPending?: boolean;
+  categories?: Category[];
+  assetCategoriesById?: Record<string, { name?: string; categoryId?: string | null }>;
+}
+
+interface ReturnAssetDraft {
+  checklist: ChecklistSnapshotItem[];
+  notes: string;
+  quarantineOnMissing: boolean;
 }
 
 function formatScheduledLabel(date: Date): string {
@@ -38,6 +73,8 @@ export function ReturnBookingModal({
   onClose,
   onConfirm,
   isPending = false,
+  categories = [],
+  assetCategoriesById,
 }: ReturnBookingModalProps) {
   const [returnTimeInput, setReturnTimeInput] = useState(() =>
     formatDateTimeLocalInput(new Date()),
@@ -47,6 +84,40 @@ export function ReturnBookingModal({
   const [waiveFee, setWaiveFee] = useState(false);
   const [waiveReason, setWaiveReason] = useState('');
   const [error, setError] = useState('');
+
+  // Condition inspection state (per asset)
+  const [handoverEventsByAsset, setHandoverEventsByAsset] = useState<
+    Record<string, ApiConditionEvent>
+  >({});
+  const [handoverPhotosByAsset, setHandoverPhotosByAsset] = useState<
+    Record<string, ApiConditionPhoto[]>
+  >({});
+  const [returnPhotosByAsset, setReturnPhotosByAsset] = useState<
+    Record<string, ApiConditionPhoto[]>
+  >({});
+  const [draftsByAsset, setDraftsByAsset] = useState<Record<string, ReturnAssetDraft>>({});
+  const [activeAssetIdx, setActiveAssetIdx] = useState(0);
+  const [conditionDirty, setConditionDirty] = useState(false);
+
+  // Optional inline damage fee entry (uses exact existing POST /payments damage_fee path)
+  const [recordDamageFee, setRecordDamageFee] = useState(false);
+  const [damageFeeAmount, setDamageFeeAmount] = useState('');
+  const [damageFeeNote, setDamageFeeNote] = useState('');
+  const [damageFeePhotoIds, setDamageFeePhotoIds] = useState<Set<string>>(new Set());
+  const [postingDamageFee, setPostingDamageFee] = useState(false);
+
+  const isDemo = isDemoSessionActive();
+
+  const assetsList = useMemo(() => {
+    if (!booking) return [];
+    if (booking.rentedAssets && booking.rentedAssets.length > 0) {
+      return booking.rentedAssets.filter((ra): ra is typeof ra & { id: string } => Boolean(ra.id));
+    }
+    if (booking.assetId) {
+      return [{ id: booking.assetId, name: booking.assetName, rate: 0 }];
+    }
+    return [];
+  }, [booking]);
 
   const dailyRateSum = useMemo(
     () => (booking ? getBookingDailyRateSum(booking) : 0),
@@ -84,6 +155,16 @@ export function ReturnBookingModal({
     setWaiveFee(false);
     setWaiveReason('');
     setError('');
+    setActiveAssetIdx(0);
+    setConditionDirty(false);
+    setRecordDamageFee(false);
+    setDamageFeeAmount('');
+    setDamageFeeNote('');
+    setDamageFeePhotoIds(new Set());
+    setHandoverEventsByAsset({});
+    setHandoverPhotosByAsset({});
+    setReturnPhotosByAsset({});
+
     const initialCalc = calculateLateFee({
       scheduledEndDate: booking.returnAt || booking.rawEndDate || booking.endDate,
       actualReturnAt: new Date(nowInput),
@@ -91,7 +172,87 @@ export function ReturnBookingModal({
       currencySymbol,
     });
     setFeeInput(initialCalc.isLate ? String(initialCalc.calculatedFee) : '');
-  }, [booking, currencySymbol]);
+
+    // Seed default drafts per asset
+    const initialDrafts: Record<string, ReturnAssetDraft> = {};
+    for (const asset of assetsList) {
+      const meta = assetCategoriesById?.[asset.id];
+      const cat = meta?.categoryId
+        ? categories.find((c) => c.id === meta.categoryId)
+        : undefined;
+      const template = resolveChecklistTemplate(
+        cat?.checklistTemplate ?? null,
+        cat?.title || meta?.name || asset.name,
+      );
+      initialDrafts[asset.id] = {
+        checklist: initChecklistSnapshot(template),
+        notes: '',
+        quarantineOnMissing: false,
+      };
+    }
+    setDraftsByAsset(initialDrafts);
+
+    // Fetch existing handover condition evidence (side-by-side comparison)
+    let cancelled = false;
+    if (typeof bookingsApi.getCondition === 'function') {
+      bookingsApi
+        .getCondition(booking.id)
+        .then((res) => {
+          if (cancelled || !res) return;
+          const hEvents: Record<string, ApiConditionEvent> = {};
+          const hPhotos: Record<string, ApiConditionPhoto[]> = {};
+          const rPhotos: Record<string, ApiConditionPhoto[]> = {};
+
+          for (const ev of res.events || []) {
+            if (ev.event_type === 'handover') hEvents[ev.asset_id] = ev;
+          }
+          for (const photo of res.photos || []) {
+            if (photo.event_type === 'handover') {
+              hPhotos[photo.asset_id] = [...(hPhotos[photo.asset_id] || []), photo];
+            } else {
+              rPhotos[photo.asset_id] = [...(rPhotos[photo.asset_id] || []), photo];
+            }
+          }
+
+          setHandoverEventsByAsset(hEvents);
+          setHandoverPhotosByAsset(hPhotos);
+          setReturnPhotosByAsset(rPhotos);
+
+          // Pre-populate return checklist items from handover snapshot so comparison aligns 1:1
+          setDraftsByAsset((prev) => {
+            const next = { ...prev };
+            for (const ev of res.events || []) {
+              if (ev.event_type === 'return' && ev.checklist_snapshot.length > 0) {
+                next[ev.asset_id] = {
+                  checklist: ev.checklist_snapshot,
+                  notes: ev.notes || '',
+                  quarantineOnMissing: ev.quarantine_requested,
+                };
+              } else if (ev.event_type === 'handover' && ev.checklist_snapshot.length > 0 && !next[ev.asset_id]?.checklist.some((i) => i.status !== 'ok')) {
+                next[ev.asset_id] = {
+                  checklist: ev.checklist_snapshot.map((item) => ({
+                    id: item.id,
+                    label: item.label,
+                    status: 'ok' as const,
+                  })),
+                  notes: '',
+                  quarantineOnMissing: false,
+                };
+              }
+            }
+            return next;
+          });
+        })
+        .catch(() => {
+          // Non-blocking: return can still complete cleanly
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking?.id, currencySymbol]);
 
   // Keep pre-filled fee synced with calculated fee when user adjusts return time (unless edited manually)
   useEffect(() => {
@@ -105,9 +266,36 @@ export function ReturnBookingModal({
     calculation?.isLate && !waiveFee && Number.isFinite(parsedFeeAmount) && parsedFeeAmount > 0
       ? Math.round(parsedFeeAmount * 100) / 100
       : 0;
-  const projectedBalanceDue = (ledger?.amountDue ?? 0) + effectiveLateFee;
+  const parsedDamageAmount =
+    recordDamageFee && Number.isFinite(Number(damageFeeAmount)) && Number(damageFeeAmount) > 0
+      ? Math.round(Number(damageFeeAmount) * 100) / 100
+      : 0;
+  const projectedBalanceDue = (ledger?.amountDue ?? 0) + effectiveLateFee + parsedDamageAmount;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const toggleDamagePhoto = (photoId: string) => {
+    setDamageFeePhotoIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(photoId)) next.delete(photoId);
+      else next.add(photoId);
+      return next;
+    });
+  };
+
+  const currentAsset = assetsList[activeAssetIdx] || assetsList[0];
+  const currentDraft = currentAsset ? draftsByAsset[currentAsset.id] : undefined;
+  const currentFlags = currentDraft
+    ? summarizeChecklistFlags(currentDraft.checklist)
+    : { hasDamage: false, hasMissing: false, damagedCount: 0, missingCount: 0, okCount: 0 };
+
+  const anyAssetHasDamage = useMemo(
+    () =>
+      Object.values(draftsByAsset).some(
+        (d) => summarizeChecklistFlags(d.checklist).hasDamage,
+      ),
+    [draftsByAsset],
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!booking || !calculation) return;
 
@@ -123,7 +311,44 @@ export function ReturnBookingModal({
       }
     }
 
+    if (recordDamageFee) {
+      const amt = Number(damageFeeAmount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        setError('Damage fee amount must be greater than 0 (or uncheck Record Damage Fee).');
+        return;
+      }
+    }
+
     setError('');
+
+    // If user entered a damage fee, post it using the EXACT existing damage_fee ledger endpoint
+    // BEFORE completing the return (so linked photo IDs attach cleanly while return photos are valid).
+    if (recordDamageFee && parsedDamageAmount > 0 && !isDemo && typeof bookingsApi.addPayment === 'function') {
+      setPostingDamageFee(true);
+      try {
+        const res = await bookingsApi.addPayment(booking.id, {
+          amount: parsedDamageAmount,
+          kind: 'damage_fee',
+          method: 'Cash',
+          note: damageFeeNote.trim() || 'Damage fee recorded at return',
+        });
+        const photoIds = Array.from(damageFeePhotoIds);
+        if (photoIds.length > 0 && typeof bookingsApi.linkConditionPhotosToPayment === 'function') {
+          await bookingsApi
+            .linkConditionPhotosToPayment(booking.id, res.payment.id, photoIds)
+            .catch(() => {
+              toast.warning('Damage fee recorded, but photo link could not be saved.');
+            });
+        }
+      } catch (err) {
+        setPostingDamageFee(false);
+        setError(err instanceof Error ? err.message : 'Failed to post damage fee.');
+        return;
+      } finally {
+        setPostingDamageFee(false);
+      }
+    }
+
     const payload: ReturnBookingPayload = {
       actual_return_at: parsedReturnAt.toISOString(),
       calculated_late_fee: calculation.isLate ? calculation.calculatedFee : 0,
@@ -145,6 +370,24 @@ export function ReturnBookingModal({
       }
     }
 
+    // Attach condition payload whenever user interacted with checklist, added notes, or uploaded return photos
+    const conditionEntries: ReturnConditionEntryPayload[] = [];
+    if (!isDemo && (conditionDirty || Object.values(returnPhotosByAsset).some((arr) => arr.length > 0) || recordDamageFee)) {
+      for (const asset of assetsList) {
+        const draft = draftsByAsset[asset.id];
+        if (!draft) continue;
+        conditionEntries.push({
+          asset_id: asset.id,
+          checklist_snapshot: draft.checklist,
+          notes: draft.notes.trim() || null,
+          quarantine_on_missing: draft.quarantineOnMissing,
+        });
+      }
+    }
+    if (conditionEntries.length > 0) {
+      payload.condition = conditionEntries;
+    }
+
     onConfirm(payload);
   };
 
@@ -154,10 +397,10 @@ export function ReturnBookingModal({
       onClose={onClose}
       title="Return Booking"
       subtitle={booking ? `${booking.customerName} · ${booking.assetName}` : undefined}
-      size="md"
+      size={assetsList.length > 0 ? 'xl' : 'md'}
     >
       {booking && calculation && (
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="bg-surface-field border-edge grid grid-cols-1 gap-3 rounded-xl border p-3.5 text-xs sm:grid-cols-2">
             <div>
               <span className="text-ink-muted block text-[10px] font-bold tracking-wider uppercase">
@@ -207,6 +450,217 @@ export function ReturnBookingModal({
               </p>
             )}
           </div>
+
+          {/* Side-by-side Handover vs Return Condition Comparison */}
+          {assetsList.length > 0 && currentAsset && currentDraft && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Camera className="text-brand h-4 w-4" />
+                  <span className="text-ink text-xs font-bold tracking-wider uppercase">
+                    Condition Check — Side by Side
+                  </span>
+                </div>
+                {assetsList.length > 1 && (
+                  <div className="flex flex-wrap gap-1" role="tablist" aria-label="Return assets">
+                    {assetsList.map((asset, idx) => (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={idx === activeAssetIdx}
+                        onClick={() => setActiveAssetIdx(idx)}
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          idx === activeAssetIdx
+                            ? 'bg-brand text-brand-contrast border-brand'
+                            : 'bg-surface border-edge-strong text-ink-secondary hover:bg-surface-muted'
+                        }`}
+                      >
+                        {asset.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <ConditionSideBySideView
+                assetName={currentAsset.name}
+                handoverEvent={handoverEventsByAsset[currentAsset.id]}
+                handoverPhotos={handoverPhotosByAsset[currentAsset.id] || []}
+                returnPhotos={returnPhotosByAsset[currentAsset.id] || []}
+                returnCaptureSlot={
+                  <div className="space-y-3">
+                    <ConditionPhotoPicker
+                      bookingId={booking.id}
+                      assetId={currentAsset.id}
+                      eventType="return"
+                      photos={returnPhotosByAsset[currentAsset.id] || []}
+                      onPhotosChange={(next) =>
+                        setReturnPhotosByAsset((prev) => ({ ...prev, [currentAsset.id]: next }))
+                      }
+                      isDemo={isDemo}
+                      selectableForDamageFee={recordDamageFee}
+                      selectedPhotoIds={damageFeePhotoIds}
+                      onToggleSelectPhoto={toggleDamagePhoto}
+                    />
+
+                    <ConditionChecklistEditor
+                      items={currentDraft.checklist}
+                      readOnly={isDemo}
+                      compact
+                      onChange={(nextChecklist) => {
+                        setConditionDirty(true);
+                        setDraftsByAsset((prev) => ({
+                          ...prev,
+                          [currentAsset.id]: {
+                            ...prev[currentAsset.id],
+                            checklist: nextChecklist,
+                          },
+                        }));
+                      }}
+                    />
+
+                    {currentFlags.hasDamage && (
+                      <div
+                        role="alert"
+                        className="border-danger-border bg-danger-tint text-danger flex items-start gap-2 rounded-xl border p-2.5 text-[11px] font-semibold"
+                      >
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          Damage marked — <strong>{currentAsset.name}</strong> will be automatically
+                          quarantined (blocked from booking) and a Pending maintenance ticket will
+                          be created until cleared.
+                        </span>
+                      </div>
+                    )}
+
+                    {currentFlags.hasMissing && !currentFlags.hasDamage && (
+                      <div className="border-warning-border bg-warning-tint space-y-2 rounded-xl border p-2.5 text-[11px]">
+                        <div className="text-warning flex items-start gap-2 font-semibold">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            Missing item(s) flagged — asset stays bookable unless you quarantine it
+                            below.
+                          </span>
+                        </div>
+                        <label className="text-ink flex cursor-pointer items-center gap-2 font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={currentDraft.quarantineOnMissing}
+                            disabled={isDemo}
+                            onChange={(e) => {
+                              setConditionDirty(true);
+                              setDraftsByAsset((prev) => ({
+                                ...prev,
+                                [currentAsset.id]: {
+                                  ...prev[currentAsset.id],
+                                  quarantineOnMissing: e.target.checked,
+                                },
+                              }));
+                            }}
+                            className="accent-warning h-4 w-4 rounded"
+                          />
+                          <span>Quarantine asset until missing item is resolved</span>
+                        </label>
+                      </div>
+                    )}
+
+                    {!isDemo && (
+                      <input
+                        type="text"
+                        placeholder="Optional return condition note"
+                        value={currentDraft.notes}
+                        onChange={(e) => {
+                          setConditionDirty(true);
+                          setDraftsByAsset((prev) => ({
+                            ...prev,
+                            [currentAsset.id]: {
+                              ...prev[currentAsset.id],
+                              notes: e.target.value,
+                            },
+                          }));
+                        }}
+                        className="border-edge-strong bg-surface text-ink focus:ring-focus focus:border-brand h-9 w-full rounded-xl border px-3 text-xs focus:ring-2 focus:outline-none"
+                      />
+                    )}
+                  </div>
+                }
+              />
+
+              {/* Optional Damage Fee Entry (exact existing damage_fee ledger math) */}
+              {!isDemo && (
+                <div className="border-edge bg-surface-field rounded-xl border p-3.5">
+                  <label className="text-ink flex cursor-pointer items-center gap-2 text-xs font-bold">
+                    <input
+                      type="checkbox"
+                      checked={recordDamageFee}
+                      onChange={(e) => {
+                        setRecordDamageFee(e.target.checked);
+                        if (error) setError('');
+                      }}
+                      className="accent-danger h-4 w-4 rounded"
+                    />
+                    <Receipt className="text-danger h-3.5 w-3.5" />
+                    <span>
+                      Charge Damage Fee (adds standard <code>damage_fee</code> ledger row)
+                    </span>
+                  </label>
+                  {anyAssetHasDamage && !recordDamageFee && (
+                    <p className="text-ink-muted mt-1 ml-6 text-[11px]">
+                      Damage was flagged above. Check this box if you want to post a damage fee now.
+                    </p>
+                  )}
+
+                  {recordDamageFee && (
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="damage-fee-amount"
+                          className="text-ink-muted mb-1 block text-[10px] font-bold tracking-wider uppercase"
+                        >
+                          Damage Fee ({currencySymbol})
+                        </label>
+                        <input
+                          id="damage-fee-amount"
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          placeholder="e.g. 750"
+                          value={damageFeeAmount}
+                          onChange={(e) => {
+                            setDamageFeeAmount(e.target.value);
+                            if (error) setError('');
+                          }}
+                          className="border-edge-strong bg-surface text-ink focus:ring-focus focus:border-brand h-9 w-full rounded-lg border px-2.5 text-xs font-bold tabular-nums focus:ring-2 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="damage-fee-note"
+                          className="text-ink-muted mb-1 block text-[10px] font-bold tracking-wider uppercase"
+                        >
+                          Damage Note
+                        </label>
+                        <input
+                          id="damage-fee-note"
+                          type="text"
+                          placeholder="e.g. Cracked lens cap / body scratch"
+                          value={damageFeeNote}
+                          onChange={(e) => setDamageFeeNote(e.target.value)}
+                          className="border-edge-strong bg-surface text-ink focus:ring-focus focus:border-brand h-9 w-full rounded-lg border px-2.5 text-xs focus:ring-2 focus:outline-none"
+                        />
+                      </div>
+                      <p className="text-ink-muted sm:col-span-2 text-[11px]">
+                        Tap <strong>Link Fee</strong> on any uploaded return photo above to link it
+                        as evidence ({damageFeePhotoIds.size} linked). Linked photos cannot be
+                        deleted.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {!calculation.isLate ? (
             <div className="border-success-border bg-success-tint text-success flex items-start gap-2.5 rounded-xl border p-3.5 text-xs">
@@ -325,6 +779,18 @@ export function ReturnBookingModal({
                   </span>
                 </div>
               )}
+              {parsedDamageAmount > 0 && (
+                <div className="text-danger flex items-center justify-between font-semibold">
+                  <span>Damage Fee to Add</span>
+                  <span className="tabular-nums">
+                    +{currencySymbol}
+                    {parsedDamageAmount.toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+              )}
               <div className="border-edge text-ink flex items-center justify-between border-t pt-1.5 font-bold">
                 <span>Projected Balance Due</span>
                 <span className="tabular-nums">
@@ -357,17 +823,22 @@ export function ReturnBookingModal({
           )}
 
           <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={onClose} disabled={isPending}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onClose}
+              disabled={isPending || postingDamageFee}
+            >
               Cancel
             </Button>
             <Button
               type="submit"
               variant="primary"
-              loading={isPending}
+              loading={isPending || postingDamageFee}
               className="bg-success text-success-contrast hover:bg-success/90 border-transparent"
             >
-              {effectiveLateFee > 0
-                ? `Confirm Return (+${currencySymbol}${effectiveLateFee.toLocaleString('en-IN')})`
+              {effectiveLateFee + parsedDamageAmount > 0
+                ? `Confirm Return (+${currencySymbol}${(effectiveLateFee + parsedDamageAmount).toLocaleString('en-IN')})`
                 : 'Confirm Return'}
             </Button>
           </div>

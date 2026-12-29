@@ -1,5 +1,7 @@
-import { Archive, CheckCircle, Clock, Wrench } from 'lucide-react';
+import { Archive, CheckCircle, Clock, ShieldAlert, Wrench } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui';
+import { ROUTES } from '@/constants';
 import { formatCurrency } from '@/lib/utils';
 import type { Asset, AssetStatus } from '@/types';
 
@@ -9,7 +11,9 @@ interface AssetOverviewTabProps {
   currencySymbol: string;
   currencyCode?: string;
   isUpdatingStatus: boolean;
+  isClearingQuarantine?: boolean;
   onUpdateStatus: (status: 'Available' | 'Maintenance' | 'Archived') => void;
+  onClearQuarantine?: () => void;
 }
 
 export function AssetOverviewTab({
@@ -17,8 +21,11 @@ export function AssetOverviewTab({
   effectiveStatus,
   currencySymbol,
   isUpdatingStatus,
+  isClearingQuarantine = false,
   onUpdateStatus,
+  onClearQuarantine,
 }: AssetOverviewTabProps) {
+  const isQuarantined = effectiveStatus === 'Maintenance' && Boolean(asset.quarantinedAt);
   return (
     <div className="space-y-6">
       <div className="bg-surface border-edge text-ink-secondary space-y-4 rounded-2xl border p-4 text-sm shadow-sm sm:p-6">
@@ -86,7 +93,45 @@ export function AssetOverviewTab({
             </div>
           )}
 
-          {effectiveStatus === 'Maintenance' && (
+          {effectiveStatus === 'Maintenance' && isQuarantined && (
+            <div
+              role="alert"
+              className="border-danger-border bg-danger-tint flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-3.5">
+                <ShieldAlert className="text-danger mt-0.5 h-7 w-7 shrink-0" />
+                <div className="space-y-0.5">
+                  <strong className="text-danger block text-base md:text-lg">
+                    Quarantined (Damage)
+                  </strong>
+                  <p className="text-ink-secondary text-xs">
+                    Blocked from new bookings until cleared.
+                    {asset.quarantineReason ? ` Reason: ${asset.quarantineReason}.` : ''}
+                  </p>
+                  {asset.quarantineBookingId && (
+                    <Link
+                      to={`${ROUTES.BOOKINGS}?bookingId=${asset.quarantineBookingId}`}
+                      className="text-danger inline-block text-[11px] font-bold underline"
+                    >
+                      View triggering booking #{asset.quarantineBookingId.slice(0, 8).toUpperCase()}
+                    </Link>
+                  )}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => (onClearQuarantine ? onClearQuarantine() : onUpdateStatus('Available'))}
+                loading={isClearingQuarantine}
+                disabled={isUpdatingStatus || isClearingQuarantine}
+                className="w-full shrink-0 sm:w-auto"
+              >
+                Clear Quarantine
+              </Button>
+            </div>
+          )}
+
+          {effectiveStatus === 'Maintenance' && !isQuarantined && (
             <div className="border-warning-border bg-warning-tint flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5">
                 <Wrench className="text-warning h-7 w-7 shrink-0" />

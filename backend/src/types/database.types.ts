@@ -17,6 +17,11 @@ export type Database = {
           id: string;
           image_url: string | null;
           name: string;
+          quarantine_booking_id: string | null;
+          quarantine_condition_event_id: string | null;
+          quarantine_maintenance_log_id: string | null;
+          quarantine_reason: string | null;
+          quarantined_at: string | null;
           replacement_value: number;
           sku: string;
           status: string;
@@ -31,6 +36,11 @@ export type Database = {
           id?: string;
           image_url?: string | null;
           name: string;
+          quarantine_booking_id?: string | null;
+          quarantine_condition_event_id?: string | null;
+          quarantine_maintenance_log_id?: string | null;
+          quarantine_reason?: string | null;
+          quarantined_at?: string | null;
           replacement_value?: number;
           sku: string;
           status?: string;
@@ -45,6 +55,11 @@ export type Database = {
           id?: string;
           image_url?: string | null;
           name?: string;
+          quarantine_booking_id?: string | null;
+          quarantine_condition_event_id?: string | null;
+          quarantine_maintenance_log_id?: string | null;
+          quarantine_reason?: string | null;
+          quarantined_at?: string | null;
           replacement_value?: number;
           sku?: string;
           status?: string;
@@ -480,6 +495,7 @@ export type Database = {
       };
       categories: {
         Row: {
+          checklist_template: Json | null;
           created_at: string | null;
           id: string;
           image_url: string | null;
@@ -488,6 +504,7 @@ export type Database = {
           updated_at: string | null;
         };
         Insert: {
+          checklist_template?: Json | null;
           created_at?: string | null;
           id?: string;
           image_url?: string | null;
@@ -496,6 +513,7 @@ export type Database = {
           updated_at?: string | null;
         };
         Update: {
+          checklist_template?: Json | null;
           created_at?: string | null;
           id?: string;
           image_url?: string | null;
@@ -506,6 +524,208 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: 'categories_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      booking_condition_events: {
+        Row: {
+          asset_id: string;
+          booking_id: string;
+          checklist_snapshot: Json;
+          created_at: string;
+          event_type: string;
+          has_damage: boolean;
+          has_missing: boolean;
+          id: string;
+          locked_at: string | null;
+          notes: string | null;
+          quarantine_requested: boolean;
+          recorded_at: string;
+          recorded_by: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        Insert: {
+          asset_id: string;
+          booking_id: string;
+          checklist_snapshot?: Json;
+          created_at?: string;
+          event_type: string;
+          has_damage?: boolean;
+          has_missing?: boolean;
+          id?: string;
+          locked_at?: string | null;
+          notes?: string | null;
+          quarantine_requested?: boolean;
+          recorded_at?: string;
+          recorded_by: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          asset_id?: string;
+          booking_id?: string;
+          checklist_snapshot?: Json;
+          created_at?: string;
+          event_type?: string;
+          has_damage?: boolean;
+          has_missing?: boolean;
+          id?: string;
+          locked_at?: string | null;
+          notes?: string | null;
+          quarantine_requested?: boolean;
+          recorded_at?: string;
+          recorded_by?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'booking_condition_events_asset_id_fkey';
+            columns: ['asset_id'];
+            isOneToOne: false;
+            referencedRelation: 'assets';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'booking_condition_events_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'booking_condition_events_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      booking_condition_photos: {
+        Row: {
+          asset_id: string;
+          booking_id: string;
+          caption: string | null;
+          condition_event_id: string;
+          created_at: string;
+          event_type: string;
+          file_size_bytes: number;
+          id: string;
+          mime_type: string;
+          status: string;
+          storage_path: string;
+          tenant_id: string;
+          updated_at: string;
+          uploaded_at: string;
+          uploaded_by: string;
+        };
+        Insert: {
+          asset_id: string;
+          booking_id: string;
+          caption?: string | null;
+          condition_event_id: string;
+          created_at?: string;
+          event_type: string;
+          file_size_bytes?: number;
+          id?: string;
+          mime_type: string;
+          status?: string;
+          storage_path: string;
+          tenant_id: string;
+          updated_at?: string;
+          uploaded_at?: string;
+          uploaded_by: string;
+        };
+        Update: {
+          asset_id?: string;
+          booking_id?: string;
+          caption?: string | null;
+          condition_event_id?: string;
+          created_at?: string;
+          event_type?: string;
+          file_size_bytes?: number;
+          id?: string;
+          mime_type?: string;
+          status?: string;
+          storage_path?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          uploaded_at?: string;
+          uploaded_by?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'booking_condition_photos_asset_id_fkey';
+            columns: ['asset_id'];
+            isOneToOne: false;
+            referencedRelation: 'assets';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'booking_condition_photos_booking_id_fkey';
+            columns: ['booking_id'];
+            isOneToOne: false;
+            referencedRelation: 'bookings';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'booking_condition_photos_condition_event_id_fkey';
+            columns: ['condition_event_id'];
+            isOneToOne: false;
+            referencedRelation: 'booking_condition_events';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'booking_condition_photos_tenant_id_fkey';
+            columns: ['tenant_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      condition_photo_payment_links: {
+        Row: {
+          condition_photo_id: string;
+          created_at: string;
+          payment_id: string;
+          tenant_id: string;
+        };
+        Insert: {
+          condition_photo_id: string;
+          created_at?: string;
+          payment_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          condition_photo_id?: string;
+          created_at?: string;
+          payment_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'condition_photo_payment_links_condition_photo_id_fkey';
+            columns: ['condition_photo_id'];
+            isOneToOne: false;
+            referencedRelation: 'booking_condition_photos';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'condition_photo_payment_links_payment_id_fkey';
+            columns: ['payment_id'];
+            isOneToOne: false;
+            referencedRelation: 'payments';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'condition_photo_payment_links_tenant_id_fkey';
             columns: ['tenant_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';

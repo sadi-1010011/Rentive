@@ -36,6 +36,7 @@ import { DURATION_FAST, EASE_OUT_EXPO } from '@/lib/motion';
 import { formatCurrency, isBookingFuture } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
+import { BookingConditionSection } from '@/components/condition';
 import { BookingExtendPanel } from './BookingExtendPanel';
 import { BookingPaymentsLedger } from './BookingPaymentsLedger';
 
@@ -849,6 +850,9 @@ export function BookingDetailsModal({
               )}
             </div>
           </div>
+
+          {/* Condition Photos & Checklists */}
+          <BookingConditionSection booking={booking} />
 
           {/* Payments & Deposit Ledger */}
           <BookingPaymentsLedger

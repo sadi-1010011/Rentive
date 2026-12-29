@@ -15,6 +15,12 @@ import {
   verifyCustomerOwnership,
 } from '../services/booking.service';
 import { calculateLateFee } from '../services/lateFee.service';
+import {
+  quarantineAssetForDamage,
+  upsertConditionEvent,
+  validateConditionInput,
+  type NormalizedConditionInput,
+} from '../services/condition.service';
 import type { Database, Json } from '../types/database.types';
 import {
   calculateBillableDuration,
@@ -1457,9 +1463,27 @@ export function createReturnBookingHandler(deps?: {
   // Authoritative server-side late fee recomputation (never blindly trust client late_fee_amount)
   const { data: linkedAssetRows, error: assetsErr } = await supabase
     .from('booking_assets')
-    .select('assets(daily_rate)')
+    .select('asset_id, assets(daily_rate)')
     .eq('booking_id', bookingId);
   if (assetsErr) throw assetsErr;
+
+  const linkedAssetIds = new Set(
+    (linkedAssetRows || [])
+      .map((row) => (row as { asset_id?: string | null }).asset_id)
+      .filter((aid): aid is string => Boolean(aid)),
+  );
+
+  // Validate optional return condition payload BEFORE any booking status mutation
+  const rawConditionList = req.body?.condition;
+  let validatedConditions: NormalizedConditionInput[] = [];
+  if (rawConditionList !== undefined && rawConditionList !== null) {
+    if (!Array.isArray(rawConditionList)) {
+      throw new HttpError(400, 'condition must be an array of per-asset condition entries.');
+    }
+    validatedConditions = rawConditionList.map((entry) =>
+      validateConditionInput(entry, linkedAssetIds, 'return'),
+    );
+  }
 
   const dailyRateSum = (linkedAssetRows || []).reduce((sum, row) => {
     const joined = row.assets as { daily_rate: number } | Array<{ daily_rate: number }> | null;
@@ -1554,6 +1578,52 @@ export function createReturnBookingHandler(deps?: {
     throw rpcError || new HttpError(500, 'Failed to return booking.');
   }
 
+  const quarantinedAssetIds: string[] = [];
+  const maintenanceLogIds: string[] = [];
+  const lockNowIso = new Date().toISOString();
+
+  // Save/lock return condition events & auto-quarantine damaged assets BEFORE syncAssetsForBookingStatus
+  // so damaged units are never momentarily flipped back to Available.
+  if (validatedConditions.length > 0) {
+    for (const condInput of validatedConditions) {
+      const event = await upsertConditionEvent(supabase, {
+        tenantId,
+        bookingId,
+        bookingStatus: existing.status, // still Active/Out for Delivery before lock
+        eventType: 'return',
+        input: condInput,
+        lockNow: true,
+      });
+
+      if (condInput.quarantineReason) {
+        const qRes = await quarantineAssetForDamage(supabase, {
+          tenantId,
+          assetId: condInput.assetId,
+          bookingId,
+          conditionEventId: event.id,
+          reason: condInput.quarantineReason,
+        });
+        quarantinedAssetIds.push(condInput.assetId);
+        maintenanceLogIds.push(qRes.maintenanceLogId);
+      }
+    }
+  } else {
+    // Still lock any previously saved handover/return condition events when booking completes
+    // (best-effort so pre-migration environments never fail a completed return)
+    try {
+      const lockQuery = supabase
+        .from('booking_condition_events')
+        .update({ locked_at: lockNowIso, updated_at: lockNowIso })
+        .eq('booking_id', bookingId)
+        .eq('tenant_id', tenantId);
+      if (typeof lockQuery.is === 'function') {
+        await lockQuery.is('locked_at', null);
+      }
+    } catch {
+      // Non-fatal if condition table is unavailable
+    }
+  }
+
   await syncAssetsForBookingStatus(
     supabase,
     tenantId,
@@ -1573,6 +1643,9 @@ export function createReturnBookingHandler(deps?: {
     lateFeeWaived,
     calculatedLateFee: serverCalc.calculatedFee,
     billableOverdueHours: serverCalc.billableOverdueHours,
+    ...(quarantinedAssetIds.length > 0
+      ? { quarantinedAssetIds, maintenanceLogIds }
+      : {}),
   });
   });
 }

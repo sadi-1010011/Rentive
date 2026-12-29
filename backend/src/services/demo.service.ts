@@ -21,7 +21,19 @@ export const DEMO_BUSINESS_STATE = 'Kerala';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE64URL_REGEX = /^[A-Za-z0-9_-]+$/;
 const CLOCK_SKEW_SECONDS = 60;
-const STORAGE_BUCKETS = ['assets', 'categories', 'avatars', 'customer-documents'] as const;
+const STORAGE_BUCKETS = [
+  'assets',
+  'categories',
+  'avatars',
+  'customer-documents',
+  'condition-photos',
+] as const;
+
+// Minimal valid 1x1 lossless WebP image used as a real placeholder in the demo condition-photos bucket.
+const DEMO_PLACEHOLDER_WEBP_BUFFER = Buffer.from(
+  'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
+  'base64',
+);
 
 export interface DemoTokenPayload {
   sub: string;
@@ -42,6 +54,8 @@ export interface DemoSeedSummary {
   payments: number;
   maintenanceLogs: number;
   notifications: number;
+  conditionEvents?: number;
+  conditionPhotos?: number;
   resetAt: string;
   settledShareToken: string;
 }
@@ -753,14 +767,33 @@ export async function verifyDemoTenantActive(
   return data.is_demo === true;
 }
 
+async function removeFolderRecursive(
+  supabase: TypedSupabaseClient,
+  bucket: string,
+  prefix: string,
+  depth = 0,
+): Promise<void> {
+  if (depth > 4) return;
+  const { data: entries } = await supabase.storage.from(bucket).list(prefix, { limit: 100 });
+  if (!entries || entries.length === 0) return;
+  const filePaths: string[] = [];
+  for (const entry of entries) {
+    const fullPath = `${prefix}/${entry.name}`;
+    if (entry.id === null || !entry.metadata) {
+      await removeFolderRecursive(supabase, bucket, fullPath, depth + 1);
+    } else {
+      filePaths.push(fullPath);
+    }
+  }
+  if (filePaths.length > 0) {
+    await supabase.storage.from(bucket).remove(filePaths);
+  }
+}
+
 async function cleanupDemoStorage(supabase: TypedSupabaseClient, tenantId: string): Promise<void> {
   for (const bucket of STORAGE_BUCKETS) {
     try {
-      const { data: files } = await supabase.storage.from(bucket).list(tenantId, { limit: 100 });
-      if (files && files.length > 0) {
-        const paths = files.map((f) => `${tenantId}/${f.name}`);
-        await supabase.storage.from(bucket).remove(paths);
-      }
+      await removeFolderRecursive(supabase, bucket, tenantId);
     } catch {
       // Best-effort storage cleanup; never fail demo reset on empty/unavailable bucket
     }
@@ -780,6 +813,22 @@ export async function seedDemoWorkspaceUnlocked(
   if (!isDemo) {
     throw new Error('Refusing to reset non-demo tenant.');
   }
+
+  // Explicitly remove condition photo files and rows BEFORE deleting bookings/payments/assets
+  // (satisfies prevent_linked_condition_photo_delete trigger cleanly)
+  const { data: existingCondPhotos } = await supabase
+    .from('booking_condition_photos')
+    .select('storage_path')
+    .eq('tenant_id', tenantId);
+  const condPhotoPaths = (existingCondPhotos || [])
+    .map((p) => p.storage_path)
+    .filter(Boolean);
+  if (condPhotoPaths.length > 0) {
+    await supabase.storage.from('condition-photos').remove(condPhotoPaths).catch(() => {});
+  }
+  await supabase.from('condition_photo_payment_links').delete().eq('tenant_id', tenantId);
+  await supabase.from('booking_condition_photos').delete().eq('tenant_id', tenantId);
+  await supabase.from('booking_condition_events').delete().eq('tenant_id', tenantId);
 
   await cleanupDemoStorage(supabase, tenantId);
 
@@ -1020,6 +1069,105 @@ export async function seedDemoWorkspaceUnlocked(
     .insert(plan.notifications.map((n) => ({ ...n, tenant_id: tenantId })));
   if (notifErr) throw notifErr;
 
+  // Best-effort sample condition event + tiny real WebP placeholder photo for the settled booking
+  let seededConditionEvents = 0;
+  let seededConditionPhotos = 0;
+  const settledAssetKey = plan.settledBooking.assetKeys[0];
+  const settledAssetId = settledAssetKey ? assetIdByKey.get(settledAssetKey) : undefined;
+  if (settledAssetId) {
+    try {
+      const handoverIso = plan.settledBooking.actual_handover_at || plan.settledBooking.pickup_at;
+      const returnIso = plan.settledBooking.actual_return_at || plan.settledBooking.return_at;
+
+      const { data: handoverEvent } = await supabase
+        .from('booking_condition_events')
+        .insert({
+          tenant_id: tenantId,
+          booking_id: settledBookingRow.id,
+          asset_id: settledAssetId,
+          event_type: 'handover',
+          recorded_at: handoverIso,
+          recorded_by: tenantId,
+          notes: 'All kit components inspected cleanly at counter.',
+          has_damage: false,
+          has_missing: false,
+          locked_at: returnIso,
+          checklist_snapshot: [
+            { id: 'body', label: 'Camera body', status: 'ok' },
+            { id: 'lens', label: 'Lens & mount', status: 'ok' },
+            { id: 'battery', label: 'Battery', status: 'ok' },
+            { id: 'charger', label: 'Charger & cable', status: 'ok' },
+            { id: 'card', label: 'Memory card', status: 'ok' },
+            { id: 'bag', label: 'Carry bag / case', status: 'ok' },
+          ],
+        })
+        .select('id')
+        .single();
+
+      const { data: returnEvent } = await supabase
+        .from('booking_condition_events')
+        .insert({
+          tenant_id: tenantId,
+          booking_id: settledBookingRow.id,
+          asset_id: settledAssetId,
+          event_type: 'return',
+          recorded_at: returnIso,
+          recorded_by: tenantId,
+          notes: 'Returned clean with minor smudge wiped off.',
+          has_damage: false,
+          has_missing: false,
+          locked_at: returnIso,
+          checklist_snapshot: [
+            { id: 'body', label: 'Camera body', status: 'ok' },
+            { id: 'lens', label: 'Lens & mount', status: 'ok' },
+            { id: 'battery', label: 'Battery', status: 'ok' },
+            { id: 'charger', label: 'Charger & cable', status: 'ok' },
+            { id: 'card', label: 'Memory card', status: 'ok' },
+            { id: 'bag', label: 'Carry bag / case', status: 'ok' },
+          ],
+        })
+        .select('id')
+        .single();
+
+      seededConditionEvents = (handoverEvent ? 1 : 0) + (returnEvent ? 1 : 0);
+
+      for (const [eventType, ev] of [
+        ['handover', handoverEvent],
+        ['return', returnEvent],
+      ] as const) {
+        if (!ev) continue;
+        const photoId = crypto.randomUUID();
+        const storagePath = `${tenantId}/${settledBookingRow.id}/${eventType}/${photoId}.webp`;
+        const { error: uploadErr } = await supabase.storage
+          .from('condition-photos')
+          .upload(storagePath, DEMO_PLACEHOLDER_WEBP_BUFFER, {
+            contentType: 'image/webp',
+            upsert: true,
+          });
+        if (!uploadErr) {
+          const { error: photoErr } = await supabase.from('booking_condition_photos').insert({
+            id: photoId,
+            tenant_id: tenantId,
+            booking_id: settledBookingRow.id,
+            asset_id: settledAssetId,
+            condition_event_id: ev.id,
+            event_type: eventType,
+            storage_path: storagePath,
+            mime_type: 'image/webp',
+            file_size_bytes: DEMO_PLACEHOLDER_WEBP_BUFFER.byteLength,
+            status: 'ready',
+            caption: `Sample ${eventType} condition photo`,
+            uploaded_by: tenantId,
+            uploaded_at: eventType === 'handover' ? handoverIso : returnIso,
+          });
+          if (!photoErr) seededConditionPhotos += 1;
+        }
+      }
+    } catch {
+      // Best-effort sample condition seed; never break demo reset if migration not yet applied
+    }
+  }
+
   return {
     categories: plan.categories.length,
     assets: plan.assets.length,
@@ -1028,6 +1176,8 @@ export async function seedDemoWorkspaceUnlocked(
     payments: paymentRows.length,
     maintenanceLogs: 1,
     notifications: plan.notifications.length,
+    conditionEvents: seededConditionEvents,
+    conditionPhotos: seededConditionPhotos,
     resetAt: plan.profile.demo_last_reset_at || now.toISOString(),
     settledShareToken,
   };

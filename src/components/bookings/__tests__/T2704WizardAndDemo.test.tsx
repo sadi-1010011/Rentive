@@ -33,6 +33,9 @@ vi.mock('@/api', () => ({
     ]),
     create: vi.fn(),
   },
+  categoriesApi: {
+    list: vi.fn().mockResolvedValue([]),
+  },
   assetsApi: {
     list: vi.fn().mockResolvedValue([
       {

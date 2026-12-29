@@ -170,10 +170,20 @@ export function useReturnBookingMutation() {
   return useMutation({
     mutationFn: (vars: { id: string; payload: ReturnBookingPayload }) =>
       bookingsApi.returnBooking(vars.id, vars.payload),
-    onSuccess: (_res, vars) => {
+    onSuccess: (res, vars) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.bookingPayments(vars.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.bookingCondition(vars.id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.bookings });
       queryClient.invalidateQueries({ queryKey: queryKeys.assets });
+      if (res.quarantinedAssetIds && res.quarantinedAssetIds.length > 0) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.maintenanceQueue });
+        queryClient.invalidateQueries({ queryKey: queryKeys.maintenanceSummary });
+        for (const assetId of res.quarantinedAssetIds) {
+          queryClient.invalidateQueries({ queryKey: queryKeys.asset(assetId) });
+          queryClient.invalidateQueries({ queryKey: queryKeys.maintenanceLogs(assetId) });
+          queryClient.invalidateQueries({ queryKey: queryKeys.assetConditionHistory(assetId) });
+        }
+      }
       queryClient.invalidateQueries({
         queryKey: queryKeys.analyticsAll,
         refetchType: 'all',

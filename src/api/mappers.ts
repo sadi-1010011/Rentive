@@ -44,6 +44,11 @@ export function mapApiAsset(a: ApiAsset): Asset {
     healthScore: a.health_score,
     status: a.status,
     utilization: 0,
+    quarantinedAt: a.quarantined_at ?? null,
+    quarantineReason: a.quarantine_reason ?? null,
+    quarantineBookingId: a.quarantine_booking_id ?? null,
+    quarantineConditionEventId: a.quarantine_condition_event_id ?? null,
+    quarantineMaintenanceLogId: a.quarantine_maintenance_log_id ?? null,
   };
 }
 
@@ -54,6 +59,7 @@ export function mapApiCategory(c: ApiCategory): Category {
     description: '',
     image: c.image_url || '',
     itemCount: c.assets ? c.assets[0]?.count || 0 : 0,
+    checklistTemplate: c.checklist_template ?? null,
   };
 }
 

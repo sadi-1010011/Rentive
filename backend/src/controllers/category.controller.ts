@@ -9,6 +9,7 @@ import {
   sanitizeSearchQuery,
 } from '../utils/pagination';
 import { optionalString, requireString, requireUuid } from '../utils/validation';
+import { validateChecklistTemplate } from '../utils/conditionChecklists';
 
 type CategoryInsert = Database['public']['Tables']['categories']['Insert'];
 type CategoryUpdate = Database['public']['Tables']['categories']['Update'];
@@ -50,13 +51,18 @@ export const getCategories = asyncHandler(async (req: AuthRequest, res: Response
 
 export const createCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
-  const { name, image_url } = req.body;
+  const { name, image_url, checklist_template } = req.body;
   const validatedName = requireString(name, 'Name');
+  const validatedTemplate =
+    checklist_template !== undefined ? validateChecklistTemplate(checklist_template) : null;
 
   const newCategory: CategoryInsert = {
     tenant_id: tenantId,
     name: validatedName,
     image_url: optionalString(image_url) ?? null,
+    ...(checklist_template !== undefined
+      ? { checklist_template: validatedTemplate as never }
+      : {}),
   };
 
   const supabase = getAdminClient();
@@ -69,13 +75,16 @@ export const createCategory = asyncHandler(async (req: AuthRequest, res: Respons
 export const updateCategory = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const id = requireUuid(req.params.id, 'category id');
-  const { name, image_url } = req.body;
+  const { name, image_url, checklist_template } = req.body;
 
   const updates: CategoryUpdate = {
     updated_at: new Date().toISOString(),
   };
   if (name !== undefined) updates.name = requireString(name, 'Name');
   if (image_url !== undefined) updates.image_url = optionalString(image_url) ?? null;
+  if (checklist_template !== undefined) {
+    updates.checklist_template = validateChecklistTemplate(checklist_template) as never;
+  }
 
   const supabase = getAdminClient();
   const { data, error } = await supabase

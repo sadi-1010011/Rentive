@@ -77,7 +77,11 @@ export default function Categories() {
     }
   };
 
-  const handleSubmitForm = (values: { title: string; image: string }) => {
+  const handleSubmitForm = (values: {
+    title: string;
+    image: string;
+    checklistTemplate?: Array<{ id: string; label: string }> | null;
+  }) => {
     if (editingCategory) {
       updateMutation.mutate(
         { id: editingCategory.id, ...values },
@@ -278,6 +282,7 @@ export default function Categories() {
           isEditing={Boolean(editingCategory)}
           initialTitle={editingCategory?.title || ''}
           initialImage={editingCategory?.image || ''}
+          initialChecklistTemplate={editingCategory?.checklistTemplate ?? null}
           isSubmitting={createMutation.isPending || updateMutation.isPending}
           onCancel={resetForm}
           onSubmitValues={handleSubmitForm}

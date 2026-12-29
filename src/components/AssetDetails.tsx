@@ -21,6 +21,7 @@ import { ROUTES } from '@/constants';
 import {
   useAssetQuery,
   useBookingsQuery,
+  useClearAssetQuarantineMutation,
   useCompleteMaintenanceMutation,
   useCreateMaintenanceMutation,
   useDeleteAssetMutation,
@@ -62,6 +63,7 @@ export default function AssetDetails() {
   const createMaintenanceMutation = useCreateMaintenanceMutation(assetId);
   const completeMaintenanceMutation = useCompleteMaintenanceMutation(assetId);
   const updateAssetMutation = useUpdateAssetMutation(assetId);
+  const clearQuarantineMutation = useClearAssetQuarantineMutation(assetId);
   const deleteAssetMutation = useDeleteAssetMutation();
 
   const [activeTab, setActiveTab] = useState<'Overview' | 'Calendar' | 'Maintenance' | 'History'>(
@@ -273,7 +275,11 @@ export default function AssetDetails() {
                   currencySymbol={currencySymbol}
                   currencyCode={user?.currency || 'INR'}
                   isUpdatingStatus={updateAssetMutation.isPending}
+                  isClearingQuarantine={clearQuarantineMutation.isPending}
                   onUpdateStatus={handleUpdateAssetStatus}
+                  onClearQuarantine={() => {
+                    if (assetId) clearQuarantineMutation.mutate(assetId);
+                  }}
                 />
               )}
 
@@ -329,6 +335,7 @@ export default function AssetDetails() {
 
               {activeTab === 'History' && (
                 <AssetHistoryTab
+                  assetId={assetId}
                   bookings={assetBookings}
                   onSelectBooking={(bookingId) =>
                     navigate(`${ROUTES.BOOKINGS}?bookingId=${bookingId}`)

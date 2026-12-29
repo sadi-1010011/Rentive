@@ -19,6 +19,7 @@ export interface ApiCategory {
   id: string;
   name: string;
   image_url?: string | null;
+  checklist_template?: Array<{ id: string; label: string }> | null;
   assets?: Array<{ count: number }>;
 }
 
@@ -33,6 +34,11 @@ export interface ApiAsset {
   replacement_value: number;
   health_score: number;
   status: AssetStatus;
+  quarantined_at?: string | null;
+  quarantine_reason?: string | null;
+  quarantine_booking_id?: string | null;
+  quarantine_condition_event_id?: string | null;
+  quarantine_maintenance_log_id?: string | null;
 }
 
 export interface ApiBookingAsset {
@@ -319,6 +325,7 @@ export interface AnalyticsReportDto {
 export interface CreateCategoryPayload {
   title: string;
   image: string;
+  checklistTemplate?: Array<{ id: string; label: string }> | null;
 }
 
 export interface UpdateCategoryPayload extends CreateCategoryPayload {
@@ -389,6 +396,83 @@ export interface UpdateBookingPayload
   confirm_early_handover?: boolean;
 }
 
+export type ConditionEventType = 'handover' | 'return';
+
+export interface ApiConditionChecklistItem {
+  id: string;
+  label: string;
+  status: 'ok' | 'damaged' | 'missing';
+  note?: string;
+}
+
+export interface ApiConditionEvent {
+  id: string;
+  tenant_id: string;
+  booking_id: string;
+  asset_id: string;
+  event_type: ConditionEventType;
+  recorded_at: string;
+  recorded_by: string;
+  notes: string | null;
+  has_damage: boolean;
+  has_missing: boolean;
+  quarantine_requested: boolean;
+  locked_at: string | null;
+  checklist_snapshot: ApiConditionChecklistItem[];
+}
+
+export interface ApiConditionPhoto {
+  id: string;
+  tenant_id: string;
+  booking_id: string;
+  asset_id: string;
+  condition_event_id: string;
+  event_type: ConditionEventType;
+  storage_path: string;
+  mime_type: string;
+  file_size_bytes: number;
+  status: 'pending' | 'ready';
+  caption: string | null;
+  uploaded_by: string;
+  uploaded_at: string;
+  signed_url: string | null;
+  signed_url_expires_in: number | null;
+  linked_payment_ids?: string[];
+}
+
+export interface BookingConditionResponse {
+  bookingId: string;
+  bookingStatus: BookingStatus;
+  events: ApiConditionEvent[];
+  photos: ApiConditionPhoto[];
+  photoPaymentLinks: Array<{ payment_id: string; condition_photo_id: string }>;
+  locks: {
+    handoverLockedByAsset: Record<string, boolean>;
+    returnLocked: boolean;
+  };
+}
+
+export interface AssetConditionHistoryResponse {
+  assetId: string;
+  events: ApiConditionEvent[];
+  photos: ApiConditionPhoto[];
+}
+
+export interface ConditionPhotoUploadUrlResponse {
+  alreadyConfirmed?: boolean;
+  photo: ApiConditionPhoto;
+  storagePath: string;
+  signedUrl: string | null;
+  token: string | null;
+}
+
+export interface ReturnConditionEntryPayload {
+  asset_id: string;
+  checklist_snapshot: ApiConditionChecklistItem[];
+  notes?: string | null;
+  quarantine_on_missing?: boolean;
+}
+
 export interface ReturnBookingPayload {
   actual_return_at: string;
   late_fee_amount?: number;
@@ -397,6 +481,7 @@ export interface ReturnBookingPayload {
   late_fee_waived?: boolean;
   waive_reason?: string;
   calculated_late_fee?: number;
+  condition?: ReturnConditionEntryPayload[];
 }
 
 export interface ReturnBookingResponse {
@@ -406,6 +491,8 @@ export interface ReturnBookingResponse {
   lateFeeWaived: boolean;
   calculatedLateFee?: number;
   billableOverdueHours?: number;
+  quarantinedAssetIds?: string[];
+  maintenanceLogIds?: string[];
 }
 
 export interface CreateMaintenancePayload {

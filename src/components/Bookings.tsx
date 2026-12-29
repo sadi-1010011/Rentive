@@ -31,6 +31,7 @@ import {
   queryKeys,
   useAssetsQuery,
   useBookingsQuery,
+  useCategoriesQuery,
   useCreateBookingMutation,
   useCreateCustomerMutation,
   useCustomersQuery,
@@ -119,6 +120,14 @@ export default function Bookings() {
   });
   const { data: customers = [] } = useCustomersQuery();
   const { data: assets = [] } = useAssetsQuery();
+  const { data: categories = [] } = useCategoriesQuery();
+  const assetCategoriesById = useMemo(() => {
+    const map: Record<string, { name?: string; categoryId?: string | null }> = {};
+    for (const asset of assets) {
+      map[asset.id] = { name: asset.category, categoryId: asset.categoryId };
+    }
+    return map;
+  }, [assets]);
   const [isSearchPending, setIsSearchPending] = useState(false);
 
   const createCustomerMutation = useCreateCustomerMutation();
@@ -883,27 +892,12 @@ export default function Bookings() {
       toast.error(issue.message);
       return;
     }
-    if (isBookingFuture(booking.rawStartDate)) {
-      setEarlyHandoverBooking(booking);
-      return;
-    }
-    const nextStatus = booking.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
-    updateBookingMutation.mutate(
-      {
-        id: booking.id,
-        updates: { status: nextStatus, actual_handover_at: new Date().toISOString() },
-      },
-      {
-        onSuccess: () => {
-          toast.success(`Booking marked ${nextStatus}.`);
-          setViewingBooking(null);
-        },
-      },
-    );
+    setEarlyHandoverBooking(booking);
   };
 
   const handleConfirmEarlyHandover = (actualHandoverAtIso: string) => {
     if (!earlyHandoverBooking) return;
+    const isEarly = isBookingFuture(earlyHandoverBooking.rawStartDate);
     const nextStatus =
       earlyHandoverBooking.deliveryType === 'Delivery' ? 'Out for Delivery' : 'Active';
     updateBookingMutation.mutate(
@@ -912,12 +906,16 @@ export default function Bookings() {
         updates: {
           status: nextStatus,
           actual_handover_at: actualHandoverAtIso,
-          confirm_early_handover: true,
+          ...(isEarly ? { confirm_early_handover: true } : {}),
         },
       },
       {
         onSuccess: () => {
-          toast.success(`Early handover recorded — booking marked ${nextStatus}.`);
+          toast.success(
+            isEarly
+              ? `Early handover recorded — booking marked ${nextStatus}.`
+              : `Booking marked ${nextStatus}.`,
+          );
           setEarlyHandoverBooking(null);
           setViewingBooking(null);
         },
@@ -941,14 +939,23 @@ export default function Bookings() {
       { id: returningBooking.id, payload },
       {
         onSuccess: (res) => {
+          const quarantinedCount = res.quarantinedAssetIds?.length ?? 0;
+          const quarantineNote =
+            quarantinedCount > 0
+              ? ` · ${quarantinedCount} asset${quarantinedCount > 1 ? 's' : ''} quarantined`
+              : '';
           if (res.lateFeeApplied > 0) {
             toast.success(
-              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added.`,
+              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added${quarantineNote}.`,
             );
           } else if (res.lateFeeWaived) {
-            toast.success('Marked returned · late fee waived.');
+            toast.success(`Marked returned · late fee waived${quarantineNote}.`);
           } else {
-            toast.success('Item marked returned and inventory released.');
+            toast.success(
+              quarantinedCount > 0
+                ? `Marked returned${quarantineNote}. Clear quarantine after inspection.`
+                : 'Item marked returned and inventory released.',
+            );
           }
           setReturningBooking(null);
           setViewingBooking(null);
@@ -1430,6 +1437,9 @@ export default function Bookings() {
 
         <HandoverConfirmDialog
           booking={earlyHandoverBooking}
+          isEarly={earlyHandoverBooking ? isBookingFuture(earlyHandoverBooking.rawStartDate) : false}
+          categories={categories}
+          assetCategoriesById={assetCategoriesById}
           onClose={() => setEarlyHandoverBooking(null)}
           onConfirm={handleConfirmEarlyHandover}
           isPending={updateBookingMutation.isPending}
@@ -1438,6 +1448,8 @@ export default function Bookings() {
         <ReturnBookingModal
           booking={returningBooking}
           currencySymbol={currencySymbol}
+          categories={categories}
+          assetCategoriesById={assetCategoriesById}
           onClose={() => setReturningBooking(null)}
           onConfirm={handleConfirmReturn}
           isPending={returnBookingMutation.isPending}

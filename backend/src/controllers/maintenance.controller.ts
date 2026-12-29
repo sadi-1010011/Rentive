@@ -2,6 +2,7 @@ import type { Response } from 'express';
 import { AuthRequest, requireTenantId } from '../middlewares/auth.middleware';
 import { getAdminClient } from '../services/supabase';
 import { getActiveRentedAssetIds } from '../services/assetStatus.service';
+import { syncQuarantineOnMaintenanceComplete } from '../services/condition.service';
 import type { Database } from '../types/database.types';
 import { asyncHandler, HttpError } from '../utils/httpError';
 import { buildPaginatedResponse, parsePagination, sanitizeSearchQuery } from '../utils/pagination';
@@ -299,7 +300,7 @@ export const updateMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
   const joined = (existing as MaintenanceAssetJoin).assets;
   const assetMeta = Array.isArray(joined) ? joined[0] : joined;
 
-  if (updates.status === 'Completed' && assetMeta?.status === 'Maintenance') {
+  if (updates.status === 'Completed') {
     const { data: remainingPending } = await supabase
       .from('maintenance_logs')
       .select('id')
@@ -307,7 +308,18 @@ export const updateMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
       .eq('status', 'Pending')
       .limit(1);
 
-    if (!remainingPending || remainingPending.length === 0) {
+    const remainingCount = (remainingPending || []).length;
+
+    // Clear quarantine metadata whenever the linked quarantine log (or last pending log) completes
+    await syncQuarantineOnMaintenanceComplete(
+      supabase,
+      tenantId,
+      existing.asset_id,
+      id,
+      remainingCount,
+    );
+
+    if (assetMeta?.status === 'Maintenance' && remainingCount === 0) {
       const activeIds = await getActiveRentedAssetIds(supabase, tenantId, {
         assetIds: [existing.asset_id],
       });

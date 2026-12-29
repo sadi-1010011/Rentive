@@ -166,14 +166,23 @@ export default function CalendarView() {
       { id: returningBooking.id, payload },
       {
         onSuccess: (res) => {
+          const quarantinedCount = res.quarantinedAssetIds?.length ?? 0;
+          const quarantineNote =
+            quarantinedCount > 0
+              ? ` · ${quarantinedCount} asset${quarantinedCount > 1 ? 's' : ''} quarantined`
+              : '';
           if (res.lateFeeApplied > 0) {
             toast.success(
-              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added.`,
+              `Marked returned · ${currencySymbol}${res.lateFeeApplied.toLocaleString('en-IN')} late fee added${quarantineNote}.`,
             );
           } else if (res.lateFeeWaived) {
-            toast.success('Marked returned · late fee waived.');
+            toast.success(`Marked returned · late fee waived${quarantineNote}.`);
           } else {
-            toast.success('Item marked returned and inventory released.');
+            toast.success(
+              quarantinedCount > 0
+                ? `Marked returned${quarantineNote}. Clear quarantine after inspection.`
+                : 'Item marked returned and inventory released.',
+            );
           }
           setReturningBooking(null);
         },

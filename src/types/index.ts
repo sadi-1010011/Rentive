@@ -46,6 +46,7 @@ export interface Category {
   description: string;
   itemCount: number;
   image: string;
+  checklistTemplate?: Array<{ id: string; label: string }> | null;
 }
 
 export interface Asset {
@@ -60,6 +61,11 @@ export interface Asset {
   healthScore: number;
   status: AssetStatus;
   utilization: number;
+  quarantinedAt?: string | null;
+  quarantineReason?: string | null;
+  quarantineBookingId?: string | null;
+  quarantineConditionEventId?: string | null;
+  quarantineMaintenanceLogId?: string | null;
 }
 
 export interface Booking {

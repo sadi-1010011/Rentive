@@ -316,6 +316,21 @@ export const deleteAccount = asyncHandler(async (req: AuthRequest, res: Response
   const bookingIds = (tenantBookings || []).map((b) => b.id);
 
   await adminSupabase.from('notifications').delete().eq('tenant_id', userId);
+  // Remove condition photo payment links and private condition photos BEFORE bookings/assets/payments
+  // (satisfies prevent_linked_condition_photo_delete trigger cleanly)
+  const { data: tenantConditionPhotos } = await adminSupabase
+    .from('booking_condition_photos')
+    .select('storage_path')
+    .eq('tenant_id', userId);
+  const conditionPhotoPaths = (tenantConditionPhotos || [])
+    .map((p) => p.storage_path)
+    .filter((u): u is string => Boolean(u && !/^https?:\/\//i.test(u)));
+  if (conditionPhotoPaths.length > 0) {
+    await adminSupabase.storage.from('condition-photos').remove(conditionPhotoPaths).catch(() => {});
+  }
+  await adminSupabase.from('condition_photo_payment_links').delete().eq('tenant_id', userId);
+  await adminSupabase.from('booking_condition_photos').delete().eq('tenant_id', userId);
+  await adminSupabase.from('booking_condition_events').delete().eq('tenant_id', userId);
   if (assetIds.length > 0) {
     await adminSupabase.from('maintenance_logs').delete().in('asset_id', assetIds);
   }

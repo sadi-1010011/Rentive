@@ -4,7 +4,9 @@ import type { UserProfile } from '@/types';
 export const queryKeys = {
   assets: ['assets'] as const,
   asset: (assetId?: string) => ['asset', assetId] as const,
+  assetConditionHistory: (assetId?: string) => ['asset_condition_history', assetId] as const,
   bookings: ['bookings'] as const,
+  bookingCondition: (bookingId?: string) => ['booking_condition', bookingId] as const,
   bookingPayments: (bookingId?: string) => ['booking_payments', bookingId] as const,
   categories: ['categories'] as const,
   customers: ['customers'] as const,

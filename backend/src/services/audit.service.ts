@@ -7,7 +7,11 @@ export type AuditAction =
   | 'account_delete'
   | 'invoice_token_revoke'
   | 'invoice_token_regenerate'
-  | 'deletion_dry_run';
+  | 'deletion_dry_run'
+  | 'condition_photo_view'
+  | 'condition_photo_delete'
+  | 'asset_quarantine'
+  | 'asset_quarantine_clear';
 
 export interface AuditLogInput {
   tenantId: string;

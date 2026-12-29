@@ -35,6 +35,11 @@ describe('API DTO mappers', () => {
       healthScore: 98,
       status: 'Available',
       utilization: 0,
+      quarantinedAt: null,
+      quarantineReason: null,
+      quarantineBookingId: null,
+      quarantineConditionEventId: null,
+      quarantineMaintenanceLogId: null,
     });
   });
 
@@ -47,6 +52,7 @@ describe('API DTO mappers', () => {
       description: '',
       image: '',
       itemCount: 4,
+      checklistTemplate: null,
     });
 
     expect(mapApiCustomer({ id: 'cust1', name: 'Sam', email: 'sam@test.com' })).toEqual({
