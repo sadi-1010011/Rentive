@@ -157,8 +157,8 @@ export function AccountSecurityCard({ onAccountDeleted }: AccountSecurityCardPro
             <div>
               <h3 className="text-ink text-sm font-bold">Export Workspace Data</h3>
               <p className="text-ink-muted mt-0.5 text-xs">
-                Download your assets, customers, bookings, payment ledger, and invoice metadata as
-                JSON or CSV. Excludes credentials and share tokens.
+                Download your categories, assets, customers, bookings, payment ledger, maintenance
+                logs, and invoice metadata as JSON or CSV. Excludes credentials and share tokens.
               </p>
             </div>
           </div>

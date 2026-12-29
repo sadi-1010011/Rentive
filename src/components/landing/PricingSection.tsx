@@ -132,14 +132,22 @@ export function PricingSection() {
                   </p>
                 </div>
 
-                <div className="my-6 flex flex-wrap items-baseline gap-1.5">
-                  <span className="font-display text-ink tabular-nums text-4xl font-bold tracking-tight md:text-3xl lg:text-[2.1rem]">
-                    {meta.symbol}
-                    {formatPrice(price)}
-                  </span>
-                  <span className="text-ink-muted text-xs font-medium">
-                    / month{annual ? ', billed annually' : ''}, GST included
-                  </span>
+                <div className="my-6 space-y-1">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <span className="font-display text-ink tabular-nums text-4xl font-bold tracking-tight md:text-3xl lg:text-[2.1rem]">
+                      {meta.symbol}
+                      {formatPrice(price)}
+                    </span>
+                    <span className="text-ink-muted text-xs font-medium">
+                      / month{annual ? ' eq.' : ''}, GST included
+                    </span>
+                  </div>
+                  {annual && (
+                    <p className="text-ink-secondary text-xs font-semibold tabular-nums">
+                      {meta.symbol}
+                      {formatPrice(price * 12)}/yr charged once · GST included
+                    </p>
+                  )}
                 </div>
 
                 <Link

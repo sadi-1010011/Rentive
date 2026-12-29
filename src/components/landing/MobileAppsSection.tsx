@@ -44,8 +44,9 @@ export function MobileAppsSection({
 
               <p className="max-w-lg text-sm leading-relaxed text-[#D6CFC2] sm:text-base">
                 Use Rentive today on any desktop or mobile browser to scan QR codes, verify
-                availability, confirm handovers, and share GST-ready PDF invoices via WhatsApp.
-                Native Android and iOS apps are coming soon — join the list for launch access.
+                availability, confirm handovers, open one-tap pre-filled WhatsApp messages, and
+                share GST-ready PDF invoices via download or share link. Native Android and iOS
+                apps are coming soon — join the list for launch access.
               </p>
 
               <div className="pt-1">
