@@ -2,7 +2,7 @@ import { CheckCircle2, ChevronRight, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/ui';
 import { ROUTES } from '@/constants';
-import type { AgendaItem } from '@/lib/domain';
+import { getTimezoneLabel, type AgendaItem } from '@/lib/domain';
 
 interface TodayAgendaListProps {
   items: AgendaItem[];
@@ -37,6 +37,7 @@ export function TodayAgendaList({
       <div className="bg-surface border-edge divide-edge divide-y rounded-2xl border shadow-sm">
         {items.map((item) => {
           const [timeValue, meridiem] = item.time.split(' ');
+          const tzLabel = item.timezoneLabel || (item.timezone ? getTimezoneLabel(item.timezone) : '');
           return (
             <div
               key={item.id}
@@ -46,8 +47,11 @@ export function TodayAgendaList({
             >
               <div className="flex w-full items-start gap-4">
                 <div className="flex min-w-18.75 shrink-0 flex-col items-center pt-0.5">
-                  <span className="text-ink text-sm font-extrabold">{timeValue}</span>
-                  <span className="text-ink-muted text-[10px] font-bold">{meridiem}</span>
+                  <span className="text-ink text-sm font-extrabold tabular-nums">{timeValue}</span>
+                  <span className="text-ink-muted text-[10px] font-bold">
+                    {meridiem}
+                    {tzLabel ? ` ${tzLabel}` : ''}
+                  </span>
                   <StatusBadge
                     status={item.isCompleted ? 'Completed' : item.status}
                     type="booking"

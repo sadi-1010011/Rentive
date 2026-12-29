@@ -199,7 +199,11 @@ export const getBookingById = asyncHandler(async (req: AuthRequest, res: Respons
   res.json(withLedger);
 });
 
-export const createBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
+export function createBookingHandler(deps?: {
+  getSupabase?: () => ReturnType<typeof getAdminClient>;
+}) {
+  const resolveSupabase = deps?.getSupabase ?? getAdminClient;
+  return asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const {
     customer_id,
@@ -230,7 +234,7 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const validatedCustomerId = requireUuid(customer_id, 'customer_id');
 
-  const supabase = getAdminClient();
+  const supabase = resolveSupabase();
   await verifyCustomerOwnership(supabase, tenantId, validatedCustomerId);
 
   // Always snapshot shop identity (name, address, state, GSTIN, timezone) at creation
@@ -472,7 +476,10 @@ export const createBooking = asyncHandler(async (req: AuthRequest, res: Response
 
   const ledger = await getBookingLedger(supabase, tenantId, booking.id);
   res.status(201).json({ ...booking, ledger });
-});
+  });
+}
+
+export const createBooking = createBookingHandler();
 
 export const updateBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
@@ -1343,10 +1350,14 @@ export const extendBooking = asyncHandler(async (req: AuthRequest, res: Response
   });
 });
 
-export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response) => {
+export function createReturnBookingHandler(deps?: {
+  getSupabase?: () => ReturnType<typeof getAdminClient>;
+}) {
+  const resolveSupabase = deps?.getSupabase ?? getAdminClient;
+  return asyncHandler(async (req: AuthRequest, res: Response) => {
   const tenantId = requireTenantId(req);
   const bookingId = requireUuid(req.params.id, 'booking id');
-  const supabase = getAdminClient();
+  const supabase = resolveSupabase();
 
   const { data: existing, error: fetchErr } = await supabase
     .from('bookings')
@@ -1489,4 +1500,7 @@ export const returnBooking = asyncHandler(async (req: AuthRequest, res: Response
     calculatedLateFee: serverCalc.calculatedFee,
     billableOverdueHours: serverCalc.billableOverdueHours,
   });
-});
+  });
+}
+
+export const returnBooking = createReturnBookingHandler();

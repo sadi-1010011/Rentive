@@ -1,6 +1,11 @@
 import type { Booking, BookingStatus, DeliveryType } from '@/types';
 import { getBookingAssetIssue } from './bookingAvailability';
-import { formatShopTime, getShopDateKey, resolveShopTimezone } from './bookingTime';
+import {
+  formatShopTime,
+  getShopDateKey,
+  getTimezoneLabel,
+  resolveShopTimezone,
+} from './bookingTime';
 
 export interface AgendaItem {
   id: string;
@@ -23,6 +28,18 @@ export interface AgendaItem {
   badgeLabel: string;
   scheduledAtIso?: string;
   timezone?: string;
+  timezoneLabel?: string;
+}
+
+function compareAgendaItemsChronologically(a: AgendaItem, b: AgendaItem): number {
+  const aMs = a.scheduledAtIso ? Date.parse(a.scheduledAtIso) : Number.NaN;
+  const bMs = b.scheduledAtIso ? Date.parse(b.scheduledAtIso) : Number.NaN;
+  const aValid = Number.isFinite(aMs);
+  const bValid = Number.isFinite(bMs);
+  if (aValid && bValid && aMs !== bMs) return aMs - bMs;
+  if (aValid !== bValid) return aValid ? -1 : 1;
+  if (a.actionType !== b.actionType) return a.actionType === 'start' ? -1 : 1;
+  return a.bookingId.localeCompare(b.bookingId);
 }
 
 export function buildTodayAgendaItems(
@@ -74,6 +91,7 @@ export function buildTodayAgendaItems(
         badgeLabel: isCompleted ? 'Handed Over' : b.status,
         scheduledAtIso: pickupIso,
         timezone: tz,
+        timezoneLabel: getTimezoneLabel(tz, pickupIso ? new Date(pickupIso) : referenceDate),
       });
     }
 
@@ -119,15 +137,12 @@ export function buildTodayAgendaItems(
         badgeLabel: isCompleted ? b.status : 'In Transit',
         scheduledAtIso: returnIso,
         timezone: tz,
+        timezoneLabel: getTimezoneLabel(tz, returnIso ? new Date(returnIso) : referenceDate),
       });
     }
   }
 
-  return items.sort((a, b) => {
-    const aMs = a.scheduledAtIso ? new Date(a.scheduledAtIso).getTime() : 0;
-    const bMs = b.scheduledAtIso ? new Date(b.scheduledAtIso).getTime() : 0;
-    return aMs - bMs;
-  });
+  return items.sort(compareAgendaItemsChronologically);
 }
 
 export function buildCalendarAgendaItems(
@@ -188,6 +203,7 @@ export function buildCalendarAgendaItems(
         badgeLabel,
         scheduledAtIso: pickupIso,
         timezone: tz,
+        timezoneLabel: getTimezoneLabel(tz, pickupIso ? new Date(pickupIso) : referenceDate),
       });
     }
 
@@ -230,9 +246,10 @@ export function buildCalendarAgendaItems(
         badgeLabel: b.status,
         scheduledAtIso: returnIso,
         timezone: tz,
+        timezoneLabel: getTimezoneLabel(tz, returnIso ? new Date(returnIso) : referenceDate),
       });
     }
   }
 
-  return items;
+  return items.sort(compareAgendaItemsChronologically);
 }

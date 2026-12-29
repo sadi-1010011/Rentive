@@ -122,6 +122,7 @@ export function getConflictingAssetIds(
 
 export interface ConflictSummary {
   assetId: string;
+  assetName?: string;
   bookingId: string;
   bookingRef: string;
   customerName: string;
@@ -136,6 +137,7 @@ export function getConflictingBookingDetails(
   reqEnd: Date | string,
   excludeBookingId?: string | null,
   turnaroundBufferMinutes: number = DEFAULT_TURNAROUND_BUFFER_MINUTES,
+  shopTimezone?: string | null,
 ): ConflictSummary[] {
   const start = toBookingRangeMs(reqStart);
   const end = toBookingRangeMs(reqEnd);
@@ -157,16 +159,19 @@ export function getConflictingBookingDetails(
       if (ra.id && wanted.has(ra.id)) matchedIds.add(ra.id);
     });
     for (const assetId of matchedIds) {
-      const tz = resolveShopTimezone(b.bookingTimezone).timezone;
+      const matchedAssetName =
+        b.rentedAssets?.find((ra) => ra.id === assetId)?.name || b.assetName || 'Asset';
+      const tz = resolveShopTimezone(b.bookingTimezone || shopTimezone).timezone;
       const bookingRef = `#${b.id.slice(0, 8).toUpperCase()}`;
       const formattedRange = formatShopRange(bStart, bEnd, tz);
       results.push({
         assetId,
+        assetName: matchedAssetName,
         bookingId: b.id,
         bookingRef,
         customerName: b.customerName,
         formattedRange,
-        message: `Booked by ${b.customerName} (${bookingRef}) · ${formattedRange}`,
+        message: `"${matchedAssetName}" booked by ${b.customerName} (${bookingRef}) · ${formattedRange}`,
       });
     }
   }

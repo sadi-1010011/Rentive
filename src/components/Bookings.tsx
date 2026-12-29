@@ -48,14 +48,17 @@ import {
   formatShopTime,
   getBookingAssetIssue,
   getConflictingAssetIds,
+  getConflictingBookingDetails,
   getDefaultPickupReturn,
   getShopDateKey,
   getShopTimeInput,
+  getTimezoneLabel,
   isBookingOverdueReturn,
   resolveGstState,
   resolveShopTimezone,
   safeParseShopLocalToUtcIso,
   type BookingsTab,
+  type ConflictSummary,
 } from '@/lib/domain';
 import { DEMO_READ_ONLY_MESSAGE, isDemoSessionActive } from '@/lib/demoSession';
 import { EASE_OUT_EXPO } from '@/lib/motion';
@@ -375,6 +378,7 @@ export default function Bookings() {
 
   const pickupIso = parsedPickupIso.iso || '';
   const returnIso = parsedReturnIso.iso || '';
+  const shopTzLabel = getTimezoneLabel(shopTz, pickupIso ? new Date(pickupIso) : new Date());
   const pickupDisplay = pickupIso ? formatShopDateTime(pickupIso, shopTz) : startDate;
   const returnDisplay = returnIso ? formatShopDateTime(returnIso, shopTz) : endDate;
   const pickupTimeLabel = pickupIso ? formatShopTime(pickupIso, shopTz) : pickupTime;
@@ -385,20 +389,50 @@ export default function Bookings() {
     return getConflictingAssetIds(bookings, pickupIso, returnIso, editingDraftId);
   }, [bookings, pickupIso, returnIso, editingDraftId]);
 
+  const wizardConflictDetailsByAssetId = useMemo(() => {
+    const map = new Map<string, ConflictSummary[]>();
+    if (!pickupIso || !returnIso || wizardConflictingAssetIds.size === 0) return map;
+    const details = getConflictingBookingDetails(
+      bookings,
+      Array.from(wizardConflictingAssetIds),
+      pickupIso,
+      returnIso,
+      editingDraftId,
+      undefined,
+      shopTz,
+    );
+    for (const d of details) {
+      const list = map.get(d.assetId);
+      if (list) list.push(d);
+      else map.set(d.assetId, [d]);
+    }
+    return map;
+  }, [bookings, wizardConflictingAssetIds, pickupIso, returnIso, editingDraftId, shopTz]);
+
   // Drop selected items that become unavailable for newly chosen dates (side-effect outside state updater)
   useEffect(() => {
     if (!showWizard || selectedAssets.length === 0) return;
-    const valid = selectedAssets.filter(
-      (a) =>
+    const removed: Asset[] = [];
+    const valid = selectedAssets.filter((a) => {
+      const ok =
         a.status !== 'Maintenance' &&
         a.status !== 'Archived' &&
-        !wizardConflictingAssetIds.has(a.id),
-    );
+        !wizardConflictingAssetIds.has(a.id);
+      if (!ok) removed.push(a);
+      return ok;
+    });
     if (valid.length !== selectedAssets.length) {
       setSelectedAssets(valid);
-      toast.warning('Removed item(s) unavailable for the newly selected date & time.');
+      const firstConflict = removed
+        .flatMap((a) => wizardConflictDetailsByAssetId.get(a.id) || [])
+        .at(0);
+      toast.warning(
+        firstConflict
+          ? `Removed unavailable item: ${firstConflict.message}`
+          : 'Removed item(s) unavailable for the newly selected date & time.',
+      );
     }
-  }, [wizardConflictingAssetIds, showWizard, selectedAssets]);
+  }, [wizardConflictingAssetIds, wizardConflictDetailsByAssetId, showWizard, selectedAssets]);
 
   const pricing = useMemo(
     () =>
@@ -1162,6 +1196,7 @@ export default function Bookings() {
               <ItemsStep
                 assets={assets}
                 conflictingAssetIds={wizardConflictingAssetIds}
+                conflictDetailsByAssetId={wizardConflictDetailsByAssetId}
                 selectedAssets={selectedAssets}
                 startDate={startDate}
                 endDate={endDate}
@@ -1235,6 +1270,8 @@ export default function Bookings() {
                 endDate={endDate}
                 pickupTimeLabel={pickupTimeLabel}
                 returnTimeLabel={returnTimeLabel}
+                timezone={shopTz}
+                timezoneLabel={shopTzLabel}
                 durationLabel={pricing.durationLabel}
                 durationDays={pricing.days}
                 deliveryType={deliveryType}

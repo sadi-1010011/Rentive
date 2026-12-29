@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Calendar as CalendarIcon, Plus } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Calendar as CalendarIcon, Plus } from 'lucide-react';
 import { Button, SearchInput } from '@/components/ui';
+import type { ConflictSummary } from '@/lib/domain';
 import type { Asset } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
 
@@ -9,11 +10,13 @@ export interface GroupedWizardAsset extends Asset {
   availableAssets: Asset[];
   maintenanceCount: number;
   conflictCount: number;
+  conflictingAssetIds: string[];
 }
 
 interface ItemsStepProps {
   assets: Asset[];
   conflictingAssetIds: Set<string>;
+  conflictDetailsByAssetId?: Map<string, ConflictSummary[]>;
   selectedAssets: Asset[];
   startDate: string;
   endDate: string;
@@ -32,6 +35,7 @@ interface ItemsStepProps {
 export function ItemsStep({
   assets,
   conflictingAssetIds,
+  conflictDetailsByAssetId,
   selectedAssets,
   startDate,
   endDate,
@@ -66,12 +70,14 @@ export function ItemsStep({
           availableAssets: [],
           maintenanceCount: 0,
           conflictCount: 0,
+          conflictingAssetIds: [],
         };
       }
       if (asset.status === 'Maintenance') {
         map[asset.name].maintenanceCount += 1;
       } else if (conflictingAssetIds.has(asset.id)) {
         map[asset.name].conflictCount += 1;
+        map[asset.name].conflictingAssetIds.push(asset.id);
       } else {
         map[asset.name].quantity += 1;
         map[asset.name].availableAssets.push(asset);
@@ -199,7 +205,19 @@ export function ItemsStep({
             const selectedCount = selectedAssets.filter((a) => a.name === group.name).length;
             const isSelected = selectedCount > 0;
             const isUnavailable = group.quantity === 0;
-            const unavailableLabel = group.conflictCount > 0 ? 'Booked' : 'Maint';
+            const unavailableLabel = group.conflictCount > 0 ? 'Booked · 0 avail' : 'Maint';
+            const groupConflicts: ConflictSummary[] = [];
+            if (group.conflictCount > 0 && conflictDetailsByAssetId) {
+              const seen = new Set<string>();
+              for (const cid of group.conflictingAssetIds) {
+                for (const c of conflictDetailsByAssetId.get(cid) || []) {
+                  const key = `${c.bookingId}-${c.assetId}`;
+                  if (seen.has(key)) continue;
+                  seen.add(key);
+                  groupConflicts.push(c);
+                }
+              }
+            }
 
             const addOne = () => {
               if (selectedCount >= group.quantity) return;
@@ -271,6 +289,33 @@ export function ItemsStep({
                       {isUnavailable ? unavailableLabel : `${group.quantity} avail`}
                     </span>
                   </div>
+                  {groupConflicts.length > 0 && (
+                    <div
+                      role="status"
+                      className="border-warning-border bg-warning-tint text-warning mt-1.5 space-y-1 rounded-lg border px-2 py-1.5 text-[11px] leading-snug"
+                    >
+                      {groupConflicts.slice(0, 2).map((conflict) => (
+                        <div key={`${conflict.bookingId}-${conflict.assetId}`} className="flex items-start gap-1.5">
+                          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                          <span className="break-words tabular-nums">
+                            <strong className="font-bold">
+                              {conflict.assetName || group.name}
+                            </strong>{' '}
+                            booked by <strong className="font-bold">{conflict.customerName}</strong>{' '}
+                            <span className="font-mono text-[10px]">({conflict.bookingRef})</span>
+                            {' · '}
+                            {conflict.formattedRange}
+                          </span>
+                        </div>
+                      ))}
+                      {groupConflicts.length > 2 && (
+                        <p className="pl-4 text-[10px] font-semibold">
+                          +{groupConflicts.length - 2} more conflicting booking
+                          {groupConflicts.length - 2 === 1 ? '' : 's'}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="relative z-20 shrink-0 sm:absolute sm:top-2.5 sm:right-2.5">

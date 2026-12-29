@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { DELIVERY_FEE } from '@/constants';
-import { computeGstSplit } from '@/lib/domain';
+import { computeGstSplit, formatShopDateTime, getTimezoneLabel } from '@/lib/domain';
 import { formatCurrency } from '@/lib/utils';
 import type { Asset, Customer, DeliveryType, DiscountType } from '@/types';
 import { WizardActionBar } from './WizardActionBar';
@@ -22,6 +22,8 @@ interface ReviewStepProps {
   endDate: string;
   pickupTimeLabel?: string;
   returnTimeLabel?: string;
+  timezone?: string | null;
+  timezoneLabel?: string;
   durationLabel?: string;
   durationDays: number;
   deliveryType: DeliveryType;
@@ -59,6 +61,8 @@ export function ReviewStep({
   endDate,
   pickupTimeLabel,
   returnTimeLabel,
+  timezone,
+  timezoneLabel,
   durationLabel,
   durationDays,
   deliveryType,
@@ -105,6 +109,12 @@ export function ReviewStep({
       {} as Record<string, Asset & { quantity: number }>,
     ),
   );
+
+  const resolvedTzLabel = timezoneLabel || getTimezoneLabel(timezone);
+  const formatTimeWithTz = (label: string) =>
+    resolvedTzLabel && !label.toUpperCase().includes(resolvedTzLabel.toUpperCase())
+      ? `${label} ${resolvedTzLabel}`
+      : label;
 
   return (
     <div className="animate-fadeIn grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
@@ -173,7 +183,7 @@ export function ReviewStep({
                 {startDate}
               </span>
               <span className="text-ink-subtle block text-xs tabular-nums">
-                {pickupTimeLabel || '10:00 AM'}
+                {formatTimeWithTz(pickupTimeLabel || '10:00 AM')}
               </span>
             </div>
             <div className="bg-surface-subtle text-ink-subtle flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
@@ -185,7 +195,7 @@ export function ReviewStep({
                 {endDate}
               </span>
               <span className="text-ink-subtle block text-xs tabular-nums">
-                {returnTimeLabel || '12:00 PM'}
+                {formatTimeWithTz(returnTimeLabel || '12:00 PM')}
               </span>
             </div>
           </div>
@@ -199,14 +209,7 @@ export function ReviewStep({
             <div className="border-warning-border bg-warning-tint text-warning rounded-xl border px-3 py-2 text-center text-xs font-semibold">
               Already handed over — recorded at{' '}
               <span className="tabular-nums">
-                {new Date(actualHandoverAt).toLocaleString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  hour12: true,
-                })}
+                {formatShopDateTime(actualHandoverAt, timezone)}
               </span>
             </div>
           )}

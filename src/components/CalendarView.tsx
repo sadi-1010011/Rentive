@@ -24,7 +24,13 @@ import {
 } from '@/hooks/queries';
 import { useSlowLoading } from '@/hooks/useSlowLoading';
 import { toast } from '@/hooks/useToast';
-import { buildCalendarAgendaItems, type AgendaItem } from '@/lib/domain';
+import {
+  buildCalendarAgendaItems,
+  getShopDateKey,
+  getTimezoneLabel,
+  resolveShopTimezone,
+  type AgendaItem,
+} from '@/lib/domain';
 import { formatDate, getCurrencySymbol, parseLocalDate, toLocalDateKey } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import type { Booking } from '@/types';
@@ -44,8 +50,9 @@ export default function CalendarView() {
   const updateBookingMutation = useUpdateBookingMutation();
   const returnBookingMutation = useReturnBookingMutation();
 
+  const shopTz = resolveShopTimezone(user?.timezone).timezone;
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState(() => toLocalDateKey());
+  const [selectedDate, setSelectedDate] = useState(() => getShopDateKey(new Date(), shopTz));
   const [earlyHandoverBooking, setEarlyHandoverBooking] = useState<Booking | null>(null);
   const [returningBooking, setReturningBooking] = useState<Booking | null>(null);
 
@@ -90,8 +97,11 @@ export default function CalendarView() {
 
     for (const b of bookings) {
       if (['Completed', 'Cancelled', 'Draft'].includes(b.status)) continue;
-      const sKey = b.rawStartDate ? toLocalDateKey(b.rawStartDate) : '';
-      const eKey = b.rawEndDate ? toLocalDateKey(b.rawEndDate) : '';
+      const bTz = resolveShopTimezone(b.bookingTimezone || shopTz).timezone;
+      const sIso = b.pickupAt || b.rawStartDate;
+      const eIso = b.returnAt || b.rawEndDate;
+      const sKey = sIso ? getShopDateKey(sIso, bTz) : '';
+      const eKey = eIso ? getShopDateKey(eIso, bTz) : '';
       if (!sKey || !eKey || eKey < monthStart || sKey > monthEnd) continue;
 
       const clampedStart = sKey < monthStart ? monthStart : sKey;
@@ -105,9 +115,9 @@ export default function CalendarView() {
       }
     }
     return activeSet;
-  }, [bookings, year, month, daysInMonth]);
+  }, [bookings, year, month, daysInMonth, shopTz]);
 
-  const todayKey = toLocalDateKey();
+  const todayKey = getShopDateKey(new Date(), shopTz);
   const selectedItems = itemsByDate.get(selectedDate) || [];
 
   const handleAgendaAction = (item: AgendaItem) => {
@@ -330,8 +340,12 @@ export default function CalendarView() {
                   } transition-all`}
                 >
                   <div className="mb-2 flex items-start justify-between gap-2">
-                    <span className="text-brand text-[10px] font-bold tracking-wide uppercase">
-                      {item.time} • {item.type}
+                    <span className="text-brand text-[10px] font-bold tracking-wide uppercase tabular-nums">
+                      {item.time}{' '}
+                      {item.timezoneLabel ||
+                        getTimezoneLabel(item.timezone || shopTz)}
+                      {' • '}
+                      {item.type}
                     </span>
                     <StatusBadge
                       status={item.isCompleted ? item.badgeLabel : item.status}
