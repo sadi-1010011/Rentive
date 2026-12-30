@@ -88,7 +88,9 @@ export const getMaintenanceLogs = asyncHandler(async (req: AuthRequest, res: Res
     matchingAssetIds = (matchedAssets || []).map((a) => a.id);
   }
 
-  const baseSelect = '*, assets!inner(id, name, sku, image_url, status, tenant_id)';
+  // Disambiguate FK because assets also holds quarantine_maintenance_log_id -> maintenance_logs(id)
+  const baseSelect =
+    '*, assets!maintenance_logs_asset_id_fkey!inner(id, name, sku, image_url, status, tenant_id)';
 
   if (!pagination) {
     let query = supabase
@@ -147,7 +149,7 @@ export const getMaintenanceSummary = asyncHandler(async (req: AuthRequest, res: 
 
   const { data, error } = await supabase
     .from('maintenance_logs')
-    .select('status, cost, date, assets!inner(tenant_id)')
+    .select('status, cost, date, assets!maintenance_logs_asset_id_fkey!inner(tenant_id)')
     .eq('assets.tenant_id', tenantId);
 
   if (error) throw error;
@@ -248,7 +250,9 @@ export const updateMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
 
   const { data: existing, error: fetchErr } = await supabase
     .from('maintenance_logs')
-    .select('id, asset_id, scheduled_start_at, scheduled_end_at, assets!inner(tenant_id, status)')
+    .select(
+      'id, asset_id, scheduled_start_at, scheduled_end_at, assets!maintenance_logs_asset_id_fkey!inner(tenant_id, status)',
+    )
     .eq('id', id)
     .eq('assets.tenant_id', tenantId)
     .maybeSingle();
@@ -342,7 +346,7 @@ export const deleteMaintenanceLog = asyncHandler(async (req: AuthRequest, res: R
 
   const { data: existing, error: fetchErr } = await supabase
     .from('maintenance_logs')
-    .select('id, assets!inner(tenant_id)')
+    .select('id, assets!maintenance_logs_asset_id_fkey!inner(tenant_id)')
     .eq('id', id)
     .eq('assets.tenant_id', tenantId)
     .maybeSingle();

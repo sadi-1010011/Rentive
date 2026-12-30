@@ -223,7 +223,9 @@ export const exportWorkspaceData = asyncHandler(async (req: AuthRequest, res: Re
         .order('paid_at', { ascending: false }),
       adminSupabase
         .from('maintenance_logs')
-        .select('id, asset_id, description, technician, cost, date, scheduled_start_at, scheduled_end_at, status, created_at, assets!inner(tenant_id)')
+        .select(
+          'id, asset_id, description, technician, cost, date, scheduled_start_at, scheduled_end_at, status, created_at, assets!maintenance_logs_asset_id_fkey!inner(tenant_id)',
+        )
         .eq('assets.tenant_id', tenantId)
         .order('date', { ascending: false }),
     ]);

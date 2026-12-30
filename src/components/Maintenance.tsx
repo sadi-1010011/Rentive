@@ -77,7 +77,8 @@ export default function Maintenance() {
   const [formMarkMaintenance, setFormMarkMaintenance] = useState(true);
 
   const { data: assets = [] } = useAssetsQuery();
-  const { data: summary } = useMaintenanceSummaryQuery();
+  const summaryQuery = useMaintenanceSummaryQuery();
+  const { data: summary } = summaryQuery;
   const createMutation = useCreateMaintenanceMutation(formAssetId || undefined);
   const completeMutation = useCompleteMaintenanceMutation();
   const updateAssetMutation = useUpdateAssetMutation();
@@ -298,7 +299,7 @@ export default function Maintenance() {
         className="space-y-4"
       >
       {queueQuery.isLoading && page === 1 ? (
-        <div className="space-y-3">
+        <div className="space-y-3" data-testid="maintenance-loading">
           {isQueueSlow && <ServerWakeBanner retryCount={queueQuery.failureCount} />}
           <SkeletonCard />
           <SkeletonCard />
@@ -308,8 +309,11 @@ export default function Maintenance() {
           icon={AlertTriangle}
           title="Could not load maintenance logs"
           description="We ran into a problem fetching your maintenance queue. Please try again."
-          actionLabel="Retry"
-          onAction={() => void queueQuery.refetch()}
+          actionLabel={queueQuery.isFetching ? 'Retrying...' : 'Retry'}
+          onAction={() => {
+            void queueQuery.refetch();
+            void summaryQuery.refetch();
+          }}
           className="bg-surface border-edge-strong rounded-2xl border border-dashed"
         />
       ) : displayedItems.length === 0 ? (
